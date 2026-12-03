@@ -351,6 +351,12 @@ export interface PersistedSettings {
   showModifierKeys: boolean;
   attackStylePerCategory: Record<string, number>;
   showShortcutHints: boolean;
+  /** Hover labels on the prayer book's prayers ("Activate Piety"); off hides all of them. */
+  prayerTooltipsEnabled: boolean;
+  /** Hover labels on inventory slots ("Drink Prayer regeneration potion(4)"); off hides them. */
+  itemTooltipsEnabled: boolean;
+  /** Hover labels on a monster ("Attack TzKal-Zuk  (level-1400)"); off hides the label, not the target. */
+  targetTooltipsEnabled: boolean;
   disabledShortcutHints: string[];
   masterVolume: number;
   sfxVolume: number;
@@ -372,6 +378,12 @@ export interface PersistedSettings {
    */
   fpsCap: number;
   cameraPluginEnabled: boolean;
+  /**
+   * While the bound key (Keybindings → Camera → "Hold to Rotate", default V) is held, mouse
+   * movement turns the camera exactly like the middle-button drag. The browser port of
+   * RuneLite's Remap Camera Rotation plugin.
+   */
+  cameraHoldRotateEnabled: boolean;
   cameraVerticalCamera: boolean;
   cameraInvertYaw: boolean;
   cameraInvertPitch: boolean;
@@ -760,7 +772,7 @@ export const PERSISTED_SETTINGS_DEFAULTS: PersistedSettings = {
   uiScale: DEFAULT_UI_SCALE,
   stretchedModePluginEnabled: true,
   autoOverlayScaleEnabled: true,
-  showTickCounter: true,
+  showTickCounter: false,
   showTickCounterOverhead: false,
   tickCounterAbovePrayerIcon: false,
   showTickCounterInfobox: true,
@@ -778,7 +790,10 @@ export const PERSISTED_SETTINGS_DEFAULTS: PersistedSettings = {
   showCameraDebug: false,
   showModifierKeys: false,
   attackStylePerCategory: {},
-  showShortcutHints: true,
+  showShortcutHints: false,
+  prayerTooltipsEnabled: false,
+  itemTooltipsEnabled: false,
+  targetTooltipsEnabled: false,
   disabledShortcutHints: [],
   masterVolume: 0.1,
   sfxVolume: 0.1,
@@ -792,6 +807,7 @@ export const PERSISTED_SETTINGS_DEFAULTS: PersistedSettings = {
   showFps: true,
   fpsCap: 144,
   cameraPluginEnabled: true,
+  cameraHoldRotateEnabled: true,
   cameraVerticalCamera: false,
   cameraInvertYaw: false,
   cameraInvertPitch: false,
@@ -802,8 +818,8 @@ export const PERSISTED_SETTINGS_DEFAULTS: PersistedSettings = {
   cameraRightClickMovesCamera: false,
   cameraZoomIncrement: 25,
   gameResolution: DEFAULT_GAME_RESOLUTION,
-  clientLayoutMode: 'modern',
-  fixedLayoutScale: 'fit',
+  clientLayoutMode: 'fixed',
+  fixedLayoutScale: 'stretch',
   fixedLayoutIntegerScaling: false,
   fixedChatboxVisible: true,
   transparentChatbox: true,
@@ -824,7 +840,7 @@ export const PERSISTED_SETTINGS_DEFAULTS: PersistedSettings = {
   customMenuSwaps: '',
   instantInventoryEnabled: false,
   instantPrayerEnabled: true,
-  prayerEnabled: true,
+  prayerEnabled: false,
   prayerFlickOrbEnabled: true,
   prayerFlickAlwaysOn: false,
   prayerFlickEnabled: false,
@@ -1060,7 +1076,7 @@ function normalizeGameResolution(value: unknown): GameResolutionSettings {
 /**
  * Fixed-layout scale is stored as a bare `'fit'`, `'stretch'` or a number, so
  * anything else in the blob — another string, a NaN, a negative — must land back
- * on 'fit' rather than reach `fitFixedFrame` and collapse the frame to nothing.
+ * on the default rather than reach `fitFixedFrame` and collapse the frame to nothing.
  *
  * Exported for tests; called only from `load()` in production.
  */
@@ -1068,7 +1084,7 @@ export function normalizeFixedLayoutScale(value: unknown): FixedLayoutScale {
   if (typeof value === 'number' && Number.isFinite(value)) {
     return Math.max(FIXED_SCALE_MIN, Math.min(FIXED_SCALE_MAX, value));
   }
-  return value === 'stretch' ? 'stretch' : 'fit';
+  return value === 'stretch' ? 'stretch' : value === 'fit' ? 'fit' : PERSISTED_SETTINGS_DEFAULTS.fixedLayoutScale;
 }
 
 /**
@@ -1261,6 +1277,9 @@ const PersistedSettingsShape = {
   showModifierKeys: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.showModifierKeys),
   attackStylePerCategory: z.unknown().transform(parseAttackStylePerCategory),
   showShortcutHints: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.showShortcutHints),
+  prayerTooltipsEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.prayerTooltipsEnabled),
+  itemTooltipsEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.itemTooltipsEnabled),
+  targetTooltipsEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.targetTooltipsEnabled),
   disabledShortcutHints: z.array(z.string()).catch(PERSISTED_SETTINGS_DEFAULTS.disabledShortcutHints),
   masterVolume: boundedNumber(0, 1, PERSISTED_SETTINGS_DEFAULTS.masterVolume),
   sfxVolume: boundedNumber(0, 1, PERSISTED_SETTINGS_DEFAULTS.sfxVolume),
@@ -1274,6 +1293,7 @@ const PersistedSettingsShape = {
   showFps: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.showFps),
   fpsCap: FpsCapSchema.catch(144),
   cameraPluginEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.cameraPluginEnabled),
+  cameraHoldRotateEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.cameraHoldRotateEnabled),
   cameraVerticalCamera: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.cameraVerticalCamera),
   cameraInvertYaw: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.cameraInvertYaw),
   cameraInvertPitch: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.cameraInvertPitch),

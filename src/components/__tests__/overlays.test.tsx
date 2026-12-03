@@ -118,6 +118,7 @@ type BossHealthBarTestProps = {
   showName: boolean;
   showValues: boolean;
   showPercentage: boolean;
+  simplified?: boolean;
   beta?: boolean;
   width?: number;
 };
@@ -127,6 +128,7 @@ const BOSS_BASE_PROPS: BossHealthBarTestProps = {
   showName: true,
   showValues: true,
   showPercentage: true,
+  simplified: false,
 };
 
 interface NpcFixture {
@@ -232,6 +234,45 @@ describe('BossHealthBarOverlay', () => {
     expect(pctOnly.container.querySelector('.boss-hp__pct')?.textContent).toBe('33.3%');
     const desktop = renderBossHealthBar(simulationState);
     expect(desktop.container.querySelector('.boss-hp__pct')?.textContent).toBe('33.3%');
+  });
+
+  it('renders the simplified layout with the name above the bar and the hitpoints inside it', () => {
+    const simulationState = makeSimulationState([
+      {
+        ...makeNpc({ id: 'boss', archetypeId: 'yama', role: 'boss', hp: 75, maxHp: 105 }),
+        healthBarVitals: { hp: 75, maxHp: 105 },
+      },
+    ]);
+
+    const { container } = renderBossHealthBar(simulationState, { simplified: true });
+
+    const bar = container.querySelector('.boss-hp--simplified');
+    // The name sits on its own line above the track, not in a readout row beside it.
+    expect(bar?.querySelector('.boss-hp__simplified-name .boss-hp__name')?.textContent).toBe('Yama');
+    expect(bar?.querySelector('.boss-hp__info')).toBeNull();
+    // The hitpoints print inside the bar, and the percentage stays out of the way.
+    expect(bar?.querySelector('.boss-hp__track--simplified .boss-hp__inbar')?.textContent).toBe('75/105');
+    expect(bar?.querySelector('.boss-hp__values')).toBeNull();
+    expect(bar?.querySelector('.boss-hp__pct')).toBeNull();
+
+    // The fill still shows the proportion.
+    expect((bar?.querySelector('.boss-hp__fill') as HTMLElement).style.width).toBe(`${(75 / 105) * 100}%`);
+  });
+
+  it('shows the percentage inside the simplified bar when the values are hidden', () => {
+    const simulationState = makeSimulationState([
+      makeNpc({ id: 'boss', archetypeId: 'yama', role: 'boss', hp: 833, maxHp: 2500 }),
+    ]);
+
+    const { container } = renderBossHealthBar(simulationState, { simplified: true, showValues: false });
+    expect(container.querySelector('.boss-hp__inbar')?.textContent).toBe('33.3%');
+
+    const bare = renderBossHealthBar(simulationState, {
+      simplified: true,
+      showValues: false,
+      showPercentage: false,
+    });
+    expect(bare.container.querySelector('.boss-hp__inbar')).toBeNull();
   });
 
   it('renders snake-case boss identifiers as spaced names', () => {

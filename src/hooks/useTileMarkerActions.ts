@@ -10,7 +10,7 @@ import {
   resolveActivePresetIds,
   togglePresetOverrides,
 } from './presetState';
-import { clampOpacity, dedupeMarkers, type TileMarkerStorageState } from './tileMarkerState';
+import { clampOpacity, clearHiddenTiles, dedupeMarkers, type TileMarkerStorageState } from './tileMarkerState';
 
 interface UseTileMarkerActionsArgs {
   encounterKind: string;
@@ -44,8 +44,46 @@ export function useTileMarkerActions({ encounterKind, state, setState }: UseTile
     [encounterKind, setState],
   );
 
+  /** The active packs that draw a marker on `(x, y)`; their tile can be unmarked off the preset. */
+  const activePresetsAt = useCallback(
+    (x: number, y: number) =>
+      encounterPresets.filter(
+        (preset) =>
+          activePresetIds.includes(preset.id) && preset.markers.some((marker) => marker.x === x && marker.y === y),
+      ),
+    [activePresetIds, encounterPresets],
+  );
+
+  const setHiddenPresetTile = useCallback(
+    (presetIds: readonly string[], x: number, y: number, hidden: boolean) => {
+      if (presetIds.length === 0) return;
+      const key = tileMarkerKey(x, y);
+      setState((prev) => {
+        const next = { ...prev.hiddenPresetTiles };
+        let changed = false;
+        for (const presetId of presetIds) {
+          const keys = new Set(next[presetId] ?? []);
+          if (hidden ? !keys.has(key) : keys.has(key)) changed = true;
+          if (hidden) keys.add(key);
+          else keys.delete(key);
+          if (keys.size > 0) next[presetId] = [...keys];
+          else delete next[presetId];
+        }
+        return changed ? { ...prev, hiddenPresetTiles: next } : prev;
+      });
+    },
+    [setState],
+  );
+
   const addMarker = useCallback(
     (x: number, y: number) => {
+      // Re-marking a removed preset tile brings it back as the player's own marker.
+      setHiddenPresetTile(
+        activePresetsAt(x, y).map((preset) => preset.id),
+        x,
+        y,
+        false,
+      );
       setState((prev) => {
         const next = (prev.markersByEncounter[encounterKind] ?? []).filter((m) => m.x !== x || m.y !== y);
         next.push({
@@ -58,14 +96,22 @@ export function useTileMarkerActions({ encounterKind, state, setState }: UseTile
         return { ...prev, markersByEncounter: { ...prev.markersByEncounter, [encounterKind]: next } };
       });
     },
-    [encounterKind, setState],
+    [activePresetsAt, encounterKind, setHiddenPresetTile, setState],
   );
 
   const removeMarker = useCallback(
     (x: number, y: number) => {
+      // A preset tile cannot leave its pack, so it is remembered as removed instead (and a
+      // player marker over it goes too: the pair is what the tile showed).
+      setHiddenPresetTile(
+        activePresetsAt(x, y).map((preset) => preset.id),
+        x,
+        y,
+        true,
+      );
       updateEncounterMarkers((prev) => prev.filter((m) => m.x !== x || m.y !== y));
     },
-    [updateEncounterMarkers],
+    [activePresetsAt, setHiddenPresetTile, updateEncounterMarkers],
   );
 
   const updateMarkerColor = useCallback(
@@ -137,14 +183,6 @@ export function useTileMarkerActions({ encounterKind, state, setState }: UseTile
     [updateEncounterMarkers],
   );
 
-  const hasMarker = useCallback(
-    (x: number, y: number) => markers.some((marker) => marker.x === x && marker.y === y),
-    [markers],
-  );
-  const getMarker = useCallback(
-    (x: number, y: number) => markers.find((marker) => marker.x === x && marker.y === y),
-    [markers],
-  );
   /** Single-select: choosing a pack switches the encounter's other packs off. */
   const togglePreset = useCallback(
     (presetId: string) =>
@@ -157,6 +195,8 @@ export function useTileMarkerActions({ encounterKind, state, setState }: UseTile
           presetId,
           'single',
         ),
+        // Switching a pack (either way) starts its tiles from the pack again.
+        hiddenPresetTiles: clearHiddenTiles(prev.hiddenPresetTiles, [presetId]),
       })),
     [encounterKind, encounterPresets, setState],
   );
@@ -165,7 +205,10 @@ export function useTileMarkerActions({ encounterKind, state, setState }: UseTile
     (presetIds: string[]) => {
       setState((prev) => {
         const presetOverrides = activatePresetOverrides(prev.presetOverrides, encounterKind, presetIds);
-        return presetOverridesEqual(prev.presetOverrides, presetOverrides) ? prev : { ...prev, presetOverrides };
+        const hiddenPresetTiles = clearHiddenTiles(prev.hiddenPresetTiles, presetIds);
+        if (presetOverridesEqual(prev.presetOverrides, presetOverrides) && hiddenPresetTiles === prev.hiddenPresetTiles)
+          return prev;
+        return { ...prev, presetOverrides, hiddenPresetTiles };
       });
     },
     [encounterKind, setState],
@@ -175,7 +218,10 @@ export function useTileMarkerActions({ encounterKind, state, setState }: UseTile
     (presetIds: string[]) => {
       setState((prev) => {
         const presetOverrides = deactivatePresetOverrides(prev.presetOverrides, encounterKind, presetIds);
-        return presetOverridesEqual(prev.presetOverrides, presetOverrides) ? prev : { ...prev, presetOverrides };
+        const hiddenPresetTiles = clearHiddenTiles(prev.hiddenPresetTiles, presetIds);
+        if (presetOverridesEqual(prev.presetOverrides, presetOverrides) && hiddenPresetTiles === prev.hiddenPresetTiles)
+          return prev;
+        return { ...prev, presetOverrides, hiddenPresetTiles };
       });
     },
     [encounterKind, setState],
@@ -184,12 +230,25 @@ export function useTileMarkerActions({ encounterKind, state, setState }: UseTile
   const effectiveMarkers = useMemo(() => {
     const presetMarkers: TileMarker[] = [];
     for (const preset of encounterPresets) {
-      if (activePresetIds.includes(preset.id)) presetMarkers.push(...preset.markers);
+      if (!activePresetIds.includes(preset.id)) continue;
+      const hidden = new Set(state.hiddenPresetTiles[preset.id] ?? []);
+      presetMarkers.push(...preset.markers.filter((marker) => !hidden.has(tileMarkerKey(marker.x, marker.y))));
     }
     if (presetMarkers.length === 0) return markers;
     const userTiles = new Set(markers.map((m) => tileMarkerKey(m.x, m.y)));
     return [...markers, ...presetMarkers.filter((m) => !userTiles.has(tileMarkerKey(m.x, m.y)))];
-  }, [markers, activePresetIds, encounterPresets]);
+  }, [markers, activePresetIds, encounterPresets, state.hiddenPresetTiles]);
+
+  /** A visible marker, from either list: the menu offers Unmark for a preset tile too. */
+  const hasMarker = useCallback(
+    (x: number, y: number) => effectiveMarkers.some((marker) => marker.x === x && marker.y === y),
+    [effectiveMarkers],
+  );
+  /** The player's own marker on this tile, which Label and Color can edit. */
+  const getMarker = useCallback(
+    (x: number, y: number) => markers.find((marker) => marker.x === x && marker.y === y),
+    [markers],
+  );
 
   return {
     markers,

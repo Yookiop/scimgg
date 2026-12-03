@@ -10,6 +10,11 @@ interface BossHealthBarStorage {
   showValues: boolean;
   showPercentage: boolean;
   /**
+   * The RuneLite-style simple bar: the name centred above a tall bar with the
+   * hitpoints printed inside it, instead of the name/readout row above a thin track.
+   */
+  simplified: boolean;
+  /**
    * Panel position; null = default slot near the top of the viewport.
    * Desktop layouts only: the Mobile layout draws this overlay at its native place
    * (osmHud) and never reads or writes it.
@@ -22,6 +27,7 @@ export const BOSS_HEALTH_BAR_DEFAULTS: BossHealthBarStorage = {
   showName: true,
   showValues: true,
   showPercentage: true,
+  simplified: true,
   position: null,
 };
 
@@ -35,6 +41,7 @@ function load(): BossHealthBarStorage {
     showValues: typeof stored.showValues === 'boolean' ? stored.showValues : BOSS_HEALTH_BAR_DEFAULTS.showValues,
     showPercentage:
       typeof stored.showPercentage === 'boolean' ? stored.showPercentage : BOSS_HEALTH_BAR_DEFAULTS.showPercentage,
+    simplified: typeof stored.simplified === 'boolean' ? stored.simplified : BOSS_HEALTH_BAR_DEFAULTS.simplified,
     // The one stored-position reader (usePersistedSettings).
     position: parseStoredPosition(stored.position) ?? BOSS_HEALTH_BAR_DEFAULTS.position,
   };
@@ -68,6 +75,10 @@ export function useBossHealthBarSettings() {
     setState((prev) => ({ ...prev, showPercentage: !prev.showPercentage }));
   }, []);
 
+  const toggleSimplified = useCallback(() => {
+    setState((prev) => ({ ...prev, simplified: !prev.simplified }));
+  }, []);
+
   const setPosition = useCallback((position: UIPosition | null) => {
     setState((prev) => ({ ...prev, position }));
   }, []);
@@ -77,11 +88,13 @@ export function useBossHealthBarSettings() {
     showName: state.showName,
     showValues: state.showValues,
     showPercentage: state.showPercentage,
+    simplified: state.simplified,
     position: state.position,
     toggleEnabled,
     toggleName,
     toggleValues,
     togglePercentage,
+    toggleSimplified,
     setPosition,
   } as const;
 }

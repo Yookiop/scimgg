@@ -492,12 +492,19 @@ export interface GridProps {
   xpDropsGrouped?: boolean;
   xpDropsShowIcons?: boolean;
   xpDropsSpeed?: number;
+  /** Multiplier on the overlay's layout scale (Interface size / auto-size). */
+  xpDropsScale?: number;
+  /** Where the drops appear, relative to the panel's bottom centre, in panel pixels. */
+  xpDropsOffsetX?: number;
+  xpDropsOffsetY?: number;
   xpDropsPosition?: UIPosition | null;
   onXpDropsPositionChange?: (position: UIPosition) => void;
   bossHealthBarEnabled?: boolean;
   bossHealthBarShowName?: boolean;
   bossHealthBarShowValues?: boolean;
   bossHealthBarShowPercentage?: boolean;
+  /** Simplified layout: centred name above one tall bar with the hitpoints inside it. */
+  bossHealthBarSimplified?: boolean;
   bossHealthBarPosition?: UIPosition | null;
   onBossHealthBarPositionChange?: (position: UIPosition) => void;
   prayerEnabled?: boolean;
@@ -661,7 +668,13 @@ export interface GridProps {
   /** Bumped on every request to set up quick prayers (see GamePanel). */
   quickPrayerSetupRequest?: number;
   quickPrayersActive?: boolean;
+  /** Hover labels on the prayer book's prayers (Interface → Tooltips). */
+  prayerTooltipsEnabled?: boolean;
+  /** Hover labels on inventory slots (Interface → Tooltips). */
+  itemTooltipsEnabled?: boolean;
   tileMarkers?: TileMarker[];
+  /** Whether a marker on this tile is the player's own (a preset tile is unmark-only). Falls back to `hasMarker`. */
+  hasEditableMarker?: (tile: Coordinate) => boolean;
   showTileMarkers?: boolean;
   npcHighlights?: NpcHighlightEntry[];
   showNpcHighlights?: boolean;
@@ -669,6 +682,8 @@ export interface GridProps {
   sceneNpcHighlights?: NpcHighlightEntry[];
   /** NPC Highlights plugin: paint a highlighted NPC's menu entries in its color. */
   npcHighlightColorMenuEntries?: boolean;
+  /** Interface → Tooltips → Target tooltips: the label naming a monster on hover. */
+  targetTooltipsEnabled?: boolean;
   customMenuSwapsEnabled?: boolean;
   /** Raw Custom Menu Swaps rule text, one left-click rule per line. */
   customMenuSwaps?: string;
@@ -718,6 +733,7 @@ export interface GridProps {
   onApplyBossHpPreset: (hp: number) => void;
   tileIndicatorConfig?: TileIndicatorConfig;
   cameraPluginEnabled?: boolean;
+  cameraHoldRotateEnabled?: boolean;
   cameraVerticalCamera?: boolean;
   cameraInvertYaw?: boolean;
   cameraInvertPitch?: boolean;
@@ -736,6 +752,7 @@ const ViewportContextMenuBridge: React.FC<{
   onNpcAction?: (coord: Coordinate, action: NpcClickAction) => void;
   onNpcActionByTarget?: (actorId: string, position: Coordinate, action: NpcClickAction) => void;
   tileMarkers: TileMarker[];
+  hasEditableMarker?: (tile: Coordinate) => boolean;
   showTileMarkers: boolean;
   onMarkTile?: (tile: Coordinate) => void;
   onUnmarkTile?: (tile: Coordinate) => void;
@@ -772,6 +789,7 @@ const ViewportContextMenuBridge: React.FC<{
   onNpcAction,
   onNpcActionByTarget,
   tileMarkers,
+  hasEditableMarker,
   showTileMarkers,
   onMarkTile,
   onUnmarkTile,
@@ -832,6 +850,7 @@ const ViewportContextMenuBridge: React.FC<{
           ? {
               shiftKey: true,
               hasMarker,
+              isEditableMarker: hasEditableMarker ?? hasMarker,
               callbacks: {
                 onMark: onMarkTile,
                 onUnmark: onUnmarkTile,
@@ -914,6 +933,7 @@ const ViewportContextMenuBridge: React.FC<{
       onTakeGroundItem,
       projection3D,
       hasMarker,
+      hasEditableMarker,
       showTileMarkers,
       onMarkTile,
       onUnmarkTile,
@@ -946,6 +966,8 @@ const ViewportEntityBridge: React.FC<{
   resolveGroundItemMenuItems?: (tile: Coordinate | null, screenPx?: { x: number; y: number }) => GroundItemMenuItem[];
   objTypeLoader?: ObjTypeLoader | null;
   onTakeGroundItem?: (groundItemId: string) => void;
+  /** Interface → Tooltips → Target tooltips: the hover label naming a monster. */
+  targetTooltips: boolean;
   children: (
     onHoveredTileChange: (tile: Coordinate | null, screenPx: { x: number; y: number }) => void,
     leftClickType: 'yellow' | 'red',
@@ -959,6 +981,7 @@ const ViewportEntityBridge: React.FC<{
   resolveGroundItemMenuItems,
   objTypeLoader: groundItemObjTypeLoader,
   onTakeGroundItem,
+  targetTooltips,
   children,
 }) => {
   const { showTooltip, hideTooltip } = useTooltip();
@@ -1042,8 +1065,10 @@ const ViewportEntityBridge: React.FC<{
         if (swapped) {
           const { action, target, targetColor } = swapped.entry;
           applyHoverResult(
-            `swap:${action}:${target ?? ''}:${targetColor ?? ''}`,
-            buildMenuEntryTooltip(swapped.entry),
+            // The label is part of the hover's content: toggling Target tooltips has to
+            // re-apply it for the entity already under the cursor.
+            `swap:${targetTooltips ? 'label' : 'nolabel'}:${action}:${target ?? ''}:${targetColor ?? ''}`,
+            targetTooltips ? buildMenuEntryTooltip(swapped.entry) : null,
             'red',
             null,
           );
@@ -1066,8 +1091,8 @@ const ViewportEntityBridge: React.FC<{
           // while its NPC is hovered would otherwise leave the old color on screen.
           const highlightColor = entityContext.npcMenuColor?.(picked.npcTypeId, picked.actorId);
           applyHoverResult(
-            `npc:${picked.actorId}:${picked.npcTypeId}:${highlightColor ?? ''}`,
-            buildNpcTooltip(npcType, highlightColor),
+            `npc:${targetTooltips ? 'label' : 'nolabel'}:${picked.actorId}:${picked.npcTypeId}:${highlightColor ?? ''}`,
+            targetTooltips ? buildNpcTooltip(npcType, highlightColor) : null,
             'red',
             picked.actorId,
           );
@@ -1118,6 +1143,7 @@ const ViewportEntityBridge: React.FC<{
       resolveGroundItemMenuItems,
       groundItemObjTypeLoader,
       onTakeGroundItem,
+      targetTooltips,
     ],
   );
 
@@ -1243,12 +1269,16 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     xpDropsGrouped = true,
     xpDropsShowIcons = true,
     xpDropsSpeed = 44,
+    xpDropsScale = 1,
+    xpDropsOffsetX = 0,
+    xpDropsOffsetY = 0,
     xpDropsPosition,
     onXpDropsPositionChange,
     bossHealthBarEnabled = false,
     bossHealthBarShowName = true,
     bossHealthBarShowValues = true,
     bossHealthBarShowPercentage = true,
+    bossHealthBarSimplified = false,
     bossHealthBarPosition,
     onBossHealthBarPositionChange,
     prayerEnabled = false,
@@ -1335,12 +1365,16 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     quickPrayerSetupOpen,
     quickPrayerSetupRequest,
     quickPrayersActive,
+    prayerTooltipsEnabled = true,
+    itemTooltipsEnabled = true,
     tileMarkers = [],
+    hasEditableMarker,
     showTileMarkers = true,
     npcHighlights = [],
     showNpcHighlights = true,
     sceneNpcHighlights,
     npcHighlightColorMenuEntries = true,
+    targetTooltipsEnabled = true,
     customMenuSwapsEnabled = false,
     customMenuSwaps = '',
     showTileMarkerLabels = true,
@@ -1380,6 +1414,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     onApplyBossHpPreset,
     tileIndicatorConfig,
     cameraPluginEnabled = false,
+    cameraHoldRotateEnabled = false,
     cameraVerticalCamera = false,
     cameraInvertYaw = false,
     cameraInvertPitch = false,
@@ -2795,6 +2830,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
           resolveGroundItemMenuItems={resolveGroundItemMenuItems}
           objTypeLoader={objTypeLoader}
           onTakeGroundItem={onTakeGroundItem}
+          targetTooltips={targetTooltipsEnabled}
         >
           {(handleHoveredTileChange, leftClickType) => (
             <ViewportContextMenuBridge
@@ -2802,6 +2838,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
               onNpcAction={handleNpcAction}
               onNpcActionByTarget={handleNpcActionByTarget}
               tileMarkers={tileMarkers}
+              hasEditableMarker={hasEditableMarker}
               showTileMarkers={showTileMarkers}
               onMarkTile={onMarkTile}
               onUnmarkTile={onUnmarkTile}
@@ -2909,6 +2946,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                         onHoveredTileChange={handleHoveredTileChange}
                         sceneInputBlocked={sceneInputBlocked}
                         rightClickMovesCamera={cameraPluginEnabled && cameraRightClickMovesCamera}
+                        holdRotate={cameraPluginEnabled && cameraHoldRotateEnabled}
                         leftClickType={leftClickType}
                         onReplayCursorClick={onReplayCursorClick}
                         replayIsReplaying={replayControls?.isReplaying ?? false}
@@ -3367,6 +3405,8 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                         equippedAmmo={equippedAmmo}
                         quiverAmmo={quiverAmmo}
                         prayerState={simulationState.prayerState}
+                        prayerTooltipsEnabled={prayerTooltipsEnabled}
+                        itemTooltipsEnabled={itemTooltipsEnabled}
                         onUnequipSlot={onUnequipSlot}
                         onUnequipAmmo={onUnequipAmmo}
                         onEquipmentSlotClick={onEquipmentSlotClick}
@@ -3524,13 +3564,15 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                     )}
                     <XpDropOverlay
                       // Mobile draws it at the chrome's own scale, where the client puts it.
-                      overlayScale={mobileFrame?.scale ?? effectiveOverlayScale}
+                      overlayScale={(mobileFrame?.scale ?? effectiveOverlayScale) * xpDropsScale}
                       overlayOuterScale={overlayOuterScale}
                       enabled={xpDropsEnabled}
                       showPredictedHit={xpDropsShowPredictedHit}
                       grouped={xpDropsGrouped}
                       showIcons={xpDropsShowIcons}
                       speed={xpDropsSpeed}
+                      offsetX={xpDropsOffsetX}
+                      offsetY={xpDropsOffsetY}
                       position={mobileHud?.xpDrops ?? xpDropsPosition}
                       onPositionChange={mobileHud ? undefined : onXpDropsPositionChange}
                       locked={mobileHud !== null}
@@ -3547,6 +3589,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                         showName={bossHealthBarShowName}
                         showValues={bossHealthBarShowValues}
                         showPercentage={bossHealthBarShowPercentage}
+                        simplified={bossHealthBarSimplified}
                         beta={encounterIsBeta}
                         position={mobileHud?.bossBar ?? bossHealthBarPosition}
                         defaultSlot={

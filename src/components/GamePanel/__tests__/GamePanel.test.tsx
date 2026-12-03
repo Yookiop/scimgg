@@ -152,12 +152,12 @@ describe('GamePanel replay tab state', () => {
 
   it('keeps same-tab hotkey closing off by default, while clicks close and reopen the body', () => {
     modernPanel();
-    fireEvent.keyDown(window, { key: 'F3' });
+    fireEvent.keyDown(window, { key: 'a' });
     expect(panelBody()).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Inventory/ }));
     expect(panelBody()).toBeNull();
     expect(screen.getByRole('button', { name: /^Inventory/ }).getAttribute('aria-pressed')).toBe('false');
-    fireEvent.keyDown(window, { key: 'F3' });
+    fireEvent.keyDown(window, { key: 'a' });
     expect(panelBody()).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Inventory/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Inventory/ }));
@@ -166,16 +166,16 @@ describe('GamePanel replay tab state', () => {
 
   it('closes and reopens on the same hotkey when enabled and switches to a different tab', () => {
     modernPanel({ hotkeysCloseSidePanel: true });
-    fireEvent.keyDown(window, { key: 'F3' });
+    fireEvent.keyDown(window, { key: 'a' });
     expect(panelBody()).toBeNull();
-    fireEvent.keyDown(window, { key: 'F3', repeat: true });
+    fireEvent.keyDown(window, { key: 'a', repeat: true });
     expect(panelBody()).toBeNull();
-    fireEvent.keyDown(window, { key: 'F3' });
+    fireEvent.keyDown(window, { key: 'a' });
     expect(panelBody()).not.toBeNull();
-    fireEvent.keyDown(window, { key: 'F2' });
+    fireEvent.keyDown(window, { key: 's' });
     expect(panelBody()).not.toBeNull();
-    expect(screen.getByRole('button', { name: /^Skills/ }).getAttribute('aria-pressed')).toBe('true');
-    fireEvent.keyDown(window, { key: 'F2' });
+    expect(screen.getByRole('button', { name: /^Equipment \(/ }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.keyDown(window, { key: 's' });
     expect(panelBody()).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Prayer/ }));
     expect(panelBody()).not.toBeNull();
@@ -190,7 +190,7 @@ describe('GamePanel replay tab state', () => {
     fireEvent.mouseEnter(buttonForAltText('Protect from Magic'), { clientX: 10, clientY: 10 });
     expect(screen.getByText('Protect from Magic')).toBeInTheDocument();
 
-    fireEvent.keyDown(window, { key: 'F5' });
+    fireEvent.keyDown(window, { key: 'd' });
 
     expect(panelBody()).toBeNull();
     expect(screen.queryByText('Protect from Magic')).toBeNull();
@@ -973,11 +973,11 @@ describe('GamePanel mobile layout', () => {
     fireEvent.click(railButton(container, /^Prayer/));
     expect(sidePanel(container)).toBeNull();
 
-    // F5, Prayer's default: the tab is already active, so only an explicit open shows it.
-    fireEvent.keyDown(window, { key: 'F5' });
+    // D, Prayer's default: the tab is already active, so only an explicit open shows it.
+    fireEvent.keyDown(window, { key: 'd' });
     expect(sidePanel(container)).not.toBeNull();
     expect(railButton(container, /^Prayer/)).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.keyDown(window, { key: 'F5' });
+    fireEvent.keyDown(window, { key: 'd' });
     expect(sidePanel(container)).not.toBeNull();
   });
 
@@ -1456,7 +1456,7 @@ describe('GamePanel under a replayed panel arrangement', () => {
         rerender('inventory', open === undefined ? {} : { modernPanelOpen: open });
         expect(panelBody() !== null).toBe(open ?? true);
         fireEvent.click(screen.getByRole('button', { name: /^Inventory/ }));
-        fireEvent.keyDown(window, { key: 'F3' });
+        fireEvent.keyDown(window, { key: 'a' });
         fireEvent.click(screen.getByRole('button', { name: /^Prayer/ }));
         expect(panelBody() !== null).toBe(open ?? true);
         expect(ownOpen(report)).toBe(false);

@@ -11,7 +11,7 @@ interface InventoryTagStorage {
 
 const DEFAULTS: InventoryTagStorage = {
   tags: {},
-  showTags: true,
+  showTags: false,
   lastColor: '#ff0000',
 };
 

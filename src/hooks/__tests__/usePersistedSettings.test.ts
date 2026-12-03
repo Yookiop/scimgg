@@ -213,6 +213,9 @@ const MALFORMED_SETTINGS = {
   showModifierKeys: 'false',
   attackStylePerCategory: [],
   showShortcutHints: 'false',
+  prayerTooltipsEnabled: 'false',
+  itemTooltipsEnabled: 'false',
+  targetTooltipsEnabled: 'false',
   disabledShortcutHints: 'zoom',
   masterVolume: null,
   sfxVolume: null,
@@ -226,6 +229,7 @@ const MALFORMED_SETTINGS = {
   showFps: 'false',
   fpsCap: 75,
   cameraPluginEnabled: 'false',
+  cameraHoldRotateEnabled: 'false',
   cameraVerticalCamera: 'false',
   cameraInvertYaw: 'false',
   cameraInvertPitch: 'false',
@@ -874,20 +878,20 @@ describe('usePersistedSettings Prayer plugin default', () => {
     vi.restoreAllMocks();
   });
 
-  it('defaults prayerEnabled to true on a fresh install', () => {
+  it('defaults prayerEnabled to false on a fresh install', () => {
     const { result } = renderHook(() => usePersistedSettings());
 
-    expect(result.current[0].prayerEnabled).toBe(true);
+    expect(result.current[0].prayerEnabled).toBe(false);
   });
 
-  it('switches the Prayer plugin on for stored blobs without the key', () => {
-    // A stored blob can carry no prayerEnabled at all. Defaulting the Prayer
-    // plugin on for such a blob is intended.
+  it('leaves the Prayer plugin off for stored blobs without the key', () => {
+    // A stored blob can carry no prayerEnabled at all. The Prayer plugin is one of
+    // the ones a fresh install keeps off.
     writeSettings({ prayerFlickEnabled: true, masterVolume: 0.3 });
 
     const { result } = renderHook(() => usePersistedSettings());
 
-    expect(result.current[0].prayerEnabled).toBe(true);
+    expect(result.current[0].prayerEnabled).toBe(false);
     expect(result.current[0].prayerFlickOrbEnabled).toBe(true);
     expect(result.current[0].prayerFlickEnabled).toBe(true);
     expect(result.current[0].masterVolume).toBe(0.3);
@@ -1910,7 +1914,7 @@ describe('usePersistedSettings Device Mode layout ownership', () => {
     'broadcast',
   ] as const)('normalizes a stored base Mobile through %s without inferring Device Mode', (source) => {
     const saved = { clientLayoutMode: 'mobile' };
-    expect(normalizeSettings(saved).clientLayoutMode).toBe('modern');
+    expect(normalizeSettings(saved).clientLayoutMode).toBe('fixed');
     let deliver: ((event: MessageEvent) => void) | null = null;
     class RecordingChannel {
       set onmessage(handler: ((event: MessageEvent) => void) | null) {
@@ -1925,12 +1929,12 @@ describe('usePersistedSettings Device Mode layout ownership', () => {
     if (source === 'broadcast') {
       act(() => deliver?.(new MessageEvent('message', { data: { type: 'settings-updated', settings: saved } })));
     }
-    expect(result.current[0].clientLayoutMode).toBe('modern');
+    expect(result.current[0].clientLayoutMode).toBe('fixed');
     expect(localStorage.getItem('osrs-yama-device-mode')).toBeNull();
     act(() => setDeviceMode('mobile'));
     expect(result.current[0].clientLayoutMode).toBe('mobile');
     act(() => setDeviceMode('desktop'));
-    expect(result.current[0].clientLayoutMode).toBe('modern');
+    expect(result.current[0].clientLayoutMode).toBe('fixed');
   });
 
   it('rejects layout writes before touching either settings bucket', () => {
@@ -1947,12 +1951,12 @@ describe('usePersistedSettings clientLayoutMode normalization', () => {
     vi.restoreAllMocks();
   });
 
-  it('reads a blob without a layout mode as modern', () => {
+  it('reads a blob without a layout mode as fixed', () => {
     writeSettings({ showCoordinates: true });
 
     const { result } = renderHook(() => usePersistedSettings());
 
-    expect(result.current[0].clientLayoutMode).toBe('modern');
+    expect(result.current[0].clientLayoutMode).toBe('fixed');
   });
 
   it.each(['fixed', 'classic', 'modern'] as const)('round-trips a stored %s layout', (mode) => {
@@ -1970,12 +1974,12 @@ describe('usePersistedSettings clientLayoutMode normalization', () => {
     [null],
     [7],
     [{}],
-  ])('falls back to modern for the unsupported or junk value %s', (stored) => {
+  ])('falls back to fixed for the unsupported or junk value %s', (stored) => {
     writeSettings({ clientLayoutMode: stored });
 
     const { result } = renderHook(() => usePersistedSettings());
 
-    expect(result.current[0].clientLayoutMode).toBe('modern');
+    expect(result.current[0].clientLayoutMode).toBe('fixed');
   });
 
   it('leaves a stored gameResolution untouched while fixed is selected', () => {
@@ -1996,12 +2000,12 @@ describe('fixedLayoutScale', () => {
     vi.restoreAllMocks();
   });
 
-  it('reads a blob without a fixed-layout scale as fit', () => {
+  it('reads a blob without a fixed-layout scale as stretch', () => {
     writeSettings({ clientLayoutMode: 'fixed' });
 
     const { result } = renderHook(() => usePersistedSettings());
 
-    expect(result.current[0].fixedLayoutScale).toBe('fit');
+    expect(result.current[0].fixedLayoutScale).toBe('stretch');
   });
 
   it('round-trips Stretch to Window', () => {
@@ -2022,7 +2026,6 @@ describe('fixedLayoutScale', () => {
   });
 
   it.each([
-    ['fit'],
     ['2x'],
     [''],
     ['Stretch'],
@@ -2030,8 +2033,16 @@ describe('fixedLayoutScale', () => {
     [null],
     [{}],
     [Number.NaN],
-  ])('falls back to fit for the junk value %s', (stored) => {
+  ])('falls back to stretch for the junk value %s', (stored) => {
     writeSettings({ fixedLayoutScale: stored });
+
+    const { result } = renderHook(() => usePersistedSettings());
+
+    expect(result.current[0].fixedLayoutScale).toBe('stretch');
+  });
+
+  it('keeps an explicit fit', () => {
+    writeSettings({ fixedLayoutScale: 'fit' });
 
     const { result } = renderHook(() => usePersistedSettings());
 
@@ -2430,8 +2441,8 @@ describe('usePersistedSettings renderer validation on load', () => {
       } as MessageEvent);
     });
 
-    expect(result.current[0].clientLayoutMode).toBe('modern');
-    expect(result.current[0].fixedLayoutScale).toBe('fit');
+    expect(result.current[0].clientLayoutMode).toBe('fixed');
+    expect(result.current[0].fixedLayoutScale).toBe('stretch');
     vi.unstubAllGlobals();
   });
 

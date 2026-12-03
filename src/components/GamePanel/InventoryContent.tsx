@@ -37,6 +37,8 @@ interface InventoryContentProps {
   antiDragCtrlToDrag?: boolean;
   onUntagItem?: (itemId: number) => void;
   onPickInventoryTagColor?: (itemId: number, initialColor?: string) => void;
+  /** Interface → Tooltips → Inventory item tooltips; off hides the hover label on every slot. */
+  tooltipsEnabled?: boolean;
 }
 
 /**
@@ -124,8 +126,9 @@ export const InventoryContent: React.FC<InventoryContentProps> = ({
   antiDragCtrlToDrag,
   onUntagItem,
   onPickInventoryTagColor,
+  tooltipsEnabled = true,
 }) => {
-  const { bindTooltip, updateTooltip } = useTooltip();
+  const { bindTooltip, updateTooltip, hideTooltip } = useTooltip();
   const uiScale = usePanelContentScale();
   const { bindContextMenu } = useContextMenu();
   const [dragState, setDragState] = useState<DragState | null>(null);
@@ -169,9 +172,13 @@ export const InventoryContent: React.FC<InventoryContentProps> = ({
   useEffect(() => {
     const hovered = hoveredSlotRef.current;
     if (!hovered || !objTypeLoader) return;
+    if (!tooltipsEnabled) {
+      hideTooltip();
+      return;
+    }
     const content = buildInventoryTooltip(hovered.itemId, objTypeLoader, shiftMeansDrop);
     if (content) updateTooltip(hovered.el, content);
-  }, [shiftMeansDrop, objTypeLoader, updateTooltip]);
+  }, [shiftMeansDrop, objTypeLoader, updateTooltip, hideTooltip, tooltipsEnabled]);
 
   const handleItemClick = useCallback(
     (index: number, mouseDownEvent: Pick<React.MouseEvent, 'clientX' | 'clientY' | 'timeStamp'>, shiftDrop = false) => {
@@ -493,7 +500,7 @@ export const InventoryContent: React.FC<InventoryContentProps> = ({
         const pressed = dragState !== null && !dragState.isDragging && dragState.sourceIndex === index;
 
         const tooltipBinding =
-          slot && objTypeLoader && !dragState?.isDragging
+          slot && objTypeLoader && !dragState?.isDragging && tooltipsEnabled
             ? bindTooltip(() => buildInventoryTooltip(slot.id, objTypeLoader, shiftMeansDrop))
             : ({} as Partial<ReturnType<typeof bindTooltip>>);
 

@@ -28,7 +28,7 @@ describe('getShortcutCategories', () => {
   it('shows the current independent Inventory and dismissal defaults', () => {
     const categories = getShortcutCategories();
     expect(categories.find(({ title }) => title === 'Game Panel Tabs')?.shortcuts).toContainEqual({
-      keys: 'F3',
+      keys: 'A',
       description: 'Inventory',
     });
     expect(categories.find(({ title }) => title === 'General')?.shortcuts).toContainEqual({
@@ -78,10 +78,10 @@ describe('getShortcutCategories', () => {
       description: 'Rotate left / right',
     });
   });
-  it('includes the Skills tab shortcut in Game Panel Tabs', () => {
+  it('leaves the Skills tab unbound in Game Panel Tabs by default', () => {
     const gamePanelCategory = getShortcutCategories().find((category) => category.title === 'Game Panel Tabs');
 
-    expect(gamePanelCategory?.shortcuts).toContainEqual({ keys: 'F2', description: 'Skills' });
+    expect(gamePanelCategory?.shortcuts).toContainEqual({ keys: 'Unbound', description: 'Skills' });
   });
 
   it('lists Ctrl+K as the quick search', () => {

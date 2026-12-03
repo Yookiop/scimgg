@@ -81,7 +81,7 @@ describe('panel tooltips under a finger', () => {
     act(() => vi.runOnlyPendingTimers());
   }
 
-  const prayerPanel = (onPrayerChange = vi.fn()) => (
+  const prayerPanel = (onPrayerChange = vi.fn(), tooltipsEnabled = true) => (
     <PrayerContent
       activePrayer={null}
       onPrayerChange={onPrayerChange}
@@ -93,6 +93,7 @@ describe('panel tooltips under a finger', () => {
       onToggleHidden={vi.fn()}
       onReorder={vi.fn()}
       onToggleFilterOption={vi.fn()}
+      tooltipsEnabled={tooltipsEnabled}
     />
   );
 
@@ -116,6 +117,14 @@ describe('panel tooltips under a finger', () => {
     hoverWithMouse(screen.getByRole('button', { name: 'Protect from Magic' }));
 
     expect(screen.getByText('Protect from Magic')).toBeInTheDocument();
+  });
+
+  it('shows no prayer tooltip at all when prayer tooltips are switched off', () => {
+    renderPanel(prayerPanel(vi.fn(), false));
+
+    hoverWithMouse(screen.getByRole('button', { name: 'Protect from Magic' }));
+
+    expect(screen.queryByText(/Protect from Magic/)).toBeNull();
   });
 
   it('shows no spell tooltip for a tap, and one for a mouse', () => {

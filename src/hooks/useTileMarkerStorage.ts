@@ -6,6 +6,7 @@ import { normalizePresetOverrides } from './presetState';
 import {
   clampOpacity,
   dedupeMarkers,
+  normalizeHiddenPresetTiles,
   normalizeMarkerArray,
   TILE_MARKER_DEFAULTS,
   TILE_MARKER_STORAGE_KEY,
@@ -50,6 +51,7 @@ function loadTileMarkerStorage(): TileMarkerStorageState {
         ? clampOpacity(stored.lastFillOpacity as number)
         : TILE_MARKER_DEFAULTS.lastFillOpacity,
     presetOverrides: normalizePresetOverrides(stored),
+    hiddenPresetTiles: normalizeHiddenPresetTiles(stored.hiddenPresetTiles),
   };
 }
 

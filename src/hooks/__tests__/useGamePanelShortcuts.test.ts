@@ -80,12 +80,12 @@ describe('useGamePanelShortcuts', () => {
     }
   });
 
-  it('uses F3 for Inventory and leaves Escape alone without an overlay', () => {
+  it('uses A for Inventory and leaves Escape alone without an overlay', () => {
     const onTabChange = vi.fn();
     renderHook(() => useGamePanelShortcuts(onTabChange, DEFAULT_KEYBINDS));
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onTabChange).not.toHaveBeenCalled();
-    fireEvent.keyDown(window, { key: 'F3' });
+    fireEvent.keyDown(window, { key: 'a' });
     expect(onTabChange).toHaveBeenCalledExactlyOnceWith('inventory');
   });
 
@@ -100,8 +100,8 @@ describe('useGamePanelShortcuts', () => {
   it('ignores repeat, composition and typing in text fields', () => {
     const onTabChange = vi.fn();
     renderHook(() => useGamePanelShortcuts(onTabChange, DEFAULT_KEYBINDS));
-    fireEvent.keyDown(window, { key: 'F2', repeat: true });
-    fireEvent.keyDown(window, { key: 'F2', isComposing: true });
+    fireEvent.keyDown(window, { key: 'a', repeat: true });
+    fireEvent.keyDown(window, { key: 'a', isComposing: true });
     const input = document.createElement('input');
     const textarea = document.createElement('textarea');
     const editable = document.createElement('div');
@@ -109,9 +109,9 @@ describe('useGamePanelShortcuts', () => {
     Object.defineProperty(editable, 'isContentEditable', { value: true });
     document.body.append(input, textarea, editable);
     try {
-      fireEvent.keyDown(input, { key: 'F2' });
-      fireEvent.keyDown(textarea, { key: 'F2' });
-      fireEvent.keyDown(editable, { key: 'F2' });
+      fireEvent.keyDown(input, { key: 'a' });
+      fireEvent.keyDown(textarea, { key: 'a' });
+      fireEvent.keyDown(editable, { key: 'a' });
       expect(onTabChange).not.toHaveBeenCalled();
     } finally {
       input.remove();
@@ -120,19 +120,19 @@ describe('useGamePanelShortcuts', () => {
     }
   });
 
-  it('defaults the Skills tab to F2', () => {
-    expect(DEFAULT_KEYBINDS.skills).toBe('F2');
+  it('leaves the Skills tab unbound by default', () => {
+    expect(DEFAULT_KEYBINDS.skills).toBe('');
   });
 
-  it('routes the F2 keydown to the skills tab through the generic shortcut flow', () => {
+  it('routes a default letter keydown to its tab through the generic shortcut flow', () => {
     const onTabChange = vi.fn();
     renderHook(() => useGamePanelShortcuts(onTabChange, DEFAULT_KEYBINDS));
 
     act(() => {
-      fireEvent.keyDown(window, { key: 'F2' });
+      fireEvent.keyDown(window, { key: 'g' });
     });
 
-    expect(onTabChange).toHaveBeenCalledWith('skills');
+    expect(onTabChange).toHaveBeenCalledWith('combat');
   });
 
   it('routes a letter keybind when Caps Lock changes the reported key case', () => {

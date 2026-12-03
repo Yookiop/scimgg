@@ -85,7 +85,7 @@ describe('newly unbound row highlights', () => {
     saveSetting('osrs-unified-keybinds', { gamePanel: { skills: '' } });
     const view = render(<KeybindingsContent />);
     mockVisibleRows(view.container);
-    edit('Panel: Prayer', 'F1');
+    edit('Panel: Prayer', 'g');
     expect(bindingRow('Panel: Combat')).toHaveAttribute('data-reveal-highlight', 'on');
     expect(bindingRow('Panel: Prayer')).not.toHaveAttribute('data-reveal-highlight');
     expect(bindingRow('Panel: Skills')).not.toHaveAttribute('data-reveal-highlight');
@@ -93,10 +93,10 @@ describe('newly unbound row highlights', () => {
   });
 
   it('marks every newly displaced visible row once', () => {
-    saveSetting('osrs-unified-keybinds', { gamePanel: { inventory: 'F1' } });
+    saveSetting('osrs-unified-keybinds', { gamePanel: { inventory: 'g' } });
     const view = render(<KeybindingsContent />);
     mockVisibleRows(view.container);
-    edit('Panel: Prayer', 'F1');
+    edit('Panel: Prayer', 'g');
     expect(bindingRow('Panel: Combat')).toHaveAttribute('data-reveal-highlight', 'on');
     expect(bindingRow('Panel: Inventory')).toHaveAttribute('data-reveal-highlight', 'on');
     expect(view.container.querySelectorAll('[data-reveal-highlight]')).toHaveLength(2);
@@ -105,9 +105,10 @@ describe('newly unbound row highlights', () => {
   it('keeps off-tab targets in the footer without navigation or a later queued highlight', () => {
     const view = render(<KeybindingsContent />);
     mockVisibleRows(view.container);
-    edit('Panel: Prayer', 'w');
+    // Z is the Zuk Set Timer's advance key, which lives on the Plugins tab.
+    edit('Panel: Prayer', 'Z');
     expect(screen.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('status')).toHaveTextContent('Tilt Up');
+    expect(screen.getByRole('status')).toHaveTextContent('Advance timer');
     expect(view.container.querySelector('[data-reveal-highlight]')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Camera' }));
     mockVisibleRows(view.container);
@@ -123,7 +124,7 @@ describe('newly unbound row highlights', () => {
     const scroller = screen.getByRole('tabpanel', { name: 'General' });
     scroller.scrollTop = 40;
     fireEvent.click(screen.getByRole('button', { name: 'Rebind Panel: Prayer' }));
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Record shortcut' }), { key: 'F1' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Record shortcut' }), { key: 'g' });
     expect(bindingRow('Panel: Combat')).not.toHaveAttribute('data-reveal-highlight');
     expect(scroller.scrollTop).toBe(40);
     expect(screen.getByRole('status')).toHaveTextContent('Combat');
@@ -262,7 +263,7 @@ describe('KeybindingsContent', () => {
     fireEvent.click(prayer);
 
     expect(screen.getByRole('button', { name: 'Record shortcut' })).toBe(prayer);
-    expect(prayer).toHaveTextContent('F5');
+    expect(prayer).toHaveTextContent('D');
     expect(screen.getByRole('tabpanel', { name: 'General' })).toBe(list);
     expect(screen.getByRole('button', { name: 'Rebind Panel: Combat' })).toBe(combat);
     expect(list).not.toContainElement(screen.getByRole('button', { name: 'Unbind' }));
@@ -277,7 +278,7 @@ describe('KeybindingsContent', () => {
     fireEvent.keyDown(screen.getByRole('button', { name: 'Record shortcut' }), { key: 'j' });
 
     expect(loadUnifiedKeybindStore().gamePanel.inventory).toBe('j');
-    expect(loadUnifiedKeybindStore().gamePanel.prayer).toBe('F5');
+    expect(loadUnifiedKeybindStore().gamePanel.prayer).toBe('d');
   });
 
   it('releases capture when switching categories', () => {
@@ -288,7 +289,7 @@ describe('KeybindingsContent', () => {
 
     expect(isCapturingKeybind()).toBe(false);
     expect(screen.queryByRole('button', { name: 'Record shortcut' })).toBeNull();
-    expect(loadUnifiedKeybindStore().gamePanel.prayer).toBe('F5');
+    expect(loadUnifiedKeybindStore().gamePanel.prayer).toBe('d');
   });
 
   it('keeps General, Camera and Plugins separate while preserving the dismissal divider', () => {
@@ -363,7 +364,7 @@ describe('KeybindingsContent', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset Plugins bindings to defaults' }));
     expect(loadUnifiedKeybindStore().plugins.zukSetTimerAdvance).toBe('Z');
     expect(loadUnifiedKeybindStore().gamePanel.prayer).toBe('j');
-    expect(loadUnifiedKeybindStore().gamePanel.inventory).toBe('F3');
+    expect(loadUnifiedKeybindStore().gamePanel.inventory).toBe('a');
   });
 
   it('keeps the hint with the final word and preserves the full accessible description', () => {
@@ -437,20 +438,20 @@ describe('KeybindingsContent', () => {
   it('automatically reassigns a conflicting key and announces the action unbound', () => {
     render(<KeybindingsContent group="Zuk Set Timer" />);
 
-    edit('Zuk Set Timer: Advance timer', 'F5');
+    edit('Zuk Set Timer: Advance timer', 'g');
 
-    expect(loadUnifiedKeybindStore().gamePanel.prayer).toBe('');
-    expect(loadUnifiedKeybindStore().plugins.zukSetTimerAdvance).toBe('F5');
-    expect(screen.getByRole('status')).toHaveTextContent(/Unbound:.*Prayer/);
+    expect(loadUnifiedKeybindStore().gamePanel.combat).toBe('');
+    expect(loadUnifiedKeybindStore().plugins.zukSetTimerAdvance).toBe('G');
+    expect(screen.getByRole('status')).toHaveTextContent(/Unbound:.*Combat/);
     expect(screen.getByRole('status').parentElement).toHaveClass('has-unbound');
     expect(screen.queryByRole('button', { name: /^Reassign/ })).toBeNull();
     expect(isCapturingKeybind()).toBe(false);
   });
 
   it('reports every action unbound when a key has multiple owners', () => {
-    render(<KeybindingsContent />);
+    render(<KeybindingsContent group="Zuk Set Timer" />);
 
-    edit('Panel: Prayer', 'w');
+    edit('Zuk Set Timer: Advance timer', 'w');
 
     expect(loadUnifiedKeybindStore().camera.orbitTiltUp).toBe('');
     expect(loadUnifiedKeybindStore().camera.freeformForward).toBe('');
@@ -478,7 +479,7 @@ describe('KeybindingsContent', () => {
 
     expect(isCapturingKeybind()).toBe(false);
     expect(loadUnifiedKeybindStore().gamePanel.prayer).toBe('Escape');
-    expect(loadUnifiedKeybindStore().gamePanel.inventory).toBe('F3');
+    expect(loadUnifiedKeybindStore().gamePanel.inventory).toBe('a');
     expect(loadUnifiedKeybindStore().ui.closeOverlay).toBe('');
     expect(screen.getByRole('status')).toHaveTextContent(dismissalLabel ?? '');
     expect(screen.getByRole('button', { name: 'Rebind Panel: Prayer' })).toHaveTextContent('Esc');
@@ -505,7 +506,7 @@ describe('KeybindingsContent', () => {
     openEditor(dismissalName);
     fireEvent.click(screen.getByRole('button', { name: `Reset ${dismissalLabel} binding to default` }));
     expect(loadUnifiedKeybindStore().ui.closeOverlay).toBe('Escape');
-    expect(loadUnifiedKeybindStore().gamePanel.inventory).toBe('F3');
+    expect(loadUnifiedKeybindStore().gamePanel.inventory).toBe('a');
   });
 
   it('unbinds the selected action and disables unbinding an empty binding', () => {
@@ -524,9 +525,9 @@ describe('KeybindingsContent', () => {
     render(<KeybindingsContent />);
     openEditor('Panel: Prayer');
 
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Record shortcut' }), { key: 'F1' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Record shortcut' }), { key: 'g' });
 
-    expect(loadUnifiedKeybindStore().gamePanel.prayer).toBe('F1');
+    expect(loadUnifiedKeybindStore().gamePanel.prayer).toBe('g');
     expect(loadUnifiedKeybindStore().gamePanel.combat).toBe('');
     expect(screen.getByRole('button', { name: 'Rebind Panel: Combat' })).toHaveClass('is-unbound');
     expect(screen.getByRole('status')).toHaveTextContent('Combat');
@@ -609,7 +610,7 @@ describe('KeybindingsContent', () => {
     openEditor('Panel: Prayer');
     fireEvent.pointerDown(document.body);
     expect(isCapturingKeybind()).toBe(false);
-    expect(loadUnifiedKeybindStore().gamePanel.prayer).toBe('F5');
+    expect(loadUnifiedKeybindStore().gamePanel.prayer).toBe('d');
   });
 
   it('renders feature bindings directly without global navigation', () => {

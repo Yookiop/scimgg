@@ -86,6 +86,18 @@ describe('buildViewportContextMenu — tile marker gating', () => {
     });
     expect(actions(content)).not.toContain('Mark');
   });
+
+  it('offers only Unmark for a preset tile, which cannot carry its own label or color', () => {
+    const content = buildViewportContextMenu({
+      tile: TILE,
+      tileMarkerContext: tileMarkerContext({ hasMarker: () => true, isEditableMarker: () => false }),
+    });
+    const acts = actions(content);
+    expect(acts).toContain('Unmark');
+    expect(acts).not.toContain('Label');
+    expect(acts).not.toContain('Color');
+    expect(acts).not.toContain('Mark');
+  });
 });
 
 describe('buildViewportContextMenu — line marker gating', () => {

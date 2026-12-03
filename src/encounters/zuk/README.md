@@ -25,6 +25,12 @@ clocks (`spawnTick`) at C, so both are the same fight from C on. `zukWaveRegistr
 the definitions only wave 69 uses; the shared ones are the Inferno's. `alcoveScenery.ts` is the
 alcove's walls and static glyph per tick around C, drawn by the Inferno's scene controller.
 
+`zukJadReplacement` (default `jad`) is a deliberate non-faithful option: below 480 HP Zuk spawns
+Yama or Sol Heredit instead of JalTok-Jad. `zukJadReplacementRegistrations` registers their own
+definitions with the attack kits from their own encounters; their encounter extras (Yama's waves
+and void flares, Sol's beams, totems, sand and arena boundaries) are not ported. The swap-in is a
+`minion` so the fight's existing cleanup (clear-spawns, practice presets, Zuk's death) handles it.
+
 NPC-local state belongs to typed definitions under [`src/npcs/inferno`](../../npcs/inferno/), which
 must not import concrete encounters; the director injects what they need (for example the
 shadow-targeting predicate). Shared clocks, patrol, pursuit/occupancy and healing are in the

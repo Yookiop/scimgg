@@ -34,6 +34,41 @@ describe('useTileMarkers', () => {
     expect(result.current.effectiveMarkers).toEqual(preset.markers);
   });
 
+  it('unmarks one tile a pack drew, durably, and restores it when the pack is switched again', () => {
+    const { result } = renderHook(() => useTileMarkers('zuk'));
+    expect(result.current.hasMarker(31, 45)).toBe(true);
+
+    act(() => {
+      result.current.removeMarker(31, 45);
+    });
+
+    expect(result.current.hasMarker(31, 45)).toBe(false);
+    expect(result.current.effectiveMarkers.some((marker) => marker.x === 31 && marker.y === 45)).toBe(false);
+    // No user marker appeared: the pack simply no longer draws that tile.
+    expect(result.current.markers).toEqual([]);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').hiddenPresetTiles).toEqual({
+      zuk_inferno: ['31,45'],
+    });
+
+    // Switching the pack off and on again starts it from the pack's own tiles.
+    act(() => result.current.togglePreset('zuk_inferno'));
+    act(() => result.current.togglePreset('zuk_inferno'));
+
+    expect(result.current.hasMarker(31, 45)).toBe(true);
+  });
+
+  it('removes a user marker and the preset tile under it together', () => {
+    const { result } = renderHook(() => useTileMarkers('zuk'));
+
+    act(() => result.current.addMarker(31, 45));
+    expect(result.current.markers).toHaveLength(1);
+
+    act(() => result.current.removeMarker(31, 45));
+
+    expect(result.current.markers).toEqual([]);
+    expect(result.current.hasMarker(31, 45)).toBe(false);
+  });
+
   it('enables the Colosseum pack on a fresh install and keeps it off once switched off', () => {
     const preset = getPresetById('sol_heredit_colosseum');
     expect(preset).toBeDefined();

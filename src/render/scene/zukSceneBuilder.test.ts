@@ -9,7 +9,7 @@ import { type ReplayDisplayFrame, ReplayRecorder, type ReplayRecorderData } from
 import { ReplayFrameStore } from '../../core/replayFrameStore';
 import { MAX_REPLAY_PROJECTILE_STEPS, ReplaySafetyError } from '../../core/replaySafety';
 import { SimulationEngine } from '../../core/SimulationEngine';
-import { INFERNO_RENDER_CONFIG } from '../../encounters/inferno/renderConfig';
+import { INFERNO_RENDER_CONFIG, ZUK_JAD_REPLACEMENT_SPOT_ANIM_IDS } from '../../encounters/inferno/renderConfig';
 import { reconstructReplayPrefix } from '../../encounters/simulationEngineFactory';
 import { YAMA_ENCOUNTER_RENDER_CONFIG } from '../../encounters/yamaP3/renderConfig';
 import { ZUK_INTRO_RISE_CLIP, ZUK_MAP_SQUARE, ZUK_MAP_SQUARE_OFFSETS } from '../../encounters/zuk/constants';
@@ -2624,13 +2624,19 @@ describe('Inferno scene (no primary NPC)', () => {
     }
 
     expect(preloaded.get(waves)).toEqual([
-      ...new Set([...INFERNO_WAVE_SPOT_ANIM_IDS, ...INFERNO_SPOT_ANIM_IDS, ...THRALL_SPOT_ANIM_IDS]),
+      ...new Set([
+        ...INFERNO_WAVE_SPOT_ANIM_IDS,
+        ...INFERNO_SPOT_ANIM_IDS,
+        ...ZUK_JAD_REPLACEMENT_SPOT_ANIM_IDS,
+        ...THRALL_SPOT_ANIM_IDS,
+      ]),
     ]);
     expect(preloaded.get(zuk)).toEqual([...new Set([...INFERNO_SPOT_ANIM_IDS, ...THRALL_SPOT_ANIM_IDS])]);
     for (const id of INFERNO_SPOT_ANIM_IDS) loaded.add(id);
     expect(zuk['isEncounterSpotAnimsLoaded']()).toBe(true);
     expect(waves['isEncounterSpotAnimsLoaded']()).toBe(false);
     for (const id of INFERNO_WAVE_SPOT_ANIM_IDS) loaded.add(id);
+    for (const id of ZUK_JAD_REPLACEMENT_SPOT_ANIM_IDS) loaded.add(id);
     expect(waves['isEncounterSpotAnimsLoaded']()).toBe(true);
     waves.dispose();
     zuk.dispose();

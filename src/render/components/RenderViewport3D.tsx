@@ -207,7 +207,7 @@ type MouseMoveSample = {
   readonly movementY: number;
 };
 
-type CameraDragButton = 'middle' | 'right';
+type CameraDragButton = 'middle' | 'right' | 'key';
 
 export type ViewportInputOwnership =
   | { readonly kind: 'camera-drag' }
@@ -297,6 +297,12 @@ interface RenderViewport3DProps {
    * The Camera plugin's right-click camera: while {@link sceneInputBlocked}, a right press turns the camera if this is on, as it would over a view with no menu entries, and does nothing otherwise. Unblocked, the menu outcome (`onContextMenu`) decides.
    */
   rightClickMovesCamera?: boolean;
+  /**
+   * The Camera plugin's hold-to-rotate: while the camera's `holdRotate` key is held, mouse
+   * movement turns the camera exactly like the middle-button drag. See the browser port of
+   * RuneLite's Remap Camera Rotation plugin.
+   */
+  holdRotate?: boolean;
   leftClickType?: WorldClickType;
   onReplayCursorClick?: (clientX: number, clientY: number, type: ReplayClickType, nowMs?: number) => void;
   onVoidClick?: (canvasScreenPx: { x: number; y: number }, ctrlKey: boolean) => boolean;
@@ -383,6 +389,7 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
   onHoveredTileChange,
   sceneInputBlocked = false,
   rightClickMovesCamera = false,
+  holdRotate = false,
   leftClickType = 'yellow',
   onReplayCursorClick,
   onVoidClick: onVoidClickProp,
@@ -599,6 +606,10 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
   sceneInputBlockedRef.current = sceneInputBlocked;
   const rightClickMovesCameraRef = useRef(rightClickMovesCamera);
   rightClickMovesCameraRef.current = rightClickMovesCamera;
+  const holdRotateRef = useRef(holdRotate);
+  holdRotateRef.current = holdRotate;
+  /** Whichever pointer last pressed or moved, so a key-held camera drag has a delta to work from. */
+  const lastPointerClientRef = useRef<{ x: number; y: number } | null>(null);
   const leftClickTypeRef = useRef(leftClickType);
   leftClickTypeRef.current = leftClickType;
   const onReplayCursorClickRef = useRef(onReplayCursorClick);
@@ -1920,6 +1931,13 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
       // record time strands any key held across the moment focus enters a text field
       // or a replay starts, because the keyup is then filtered too.
       const cameraKeysInert = replayCameraLocked || isEditableTarget(document.activeElement);
+      // A key-held drag has no mouse button to end it, so a lost keyup (blur, focus change) must
+      // end it here rather than leave the camera following the cursor.
+      if (cameraDragButtonRef.current === 'key') {
+        const holdKey = cameraKeybindsRef.current.holdRotate;
+        if (cameraKeysInert || !holdRotateRef.current || !holdKey || !isKeyHeld(holdKey))
+          cameraDragButtonRef.current = null;
+      }
       const isActionActive = (action: CameraAction): boolean => {
         if (cameraKeysInert) return false;
         const key = cameraKeybindsRef.current[action];
@@ -2423,6 +2441,12 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
       }
 
       if (cameraDragButtonRef.current) {
+        // The first move after a key-held drag begins only records where the cursor is: a keydown
+        // carries no coordinates, and inventing a delta from (0, 0) would snap the camera.
+        if (cameraDragButtonRef.current === 'key' && !Number.isFinite(lastMouseRef.current.x)) {
+          lastMouseRef.current = { x: sample.clientX, y: sample.clientY };
+          return;
+        }
         const dx = sample.clientX - lastMouseRef.current.x;
         const dy = sample.clientY - lastMouseRef.current.y;
         lastMouseRef.current = { x: sample.clientX, y: sample.clientY };
@@ -2474,6 +2498,7 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
 
   useEffect(() => {
     const note = (e: PointerEvent) => {
+      lastPointerClientRef.current = { x: e.clientX, y: e.clientY };
       const touch = isTouchPointer(e);
       // A touch pointer taking over leaves the mouse's hover behind, which the render loop would
       // otherwise re-project as the touch turns the camera. A replay's hover is its own.
@@ -2502,6 +2527,8 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
     // ensures a UI handler calling stopPropagation cannot swallow it.
     const handleWindowMouseDown = (e: MouseEvent) => {
       if (e.button !== 1) return;
+      // A held rotate key owns the drag; a middle press neither joins nor interrupts it.
+      if (cameraDragButtonRef.current === 'key') return;
       if (isWatchInputGated()) return;
       if (replayIsReplayingRef.current && replayViewportStateRef.current) return;
       e.preventDefault(); // suppress browser middle-click autoscroll
@@ -2509,12 +2536,16 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
       lastMouseRef.current = { x: e.clientX, y: e.clientY };
     };
     const handleWindowMouseMove = (e: MouseEvent) => {
+      lastPointerClientRef.current = { x: e.clientX, y: e.clientY };
       const dragButton = cameraDragButtonRef.current;
       if (!dragButton && !isPointerLockedRef.current) return;
-      const dragButtonMask = dragButton === 'middle' ? MIDDLE_MOUSE_BUTTON_MASK : RIGHT_MOUSE_BUTTON_MASK;
-      if (dragButton && (e.buttons & dragButtonMask) === 0) {
-        stopDrag(dragButton);
-        return;
+      // A key-held drag carries no mouse buttons of its own, so only a button drag tests its mask.
+      if (dragButton && dragButton !== 'key') {
+        const dragButtonMask = dragButton === 'middle' ? MIDDLE_MOUSE_BUTTON_MASK : RIGHT_MOUSE_BUTTON_MASK;
+        if ((e.buttons & dragButtonMask) === 0) {
+          stopDrag(dragButton);
+          return;
+        }
       }
       handleCameraMouseMove(e);
     };
@@ -2534,6 +2565,38 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
       window.removeEventListener('mouseup', handleWindowMouseUp);
     };
   }, [handleCameraMouseMove, stopDrag]);
+
+  // Hold-to-rotate (Camera plugin): the bound key opens the same drag the middle button does,
+  // and window-level mouse moves feed it, so it works over panels too, as the mid-drag does.
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!holdRotateRef.current) return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (cameraDragButtonRef.current || isPointerLockedRef.current) return;
+      if (isEditableTarget(document.activeElement) || isWatchInputGated()) return;
+      if (replayIsReplayingRef.current && replayViewportStateRef.current) return;
+      if (!matchesKeyboardKey(e.key, cameraKeybindsRef.current.holdRotate)) return;
+      cameraDragButtonRef.current = 'key';
+      // Seed the delta from the cursor's last known position: no button press names it here.
+      lastMouseRef.current = lastPointerClientRef.current ?? { x: Number.NaN, y: Number.NaN };
+    };
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (cameraDragButtonRef.current !== 'key') return;
+      if (!matchesKeyboardKey(e.key, cameraKeybindsRef.current.holdRotate)) return;
+      stopDrag('key');
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    window.addEventListener('keyup', handleKeyUp, true);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, true);
+      window.removeEventListener('keyup', handleKeyUp, true);
+    };
+  }, [stopDrag]);
+
+  // Switching the option off ends a drag already in progress.
+  useEffect(() => {
+    if (!holdRotate && cameraDragButtonRef.current === 'key') cameraDragButtonRef.current = null;
+  }, [holdRotate]);
 
   // Safety net: clear drag on window blur (alt-tab, ctrl+alt+delete, OS dialogs)
   // and on visibility change (tab switch).

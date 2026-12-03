@@ -1255,7 +1255,7 @@ describe('App closed drawer work', () => {
 
   it('preserves drawer DOM, expansion and scroll state, then reveals current settings on reopen', () => {
     cacheBootstrapTestState.isFullyLoaded = true;
-    localStorage.setItem('osrs-yama-settings', JSON.stringify({ uiScale: 1 }));
+    localStorage.setItem('osrs-yama-settings', JSON.stringify({ uiScale: 1, clientLayoutMode: 'modern' }));
     const app = render(<App />);
     fireEvent.click(screen.getByTitle('Open Plugins'));
     fireEvent.click(screen.getByText('Stretched Mode'));
@@ -1304,7 +1304,7 @@ describe('App Stretched Mode plugin', () => {
 
   it('renders everything at 100% while off and keeps the chosen sizes for when it is back on', () => {
     setWindowSize(3840, 2160);
-    localStorage.setItem('osrs-yama-settings', JSON.stringify({ uiScale: 1.5 }));
+    localStorage.setItem('osrs-yama-settings', JSON.stringify({ uiScale: 1.5, clientLayoutMode: 'modern' }));
     render(<App />);
     const nav = () => screen.getByTitle('Open Settings').closest('nav');
     const pluginsNav = () => screen.getByTitle('Open Plugins').closest('nav');
@@ -1344,6 +1344,7 @@ describe('App Auto overlay size', () => {
 
   it('keeps every Auto surface at its size through a window drag and changes them once it settles', () => {
     setWindowSize(1920, 1080);
+    localStorage.setItem('osrs-yama-settings', JSON.stringify({ clientLayoutMode: 'modern' }));
     render(<App />);
     const nav = () => screen.getByTitle('Open Settings').closest('nav');
     expect(arenaProps.current?.overlayScale).toBe(1);
@@ -1370,7 +1371,7 @@ describe('App Auto overlay size', () => {
 
   it('shows the menus, panels and overlays at 100% with Auto sizing off, apart from the plugin', () => {
     setWindowSize(3840, 2160);
-    localStorage.setItem('osrs-yama-settings', JSON.stringify({ uiScale: 1.5 }));
+    localStorage.setItem('osrs-yama-settings', JSON.stringify({ uiScale: 1.5, clientLayoutMode: 'modern' }));
     render(<App />);
     const nav = () => screen.getByTitle('Open Settings').closest('nav');
     const stored = () => JSON.parse(localStorage.getItem('osrs-yama-settings') ?? '{}');
@@ -1557,7 +1558,10 @@ describe('App Zuk timer presentation capture', () => {
   ])('captures the concrete effective default instead of null: $settings', ({ settings, x, y }) => {
     cacheBootstrapTestState.isFullyLoaded = true;
     setWindowSize(3840, 2160);
-    localStorage.setItem('osrs-yama-settings', JSON.stringify({ ...settings, zukSetTimerPosition: null }));
+    localStorage.setItem(
+      'osrs-yama-settings',
+      JSON.stringify({ ...settings, clientLayoutMode: 'modern', zukSetTimerPosition: null }),
+    );
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(1280);
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(720);
     const project = vi.spyOn(replayCapture, 'projectReplayPresentation');
@@ -1646,6 +1650,7 @@ describe('App solved-layout replay capture', () => {
         compactOrbsEnabled,
         infoboxPinTarget: 'free',
         uiScale: 1,
+        clientLayoutMode: 'modern',
         autoOverlayScaleEnabled: false,
       }),
     );

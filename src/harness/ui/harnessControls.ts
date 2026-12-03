@@ -329,14 +329,17 @@ export function createHarnessControls(
     'hint-bar': () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', code: 'AltLeft', altKey: true }));
     },
-    // A locked resolution one step larger than the window each way.
-    'viewport-size-warning': () =>
+    // A locked resolution one step larger than the window each way. The warning is about a
+    // resizable frame, so pin one: the default layout is Fixed, which ignores the resolution.
+    'viewport-size-warning': () => {
+      ui().updateSetting('clientLayoutMode', 'modern');
       ui().updateSetting('gameResolution', {
         mode: 'fixed',
         width: window.innerWidth + 200,
         height: window.innerHeight + 200,
         presetId: 'custom',
-      }),
+      });
+    },
     'dps-overlay': () => enable('showDetailedDps'),
     'prayer-flick': () => enable('prayerFlickEnabled'),
     'status-bars': () => enable('statusBarsEnabled'),

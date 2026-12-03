@@ -21,6 +21,11 @@ export interface TileMarkerStorageState {
   lastFillOpacity: number;
   /** Explicit per-preset choices; see `presetState` for the model. */
   presetOverrides: PresetOverrides;
+  /**
+   * Tiles the player removed from a pack, by preset id, as `x,y` keys. A pack's list is cleared
+   * when that pack is switched on, so toggling it off and on restores every tile.
+   */
+  hiddenPresetTiles: Record<string, string[]>;
 }
 
 export const TILE_MARKER_DEFAULTS: TileMarkerStorageState = {
@@ -32,6 +37,7 @@ export const TILE_MARKER_DEFAULTS: TileMarkerStorageState = {
   markerWidth: DEFAULT_TILE_MARKER_WIDTH,
   lastFillOpacity: DEFAULT_MARKER_FILL_OPACITY,
   presetOverrides: {},
+  hiddenPresetTiles: {},
 };
 
 export function clampOpacity(opacity: number): number {
@@ -69,4 +75,34 @@ export function dedupeMarkers(markers: TileMarker[]): TileMarker[] {
 export function normalizeMarkerArray(raw: unknown): TileMarker[] {
   if (!Array.isArray(raw)) return [];
   return dedupeMarkers(raw.map(normalizeMarker).filter((m): m is TileMarker => m !== null));
+}
+
+const HIDDEN_TILE_KEY = /^-?\d+,-?\d+$/;
+
+/** `hidden` without the entries for `presetIds`; the same object when there is nothing to clear. */
+export function clearHiddenTiles(
+  hidden: Record<string, string[]>,
+  presetIds: readonly string[],
+): Record<string, string[]> {
+  let next: Record<string, string[]> | null = null;
+  for (const presetId of presetIds) {
+    if (hidden[presetId] === undefined) continue;
+    next ??= { ...hidden };
+    delete next[presetId];
+  }
+  return next ?? hidden;
+}
+
+/** Stored per-pack removals: a record of preset id to distinct `x,y` keys. */
+export function normalizeHiddenPresetTiles(raw: unknown): Record<string, string[]> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const hidden: Record<string, string[]> = {};
+  for (const [presetId, keys] of Object.entries(raw as Record<string, unknown>)) {
+    if (!Array.isArray(keys)) continue;
+    const valid = [
+      ...new Set(keys.filter((key): key is string => typeof key === 'string' && HIDDEN_TILE_KEY.test(key))),
+    ];
+    if (valid.length > 0) hidden[presetId] = valid;
+  }
+  return hidden;
 }

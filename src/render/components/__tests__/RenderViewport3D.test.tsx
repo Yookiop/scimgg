@@ -1252,6 +1252,55 @@ describe('RenderViewport3D mouse input', () => {
     expect(onVoidClick).toHaveBeenCalledWith({ x: 120, y: 130 }, true);
   });
 
+  it('rotates the camera while the hold-to-rotate key is held and stops on release', () => {
+    const projection = makeProjection3D();
+    render(
+      <RenderViewport3D
+        simulationState={makeSimulationState()}
+        onTileClick={vi.fn()}
+        showCoordinates={false}
+        renderer={makeRenderer()}
+        sceneBuilder={makeSceneBuilder()}
+        projection3D={projection}
+        holdRotate
+        cameraKeybinds={{ ...DEFAULT_CAMERA_KEYBINDS, holdRotate: 'v' }}
+      />,
+    );
+    const startYaw = projection.getCameraState().yaw;
+
+    fireEvent.pointerMove(window, { clientX: 100, clientY: 100 });
+    fireEvent.keyDown(window, { key: 'v' });
+    fireEvent.mouseMove(window, { buttons: 0, clientX: 160, clientY: 100 });
+    const turnedYaw = projection.getCameraState().yaw;
+    expect(turnedYaw).not.toBe(startYaw);
+
+    fireEvent.keyUp(window, { key: 'v' });
+    fireEvent.mouseMove(window, { buttons: 0, clientX: 300, clientY: 100 });
+    expect(projection.getCameraState().yaw).toBe(turnedYaw);
+  });
+
+  it('ignores the hold-to-rotate key while the option is off', () => {
+    const projection = makeProjection3D();
+    render(
+      <RenderViewport3D
+        simulationState={makeSimulationState()}
+        onTileClick={vi.fn()}
+        showCoordinates={false}
+        renderer={makeRenderer()}
+        sceneBuilder={makeSceneBuilder()}
+        projection3D={projection}
+        cameraKeybinds={{ ...DEFAULT_CAMERA_KEYBINDS, holdRotate: 'v' }}
+      />,
+    );
+    const startYaw = projection.getCameraState().yaw;
+
+    fireEvent.pointerMove(window, { clientX: 100, clientY: 100 });
+    fireEvent.keyDown(window, { key: 'v' });
+    fireEvent.mouseMove(window, { buttons: 0, clientX: 160, clientY: 100 });
+
+    expect(projection.getCameraState().yaw).toBe(startYaw);
+  });
+
   it('records red replay cursor clicks at the void-click chokepoint', () => {
     const onReplayCursorClick = vi.fn();
     render(

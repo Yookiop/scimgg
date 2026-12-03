@@ -106,4 +106,24 @@ describe('XP drop sprite lifecycle', () => {
     unmount();
     expect(timeline.listeners.size).toBe(0);
   });
+
+  it('moves the drops by the configured offset, relative to the panel', () => {
+    vi.stubGlobal('devicePixelRatio', 1);
+    const state = new SimulationEngine({ encounter: encounterRegistry.create('yama_p3') }).getState();
+    timeline.snapshot = {
+      tick: 0,
+      frameIndex: 0,
+      state,
+      history: [{ state, events: [] }],
+    };
+    const props = { enabled: true, showPredictedHit: true, showIcons: false, grouped: true, speed: 44 };
+    const { container, rerender } = render(<XpDropOverlay {...props} overlayScale={1} />);
+    const overlay = container.querySelector<HTMLElement>('.xp-drop-overlay');
+    expect(overlay?.style.left).toBe('calc(50% + 0px)');
+    expect(overlay?.style.top).toBe('106px');
+
+    rerender(<XpDropOverlay {...props} overlayScale={1} offsetX={-64} offsetY={-28} />);
+    expect(overlay?.style.left).toBe('calc(50% - 64px)');
+    expect(overlay?.style.top).toBe('78px');
+  });
 });

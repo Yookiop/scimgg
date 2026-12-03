@@ -165,9 +165,9 @@ describe('keybindStore', () => {
     expect(keybindStore.loadUnifiedKeybindStore()).toEqual(before);
   });
 
-  it('defaults Inventory to F3 and reserves default Escape for dismissal', () => {
+  it('defaults combat and inventory to G and A, and reserves default Escape for dismissal', () => {
     expect(keybindStore.loadUnifiedKeybindStore()).toMatchObject({
-      gamePanel: { inventory: 'F3' },
+      gamePanel: { combat: 'g', inventory: 'a' },
       ui: { closeOverlay: 'Escape' },
     });
     saveSetting(keybindStore.UNIFIED_KEYBINDS_KEY, { gamePanel: { inventory: 'I' } });
@@ -194,14 +194,14 @@ describe('keybindStore', () => {
     expect(loadSetting(keybindStore.UNIFIED_KEYBINDS_KEY)).toMatchObject({ ui: { closeOverlay: value } });
   });
 
-  it('uses normal reassignment to free Escape for a plugin, leaving Inventory on F3', () => {
+  it('uses normal reassignment to free Escape for a plugin, leaving Inventory on A', () => {
     const blocked = keybindStore.saveKeybindingChanges([{ target: advance, value: 'Escape' }]);
     expect(blocked.saved).toBe(false);
     expect(blocked.conflicts.map(({ binding }) => binding?.domain)).toEqual(['ui']);
     const reassigned = keybindStore.saveKeybindingChanges([{ target: advance, value: 'Escape' }], true);
     expect(reassigned.saved).toBe(true);
     expect(reassigned.store).toMatchObject({
-      gamePanel: { inventory: 'F3' },
+      gamePanel: { inventory: 'a' },
       ui: { closeOverlay: '' },
       plugins: { zukSetTimerAdvance: 'Escape' },
     });
@@ -217,11 +217,11 @@ describe('keybindStore', () => {
     const result = keybindStore.saveKeybindingChanges([{ target, value: 'Escape' }], true);
     expect(result.saved).toBe(true);
     expect(result.store.ui.closeOverlay).toBe('');
-    expect(result.store.gamePanel.inventory).toBe('F3');
+    expect(result.store.gamePanel.inventory).toBe('a');
     expect(keybindStore.getKeybindingValue(result.store, target)).toBe('Escape');
   });
 
-  it('resets panel and UI groups to independent F3 and Escape defaults', () => {
+  it('resets panel and UI groups to independent A and Escape defaults', () => {
     saveSetting(keybindStore.UNIFIED_KEYBINDS_KEY, {
       gamePanel: { inventory: 'Escape' },
       ui: { closeOverlay: '' },
@@ -234,10 +234,10 @@ describe('keybindStore', () => {
       true,
     );
     expect(panelReset.unbound).toEqual([]);
-    expect(panelReset.store.gamePanel.inventory).toBe('F3');
+    expect(panelReset.store.gamePanel.inventory).toBe('a');
     const uiReset = keybindStore.saveKeybindingChanges([{ target: closeOverlay, value: 'Escape' }], true);
     expect(uiReset.unbound).toEqual([]);
-    expect(uiReset.store).toMatchObject({ gamePanel: { inventory: 'F3' }, ui: { closeOverlay: 'Escape' } });
+    expect(uiReset.store).toMatchObject({ gamePanel: { inventory: 'a' }, ui: { closeOverlay: 'Escape' } });
   });
 
   it('uses ordinary conflicts when Inventory explicitly takes Escape or dismissal takes it back', () => {
@@ -256,7 +256,7 @@ describe('keybindStore', () => {
     const before = keybindStore.loadUnifiedKeybindStore();
 
     const result = keybindStore.saveKeybindingChanges([
-      { target: { domain: 'gamePanel', action: 'prayer' }, value: 'F1' },
+      { target: { domain: 'gamePanel', action: 'prayer' }, value: 'g' },
     ]);
 
     expect(result.saved).toBe(false);
@@ -314,15 +314,15 @@ describe('keybindStore', () => {
     const store = keybindStore.loadUnifiedKeybindStore();
     const dispatch = vi.spyOn(window, 'dispatchEvent');
 
-    const result = keybindStore.saveKeybindingChanges([{ target: advance, value: 'F5' }], true);
+    const result = keybindStore.saveKeybindingChanges([{ target: advance, value: 'g' }], true);
 
     expect(result.saved).toBe(true);
     expect(result.conflicts).toEqual([]);
     expect(result.unbound).toEqual([
-      { domain: 'gamePanel', action: 'prayer', label: 'Prayer', group: 'Panel', defaultKey: 'F5' },
+      { domain: 'gamePanel', action: 'combat', label: 'Combat', group: 'Panel', defaultKey: 'g' },
     ]);
-    expect(result.store.gamePanel).toEqual({ ...store.gamePanel, prayer: '' });
-    expect(keybindStore.loadUnifiedKeybindStore().plugins.zukSetTimerAdvance).toBe('F5');
+    expect(result.store.gamePanel).toEqual({ ...store.gamePanel, combat: '' });
+    expect(keybindStore.loadUnifiedKeybindStore().plugins.zukSetTimerAdvance).toBe('g');
     expect(loadSetting(keybindStore.UNIFIED_KEYBINDS_KEY)).toEqual(result.store);
     expect(dispatch).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ type: keybindStore.KEYBINDS_UPDATED_EVENT }),
@@ -365,8 +365,8 @@ describe('keybindStore', () => {
     expect(result.saved).toBe(true);
     expect(result.conflicts).toEqual([]);
     expect(result.unbound).toEqual([
-      { domain: 'gamePanel', action: 'prayer', label: 'Prayer', group: 'Panel', defaultKey: 'F5' },
-      { domain: 'gamePanel', action: 'equipment', label: 'Equipment', group: 'Panel', defaultKey: 'F4' },
+      { domain: 'gamePanel', action: 'prayer', label: 'Prayer', group: 'Panel', defaultKey: 'd' },
+      { domain: 'gamePanel', action: 'equipment', label: 'Equipment', group: 'Panel', defaultKey: 's' },
     ]);
     expect(result.store).toEqual({
       ...before,
@@ -379,7 +379,7 @@ describe('keybindStore', () => {
     const before = keybindStore.loadUnifiedKeybindStore();
     const dispatch = vi.spyOn(window, 'dispatchEvent');
 
-    const result = keybindStore.saveKeybindingChanges([{ target: advance, value: 'F5' }]);
+    const result = keybindStore.saveKeybindingChanges([{ target: advance, value: 'g' }]);
 
     expect(result.saved).toBe(false);
     expect(result.unbound).toEqual([]);
@@ -395,7 +395,7 @@ describe('keybindStore', () => {
 
     const result = keybindStore.saveKeybindingChanges(
       [
-        { target: advance, value: 'F5' },
+        { target: advance, value: 'g' },
         { target: { domain: 'plugins', action: 'zukSetTimerReset' }, value: 'Ctrl+R' },
       ],
       true,
@@ -404,7 +404,7 @@ describe('keybindStore', () => {
     expect(result.saved).toBe(false);
     expect(result.unbound).toEqual([]);
     expect(result.conflicts).toEqual([
-      expect.objectContaining({ binding: expect.objectContaining({ domain: 'gamePanel', action: 'prayer' }) }),
+      expect.objectContaining({ binding: expect.objectContaining({ domain: 'gamePanel', action: 'combat' }) }),
       { binding: null, label: 'Restart simulation', value: 'Ctrl+R' },
     ]);
     expect(result.store).toEqual(before);

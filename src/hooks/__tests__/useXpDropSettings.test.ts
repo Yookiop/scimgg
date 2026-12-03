@@ -3,7 +3,13 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UIPosition } from '../usePersistedSettings';
-import { useXpDropSettings, XP_DROP_DEFAULTS } from '../useXpDropSettings';
+import {
+  useXpDropSettings,
+  XP_DROP_DEFAULTS,
+  XP_DROP_OFFSET_LIMIT,
+  XP_DROP_SCALE_MAX,
+  XP_DROP_SCALE_MIN,
+} from '../useXpDropSettings';
 
 const storageMocks = vi.hoisted(() => ({
   loadSetting: vi.fn(),
@@ -41,6 +47,9 @@ describe('useXpDropSettings', () => {
     expect(result.current.grouped).toBe(XP_DROP_DEFAULTS.grouped);
     expect(result.current.showIcons).toBe(XP_DROP_DEFAULTS.showIcons);
     expect(result.current.speed).toBe(XP_DROP_DEFAULTS.speed);
+    expect(result.current.scale).toBe(1.75);
+    expect(result.current.offsetX).toBe(-58);
+    expect(result.current.offsetY).toBe(0);
     expect(result.current.position).toBe(XP_DROP_DEFAULTS.position);
   });
 
@@ -102,6 +111,48 @@ describe('useXpDropSettings', () => {
       result.current.setSpeed(999);
     });
     expect(result.current.speed).toBe(200);
+  });
+
+  it('reads a stored scale and offsets, clamping what is out of range', () => {
+    storageMocks.loadSetting
+      .mockReturnValueOnce({ scale: 2.5, offsetX: -60, offsetY: 18 })
+      .mockReturnValueOnce({ scale: 99, offsetX: 5000, offsetY: -5000 })
+      .mockReturnValueOnce({ scale: 'huge', offsetX: Number.NaN });
+
+    const stored = renderXpDropSettings().result.current;
+    expect(stored.scale).toBe(2.5);
+    expect(stored.offsetX).toBe(-60);
+    expect(stored.offsetY).toBe(18);
+
+    const clamped = renderXpDropSettings().result.current;
+    expect(clamped.scale).toBe(XP_DROP_SCALE_MAX);
+    expect(clamped.offsetX).toBe(XP_DROP_OFFSET_LIMIT);
+    expect(clamped.offsetY).toBe(-XP_DROP_OFFSET_LIMIT);
+
+    const invalid = renderXpDropSettings().result.current;
+    expect(invalid.scale).toBe(XP_DROP_DEFAULTS.scale);
+    expect(invalid.offsetX).toBe(XP_DROP_DEFAULTS.offsetX);
+  });
+
+  it('clamps scale and offset updates from their setters, rounding offsets to whole pixels', () => {
+    const { result } = renderXpDropSettings();
+
+    act(() => {
+      result.current.setScale(0.1);
+    });
+    expect(result.current.scale).toBe(XP_DROP_SCALE_MIN);
+
+    act(() => {
+      result.current.setScale(10);
+    });
+    expect(result.current.scale).toBe(XP_DROP_SCALE_MAX);
+
+    act(() => {
+      result.current.setOffset('x', 12.6);
+      result.current.setOffset('y', -9999);
+    });
+    expect(result.current.offsetX).toBe(13);
+    expect(result.current.offsetY).toBe(-XP_DROP_OFFSET_LIMIT);
   });
 
   it('toggles every boolean setting', () => {

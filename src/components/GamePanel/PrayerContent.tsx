@@ -57,6 +57,8 @@ interface PrayerContentProps {
   onToggleFilterOption: (key: keyof PrayerFilterOptions) => void;
   onReplayCursorClick?: (clientX: number, clientY: number, type: ReplayClickType, nowMs?: number) => void;
   antiDragEnabled?: boolean;
+  /** Hover labels ("Activate Piety") on the prayers and the empty slots around them. */
+  tooltipsEnabled?: boolean;
   dragOnShiftOnly?: boolean;
   antiDragDelay?: number;
   antiDragCtrlToDrag?: boolean;
@@ -216,6 +218,7 @@ export const PrayerContent: React.FC<PrayerContentProps> = ({
   onToggleFilterOption,
   onReplayCursorClick,
   antiDragEnabled,
+  tooltipsEnabled = true,
   dragOnShiftOnly,
   antiDragDelay,
   antiDragCtrlToDrag,
@@ -551,7 +554,7 @@ export const PrayerContent: React.FC<PrayerContentProps> = ({
               }}
               onContextMenu={contextMenuProps.onContextMenu}
               onPointerDownCapture={contextMenuProps.onPointerDownCapture}
-              {...(dragState?.isDragging
+              {...(dragState?.isDragging || !tooltipsEnabled
                 ? {}
                 : bindTooltip(() => {
                     if (slot.prayer && slot.available) {

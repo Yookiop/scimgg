@@ -22,6 +22,8 @@ import './BossHealthBarOverlay.css';
 export const BOSS_HEALTH_BAR_WIDTH = 208;
 const PANEL_WIDTH = BOSS_HEALTH_BAR_WIDTH;
 const PANEL_HEIGHT = 42;
+/** Simplified layout: 6 + name 14 + 2 + bar 18 + 6, plus the 1px border each side. */
+const PANEL_HEIGHT_SIMPLIFIED = 48;
 
 /** The slot without a `defaultSlot` (a Grid rendered on its own): near the top left. */
 const DEFAULT_POSITION: UIPosition = { x: 359, y: 24, anchorX: 'left', anchorY: 'top' };
@@ -41,6 +43,8 @@ interface BossHealthBarOverlayProps {
   showName: boolean;
   showValues: boolean;
   showPercentage: boolean;
+  /** RuneLite-style simple bar: centred name above a tall bar with the hitpoints inside it. */
+  simplified?: boolean;
   /** Renders the compact Beta marker beside the name: the encounter is playable with known limitations. */
   beta?: boolean;
   /** Persisted panel position; null = DEFAULT_POSITION. */
@@ -75,6 +79,7 @@ export const BossHealthBarOverlay: React.FC<BossHealthBarOverlayProps> = ({
   showName,
   showValues,
   showPercentage,
+  simplified = false,
   beta = false,
   position,
   onPositionChange,
@@ -111,22 +116,22 @@ export const BossHealthBarOverlay: React.FC<BossHealthBarOverlayProps> = ({
     [defaultSlot, panelWidth, overlayScale],
   );
   const atDefault = slot !== null && !position;
-  const compact = atDefault && slot.compact;
+  const compact = !simplified && atDefault && slot.compact;
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-measured whenever the name or the readouts beside it change.
   useLayoutEffect(() => {
-    if (compact) return;
+    if (compact || simplified) return;
     const name = nameRef.current;
     const next = name && width >= PANEL_WIDTH ? Math.max(0, name.scrollWidth - name.clientWidth) : 0;
     if (next > 0) {
       setOverflow((previous) => ({ name: bossName, px: (previous.name === bossName ? previous.px : 0) + next }));
     }
-  }, [bossName, beta, showValues, showPercentage, width, compact]);
+  }, [bossName, beta, showValues, showPercentage, width, compact, simplified]);
   const defaultPosition = useMemo<UIPosition>(
     () => (slot ? { x: Math.round(slot.x), y: Math.round(slot.y), anchorX: 'left', anchorY: 'top' } : DEFAULT_POSITION),
     [slot],
   );
   const shownWidth = compact ? Math.floor(slot.width / overlayScale) : panelWidth;
-  const shownHeight = compact ? BOSS_BAR_COMPACT_HEIGHT : PANEL_HEIGHT;
+  const shownHeight = simplified ? PANEL_HEIGHT_SIMPLIFIED : compact ? BOSS_BAR_COMPACT_HEIGHT : PANEL_HEIGHT;
   if (!enabled || !targetNpc) return null;
 
   const values = targetNpc.healthBarVitals ?? targetNpc;
@@ -141,6 +146,9 @@ export const BossHealthBarOverlay: React.FC<BossHealthBarOverlayProps> = ({
   const narrow = width < PANEL_WIDTH;
   const percentShown = showPercentage && !(narrow && showValues);
   const showReadout = showValues || percentShown;
+  // Simplified layout: the hitpoints sit inside the bar, like the client's own boss bar. The
+  // percentage only takes that slot when the values are off — both would not fit.
+  const inBarLabel = showValues ? `${hp}/${maxHp}` : percentShown ? `${pct.toFixed(1)}%` : null;
 
   return (
     <DraggablePanel
@@ -166,35 +174,50 @@ export const BossHealthBarOverlay: React.FC<BossHealthBarOverlayProps> = ({
     >
       {/* A browser page translation rewriting text nodes React owns tears the live game HUD
           down mid-render. The name and the readout change through the fight, so they opt out. */}
-      <div className={`boss-hp${compact ? ' boss-hp--compact' : ''}`} role="presentation" translate="no">
-        {(showName || showReadout) && (
-          <div className="boss-hp__info">
-            {showName && (
-              <>
-                <span ref={nameRef} className="boss-hp__name">
-                  {bossName}
-                </span>
-                {beta && !compact && <BetaBadge compact />}
-              </>
-            )}
-            {showReadout && (
-              <span className="boss-hp__readout">
-                {showValues && (
-                  <span className="boss-hp__values">
-                    {hp}
-                    <span className="boss-hp__sep">/</span>
-                    {maxHp}
-                  </span>
-                )}
-                {percentShown && !(compact && showValues) && <span className="boss-hp__pct">{pct.toFixed(1)}%</span>}
-              </span>
-            )}
+      {simplified ? (
+        <div className="boss-hp boss-hp--simplified" role="presentation" translate="no">
+          {showName && (
+            <div className="boss-hp__simplified-name">
+              <span className="boss-hp__name">{bossName}</span>
+              {beta && <BetaBadge compact />}
+            </div>
+          )}
+          <div className="boss-hp__track boss-hp__track--simplified">
+            <div className="boss-hp__fill" style={{ width: `${pct}%`, minWidth: hp > 0 ? '2px' : '0' }} />
+            {inBarLabel && <span className="boss-hp__inbar">{inBarLabel}</span>}
           </div>
-        )}
-        <div className="boss-hp__track">
-          <div className="boss-hp__fill" style={{ width: `${pct}%`, minWidth: hp > 0 ? '2px' : '0' }} />
         </div>
-      </div>
+      ) : (
+        <div className={`boss-hp${compact ? ' boss-hp--compact' : ''}`} role="presentation" translate="no">
+          {(showName || showReadout) && (
+            <div className="boss-hp__info">
+              {showName && (
+                <>
+                  <span ref={nameRef} className="boss-hp__name">
+                    {bossName}
+                  </span>
+                  {beta && !compact && <BetaBadge compact />}
+                </>
+              )}
+              {showReadout && (
+                <span className="boss-hp__readout">
+                  {showValues && (
+                    <span className="boss-hp__values">
+                      {hp}
+                      <span className="boss-hp__sep">/</span>
+                      {maxHp}
+                    </span>
+                  )}
+                  {percentShown && !(compact && showValues) && <span className="boss-hp__pct">{pct.toFixed(1)}%</span>}
+                </span>
+              )}
+            </div>
+          )}
+          <div className="boss-hp__track">
+            <div className="boss-hp__fill" style={{ width: `${pct}%`, minWidth: hp > 0 ? '2px' : '0' }} />
+          </div>
+        </div>
+      )}
     </DraggablePanel>
   );
 };

@@ -8,6 +8,12 @@ const STORAGE_KEY = 'osrs-xp-drops';
 const MIN_SPEED = 10;
 const MAX_SPEED = 200;
 
+/** Size of the drops and their numbers, relative to the layout's own scale. */
+export const XP_DROP_SCALE_MIN = 0.5;
+export const XP_DROP_SCALE_MAX = 4;
+/** How far the drops may be moved from the panel's own anchor, in panel pixels. */
+export const XP_DROP_OFFSET_LIMIT = 1000;
+
 interface XpDropStorage {
   enabled: boolean;
   /** Append the attack's rolled damage as " (N)" — RuneLite "predicted hit". */
@@ -17,6 +23,11 @@ interface XpDropStorage {
   showIcons: boolean;
   /** Upward drift speed in px/s (plugin default: 44). */
   speed: number;
+  /** Multiplier on the panel's layout scale: bigger text, bigger icons, bigger box. */
+  scale: number;
+  /** Where the drops appear, relative to the panel's bottom centre (Alt+drag moves the panel). */
+  offsetX: number;
+  offsetY: number;
   /**
    * Panel position; null = default slot left of the minimap/orb cluster.
    * Desktop layouts only: the Mobile layout draws this overlay at its native place
@@ -28,14 +39,29 @@ interface XpDropStorage {
 export const XP_DROP_DEFAULTS: XpDropStorage = {
   enabled: true,
   showPredictedHit: true,
-  grouped: true,
+  grouped: false,
   showIcons: true,
   speed: 44,
+  scale: 1.75,
+  offsetX: -58,
+  offsetY: 0,
   position: null,
 };
 
 function clampSpeed(speed: number): number {
   return Math.max(MIN_SPEED, Math.min(MAX_SPEED, speed));
+}
+
+function clampScale(scale: number): number {
+  return Math.max(XP_DROP_SCALE_MIN, Math.min(XP_DROP_SCALE_MAX, scale));
+}
+
+function clampOffset(offset: number): number {
+  return Math.round(Math.max(-XP_DROP_OFFSET_LIMIT, Math.min(XP_DROP_OFFSET_LIMIT, offset)));
+}
+
+function numberOr(value: unknown, fallback: number, clamp: (v: number) => number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? clamp(value) : fallback;
 }
 
 function load(): XpDropStorage {
@@ -49,6 +75,9 @@ function load(): XpDropStorage {
     grouped: typeof stored.grouped === 'boolean' ? stored.grouped : XP_DROP_DEFAULTS.grouped,
     showIcons: typeof stored.showIcons === 'boolean' ? stored.showIcons : XP_DROP_DEFAULTS.showIcons,
     speed: typeof stored.speed === 'number' ? clampSpeed(stored.speed) : XP_DROP_DEFAULTS.speed,
+    scale: numberOr(stored.scale, XP_DROP_DEFAULTS.scale, clampScale),
+    offsetX: numberOr(stored.offsetX, XP_DROP_DEFAULTS.offsetX, clampOffset),
+    offsetY: numberOr(stored.offsetY, XP_DROP_DEFAULTS.offsetY, clampOffset),
     // The one stored-position reader (usePersistedSettings).
     position: parseStoredPosition(stored.position) ?? XP_DROP_DEFAULTS.position,
   };
@@ -86,6 +115,16 @@ export function useXpDropSettings() {
     setState((prev) => ({ ...prev, speed: clampSpeed(speed) }));
   }, []);
 
+  const setScale = useCallback((scale: number) => {
+    setState((prev) => ({ ...prev, scale: clampScale(scale) }));
+  }, []);
+
+  const setOffset = useCallback((axis: 'x' | 'y', offset: number) => {
+    setState((prev) =>
+      axis === 'x' ? { ...prev, offsetX: clampOffset(offset) } : { ...prev, offsetY: clampOffset(offset) },
+    );
+  }, []);
+
   const setPosition = useCallback((position: UIPosition | null) => {
     setState((prev) => ({ ...prev, position }));
   }, []);
@@ -96,12 +135,17 @@ export function useXpDropSettings() {
     grouped: state.grouped,
     showIcons: state.showIcons,
     speed: state.speed,
+    scale: state.scale,
+    offsetX: state.offsetX,
+    offsetY: state.offsetY,
     position: state.position,
     toggleEnabled,
     togglePredictedHit,
     toggleGrouped,
     toggleIcons,
     setSpeed,
+    setScale,
+    setOffset,
     setPosition,
   } as const;
 }

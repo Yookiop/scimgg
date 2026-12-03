@@ -1,4 +1,5 @@
 import type { NpcActor } from '../../core/actors/NpcActor';
+import type { PrayerReduction } from '../../core/combat/CombatSystem';
 import { isInArena, isWalkableTile } from '../../core/constants';
 import { chooseDistinct, type DecisionRandom, generatorDecisionRandom } from '../../core/decisionRandom';
 import type { EncounterCommand } from '../../core/encounters/commands';
@@ -23,6 +24,8 @@ import { markNpcDead } from '../../core/npcDeath';
 import type { NpcDefinitionCollection, NpcDefinitionContext, NpcDefinitionRegistration } from '../../core/npcs';
 import { calculateLinearPatrolMove, type LinearPatrolRoute } from '../../core/npcs/linearPatrol';
 import { fmix32, mulberry32 } from '../../core/rng';
+import { getMonsterHp } from '../../data/monsterData';
+import { createSol, launchSolIfReady, type SolActor, solDefinition } from '../../npcs/colosseum/sol';
 import { createInfernoActor, type InfernoActorKind } from '../../npcs/inferno/actors';
 import { ZUK_HEALER_NPC_ID, ZUK_MAGER_NPC_ID, ZUK_RANGER_NPC_ID } from '../../npcs/inferno/constants';
 import { demonstrateHeal, demonstrateJad, demonstrateSet } from '../../npcs/inferno/demonstrations';
@@ -33,9 +36,12 @@ import { createJadHealer } from '../../npcs/inferno/jadHealer';
 import type { ParentHealPresentation } from '../../npcs/inferno/presentation';
 import { createMager, createRanger } from '../../npcs/inferno/setMonsters';
 import { createZuk, zukCastTickSyncedToShield, zukDefinition } from '../../npcs/inferno/zuk';
+import { DEFAULT_YAMA_ATTACK_PATTERN } from '../../npcs/yama/timing';
+import { createYamaActor, YAMA_NPC_ID, yamaDefinition } from '../../npcs/yama/yama';
 import type { Coordinate, MechanicsConfig } from '../../types/simulation';
+import { phaseForHp, type SolPhase } from '../solHeredit/phases';
 import type { ZukEncounterCommand } from './commands';
-import { ZUK_INTRO, ZUK_INTRO_GLYPH_TILE, ZUK_VICTORY_COMPLETION_DELAY_TICKS } from './constants';
+import { ZUK_ARENA_BOUNDS, ZUK_INTRO, ZUK_INTRO_GLYPH_TILE, ZUK_VICTORY_COMPLETION_DELAY_TICKS } from './constants';
 import { ZukSetScheduler } from './setScheduler';
 import type { ZukPublicState } from './snapshot';
 import { generateSparkVolley, ZukSparkLandings } from './sparks';
@@ -56,6 +62,8 @@ const GLYPH_PATROL = {
 } as const satisfies LinearPatrolRoute;
 const GLYPH_START = { position: [30, 48] } as const;
 const ZUK_ID = 'zuk';
+/** JalTok-Jad's spawn tile, which a swapped-in Yama or Sol Heredit shares. */
+const JAD_SPAWN_TILE = [30, 35] as const satisfies Coordinate;
 const ZUK_START_POSITION = [28, 52] as const satisfies Coordinate;
 const ZUK_OPENING_DELAY_TICKS = 13;
 const ZUK_GLYPH_ID = 'zuk_shield';
@@ -68,6 +76,19 @@ const ZUK_GLYPH_ID = 'zuk_shield';
 const JAD_HEALER_BOX = { minDx: 0, maxDx: 2, minDy: 5, maxDy: 8 } as const;
 const JAD_HEALERS_PER_JAD = 3;
 const JAD_HEALER_STREAM = 0x4a484c52;
+
+/** What Zuk spawns below 480 HP in place of JalTok-Jad (`zukJadReplacement`). */
+export type ZukJadReplacement = 'jad' | 'yama' | 'sol';
+
+function resolveJadReplacement(value: unknown): ZukJadReplacement {
+  return value === 'yama' || value === 'sol' ? value : 'jad';
+}
+
+/** Its own stream, so a swapped-in boss's rolls shift no other wave-69 draw. */
+const REPLACEMENT_STREAM = 0x5a756b52;
+/** Phase-3 Yama's auto-attack prayer penetration, as in his own encounter (`contractConfig`). */
+const YAMA_MELEE_PRAYER_PENETRATION: PrayerReduction = { type: 'reduce', value: 0.48 };
+const YAMA_RANGED_MAGIC_PRAYER_PENETRATION: PrayerReduction = { type: 'reduce', value: 0.08 };
 
 // capture inferno-waves-69-zuk-packet-data.txt: spawn t98, openings t104/t106.
 // Observed capture distances are lower bounds, not reach limits.
@@ -121,6 +142,28 @@ export function zukWaveRegistrations(
 }
 
 /**
+ * The definitions only a swapped-in Jad replacement uses (`zukJadReplacement`). Registered always,
+ * like every other definition: the collection holds one registration per definition, and which
+ * actor is actually spawned is the run's mechanics.
+ */
+export function zukJadReplacementRegistrations(director: () => ZukWaveDirector): NpcDefinitionRegistration[] {
+  return [
+    yamaDefinition.register({
+      attackPattern: DEFAULT_YAMA_ATTACK_PATTERN,
+      // Phase-3 Yama's auto-attacks and prayer penetration, as in his own encounter.
+      meleeDamage: [0, 46],
+      rangedMagicDamage: [0, 46],
+      meleePrayerReduction: YAMA_MELEE_PRAYER_PENETRATION,
+      rangedMagicPrayerReduction: YAMA_RANGED_MAGIC_PRAYER_PENETRATION,
+      wretchedStrength: false,
+      accuracyRandom: () => director().nextReplacementRandom(),
+      getMechanics: () => ({ meleeEnabled: true, rangedMagicEnabled: true }),
+    }),
+    solDefinition.register({ arena: ZUK_ARENA_BOUNDS }),
+  ];
+}
+
+/**
  * Wave 69: TzKal-Zuk's glyph, cast clock, sets, Jad, healers, sparks and outcome, from one control
  * tick C. A run that starts on wave 69 opens at C = 0 with the actors in place; a run reaching it
  * from wave 68 adds them at C-8 and plays the recorded intro (`ZUK_INTRO`). Every clock is relative
@@ -137,6 +180,15 @@ export class ZukWaveDirector {
   private outcome: EncounterOutcome = { phase: 'active' };
   private boss: ZukBoss | null = null;
   private glyph: ZukGlyph | null = null;
+  /** What replaced Jad below 480 HP, if anything (`zukJadReplacement`). */
+  private replacement:
+    | { readonly kind: 'yama'; readonly actor: NpcActor }
+    | { readonly kind: 'sol'; readonly actor: SolActor }
+    | null = null;
+  private jadReplacement: ZukJadReplacement = 'jad';
+  /** Sol's HP thresholds passed; his extras (beams, sand, crystals) stay with his own encounter. */
+  private solPhase: SolPhase = 0;
+  private replacementRandom: () => number;
   private initialGlyphTargetEndpoint: 0 | 1;
   private readonly seed: number;
   private readonly sparks = new ZukSparkLandings();
@@ -151,6 +203,7 @@ export class ZukWaveDirector {
     this.seed = seed;
     this.random = mulberry32(npcSeed);
     this.jadHealerDecisions = generatorDecisionRandom(mulberry32(fmix32((npcSeed ^ JAD_HEALER_STREAM) >>> 0)));
+    this.replacementRandom = mulberry32(fmix32((npcSeed ^ REPLACEMENT_STREAM) >>> 0));
     this.controlTick = controlTick;
     this.initialGlyphTargetEndpoint = this.resolveShieldStart(shieldStart);
   }
@@ -202,6 +255,30 @@ export class ZukWaveDirector {
       this.outcome = { ...this.outcome, phase: 'victory' };
     }
     this.attacksEnabled = mechanics.zukAttacks !== false;
+    this.jadReplacement = resolveJadReplacement(mechanics.zukJadReplacement);
+  }
+
+  /**
+   * Yama's and Sol's own clocks from `Encounter.processPostTick`. Yama's beat scheduler decides his
+   * next auto-attack here; Sol's launch runs after his move, as in his own fight. Their local
+   * effects are the encounter's (`resolveNpcLocalEffects` -> the shared definitions), so nothing is
+   * resolved twice. An actor a practice preset removed drops the reference.
+   */
+  processReplacementBoss(ctx: EncounterContext, definitions: NpcDefinitionCollection): EnvironmentalDamage[] {
+    const replacement = this.replacement;
+    if (!replacement) return [];
+    const { kind, actor } = replacement;
+    if (ctx.world.getNpc(actor.id) !== actor || !actor.alive) {
+      this.replacement = null;
+      return [];
+    }
+    if (kind === 'sol') {
+      const phase = phaseForHp(actor.vitals.hp, actor.vitals.maxHp);
+      if (phase > this.solPhase) this.solPhase = phase;
+      launchSolIfReady(actor, ctx, { phase: this.solPhase, random: this.replacementRandom, enabled: true });
+      return [];
+    }
+    return definitions.postTick(actor, this.npcContext(ctx));
   }
 
   /** The set clock runs from the tick after control, so its opening set lands at C + 72. */
@@ -432,14 +509,60 @@ export class ZukWaveDirector {
     const source = ctx.world.getNpc(sourceActorId);
     const sourceState = source && zukDefinition.getState(source);
     if (!sourceState) throw new TypeError(`Missing Zuk spawn source ${sourceActorId}`);
+    const replacement = this.jadReplacement;
+    if (replacement !== 'jad') return this.spawnReplacement(replacement, ctx);
     const actor = createJad({
       id: this.allocateId('jad'),
-      position: [30, 35],
+      position: [...JAD_SPAWN_TILE],
       spawnTick: ctx.tick,
       targetId: sourceState.glyphId,
     });
     ctx.spawnNpc(actor);
     return actor;
+  }
+
+  /**
+   * Yama or Sol Heredit on Jad's spawn tile, in Jad's place. Both are 5x5, which fits the arena
+   * there. Only their own attack kits come along: the extras of their own encounters (Yama's
+   * waves and void flares, Sol's beams, totems, sand and arena boundaries) stay behind, making
+   * this a harder Zuk add rather than a second full encounter. `role: 'minion'` hands them to the
+   * fight's existing cleanup (clear-spawns, practice presets, Zuk's death).
+   */
+  private spawnReplacement(kind: Exclude<ZukJadReplacement, 'jad'>, ctx: SpawnContext): NpcActor {
+    if (kind === 'sol') {
+      const player = ctx.world.getPlayer();
+      if (!player) throw new TypeError('Sol Heredit requires a living player to target');
+      const sol = createSol({
+        id: `zuk_sol_${this.nextActorId++}`,
+        position: [...JAD_SPAWN_TILE],
+        targetId: player.id,
+        addedTick: ctx.tick,
+        firstAttackTick: ctx.tick + 3,
+        holdUntilTick: 0,
+      });
+      // No grapple: the parry that answers one is part of the Colosseum encounter.
+      sol.state.grappleReadyTick = Number.MAX_SAFE_INTEGER;
+      sol.role = 'minion';
+      sol.spawnTick = ctx.tick;
+      ctx.spawnNpc(sol);
+      this.solPhase = 0;
+      this.replacement = { kind: 'sol', actor: sol };
+      return sol;
+    }
+    const hp = getMonsterHp(YAMA_NPC_ID);
+    if (hp === undefined) throw new TypeError('Missing Yama monster HP');
+    const yama = createYamaActor({
+      position: [...JAD_SPAWN_TILE],
+      hp,
+      maxHp: hp,
+      // Which style he opens with is his encounter's seeded choice; the swap-in keeps it seeded too.
+      openingStyle: this.replacementRandom() < 0.5 ? 'magic' : 'range',
+    });
+    yama.role = 'minion';
+    yama.spawnTick = ctx.tick;
+    ctx.spawnNpc(yama);
+    this.replacement = { kind: 'yama', actor: yama };
+    return yama;
   }
 
   spawnHealers(sourceActorId: string, ctx: SpawnContext): NpcActor[] {
@@ -485,6 +608,10 @@ export class ZukWaveDirector {
     const state = jadDefinition.getState(parent);
     if (state) state.healersSpawned = true;
     return actors;
+  }
+
+  nextReplacementRandom(): number {
+    return this.replacementRandom();
   }
 
   private resolveShieldStart(choice: ZukShieldStart | undefined): 0 | 1 {

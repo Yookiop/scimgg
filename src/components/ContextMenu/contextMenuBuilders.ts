@@ -152,6 +152,11 @@ export interface TileMarkerMenuCallbacks {
 export interface TileMarkerContext {
   shiftKey: boolean;
   hasMarker: (tile: Coordinate) => boolean;
+  /**
+   * Whether the marker on this tile is the player's own, so Label and Color can edit it. A preset
+   * tile can only be unmarked; omitting this keeps every marked tile editable.
+   */
+  isEditableMarker?: (tile: Coordinate) => boolean;
   callbacks: TileMarkerMenuCallbacks;
 }
 
@@ -386,27 +391,30 @@ function assembleViewportContextMenu(
   const markerEntries: ContextMenuEntry[] = [];
   if (tile && tileMarkerContext?.shiftKey) {
     const isMarked = tileMarkerContext.hasMarker(tile);
+    const editable = tileMarkerContext.isEditableMarker?.(tile) ?? true;
     if (isMarked) {
-      markerEntries.push(
-        {
-          action: 'Unmark',
-          target: 'tile',
-          targetColor: TARGET_COLORS.loc,
-          onClick: () => tileMarkerContext.callbacks.onUnmark(tile),
-        },
-        {
-          action: 'Label',
-          target: 'tile',
-          targetColor: TARGET_COLORS.loc,
-          onClick: () => tileMarkerContext.callbacks.onLabel(tile),
-        },
-        {
-          action: 'Color',
-          target: 'tile',
-          targetColor: TARGET_COLORS.loc,
-          onClick: () => tileMarkerContext.callbacks.onColor(tile),
-        },
-      );
+      markerEntries.push({
+        action: 'Unmark',
+        target: 'tile',
+        targetColor: TARGET_COLORS.loc,
+        onClick: () => tileMarkerContext.callbacks.onUnmark(tile),
+      });
+      if (editable) {
+        markerEntries.push(
+          {
+            action: 'Label',
+            target: 'tile',
+            targetColor: TARGET_COLORS.loc,
+            onClick: () => tileMarkerContext.callbacks.onLabel(tile),
+          },
+          {
+            action: 'Color',
+            target: 'tile',
+            targetColor: TARGET_COLORS.loc,
+            onClick: () => tileMarkerContext.callbacks.onColor(tile),
+          },
+        );
+      }
     } else {
       markerEntries.push({
         action: 'Mark',

@@ -151,6 +151,7 @@ it.each([true, false])('respects true-tile visibility %s while hiding melee tile
           tileIndicatorConfig: {
             ...DEFAULT_TILE_INDICATOR_CONFIG,
             trueTile: { ...DEFAULT_TILE_INDICATOR_CONFIG.trueTile, enabled },
+            hoverTile: { ...DEFAULT_TILE_INDICATOR_CONFIG.hoverTile, enabled: true },
           },
         },
         interaction: { hoveredTile: [30, 50], targetTile: null },

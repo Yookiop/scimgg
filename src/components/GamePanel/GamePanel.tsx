@@ -345,6 +345,10 @@ interface GamePanelProps {
   boostPrayers?: readonly PrayerType[];
   independentPrayers?: readonly PrayerType[];
   prayerVisualOverrides?: Readonly<Partial<Record<PrayerType, boolean>>>;
+  /** Hover labels on the prayer book's prayers; off hides every one of them. */
+  prayerTooltipsEnabled?: boolean;
+  /** Hover labels on inventory slots; off hides every one of them. */
+  itemTooltipsEnabled?: boolean;
   onPrayerChange: (prayer: PrayerType | null) => void;
   onBoostPrayerChange?: (prayer: PrayerType | null) => void;
   onIndependentPrayerChange?: (prayer: PrayerType) => void;
@@ -598,6 +602,8 @@ export const GamePanel: React.FC<GamePanelProps> = ({
   boostPrayers,
   independentPrayers,
   prayerVisualOverrides,
+  prayerTooltipsEnabled = true,
+  itemTooltipsEnabled = true,
   onPrayerChange,
   onBoostPrayerChange,
   onIndependentPrayerChange,
@@ -1090,6 +1096,7 @@ export const GamePanel: React.FC<GamePanelProps> = ({
             antiDragCtrlToDrag={antiDragCtrlToDrag}
             onUntagItem={onUntagItem}
             onPickInventoryTagColor={onPickInventoryTagColor}
+            tooltipsEnabled={itemTooltipsEnabled}
           />
         );
       case 'combat':
@@ -1163,6 +1170,7 @@ export const GamePanel: React.FC<GamePanelProps> = ({
             boostPrayers={boostPrayers}
             independentPrayers={independentPrayers}
             prayerVisualOverrides={prayerVisualOverrides}
+            tooltipsEnabled={prayerTooltipsEnabled}
             onPrayerChange={onPrayerChange}
             onBoostPrayerChange={onBoostPrayerChange}
             onIndependentPrayerChange={onIndependentPrayerChange}

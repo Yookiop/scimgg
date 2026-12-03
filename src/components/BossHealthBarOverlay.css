@@ -108,8 +108,7 @@
 
 /* The compact form, where the default bar cannot sit beside the launcher row (Fixed with the
    Settings drawer open): the whole name on its own line, the HP under it, the track below. No badge,
-   and no percentage beside the values. */
-.boss-hp--compact .boss-hp__info {
+   and no percentage beside the values. */ .boss-hp--compact .boss-hp__info {
   /* 56 tall: 6 + name 14 + 2 + HP 12 + 4 + track 10 + 6, and the 1px border each side. */
   flex-direction: column;
   align-items: flex-start;
@@ -149,4 +148,48 @@
   .boss-hp__fill {
     transition: none;
   }
+}
+
+/*
+ * Simplified layout (Boss Health Bar → Simplified layout): the RuneLite-style bar — the name
+ * centred on its own line, then one tall bar with the hitpoints printed inside it. The fill stays
+ * the success/error pair of the normal track, so only the arrangement changes.
+ */
+.boss-hp--simplified {
+  align-items: stretch;
+  gap: 2px;
+}
+
+.boss-hp__simplified-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.boss-hp--simplified .boss-hp__name {
+  flex: 0 1 auto;
+  text-align: center;
+}
+
+.boss-hp__track--simplified {
+  height: 18px;
+}
+
+.boss-hp__inbar {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Native 16px grid keeps the digits pixel-exact over the moving fill. */
+  font-family: "RuneScape Plain 11", sans-serif;
+  font-size: 16px;
+  line-height: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+  pointer-events: none;
 }

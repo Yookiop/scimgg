@@ -123,6 +123,11 @@ const baseProps: React.ComponentProps<typeof PluginsPanel> = {
   onXpDropsShowIconsToggle: noop,
   xpDropsSpeed: XP_DROP_DEFAULTS.speed,
   onXpDropsSpeedChange: noop,
+  xpDropsScale: XP_DROP_DEFAULTS.scale,
+  onXpDropsScaleChange: noop,
+  xpDropsOffsetX: XP_DROP_DEFAULTS.offsetX,
+  xpDropsOffsetY: XP_DROP_DEFAULTS.offsetY,
+  onXpDropsOffsetChange: noop,
   bossHealthBarEnabled: BOSS_HEALTH_BAR_DEFAULTS.enabled,
   onBossHealthBarToggle: noop,
   bossHealthBarShowName: BOSS_HEALTH_BAR_DEFAULTS.showName,
@@ -131,6 +136,8 @@ const baseProps: React.ComponentProps<typeof PluginsPanel> = {
   onBossHealthBarShowValuesToggle: noop,
   bossHealthBarShowPercentage: BOSS_HEALTH_BAR_DEFAULTS.showPercentage,
   onBossHealthBarShowPercentageToggle: noop,
+  bossHealthBarSimplified: BOSS_HEALTH_BAR_DEFAULTS.simplified,
+  onBossHealthBarSimplifiedToggle: noop,
   showInventoryTags: false,
   onToggleShowInventoryTags: noop,
   inventoryTagCount: 0,
@@ -148,6 +155,8 @@ const baseProps: React.ComponentProps<typeof PluginsPanel> = {
   onTileIndicatorStyleChange: noop,
   cameraPluginEnabled: PERSISTED_SETTINGS_DEFAULTS.cameraPluginEnabled,
   onCameraPluginToggle: noop,
+  cameraHoldRotateEnabled: PERSISTED_SETTINGS_DEFAULTS.cameraHoldRotateEnabled,
+  onCameraHoldRotateToggle: noop,
   cameraVerticalCamera: PERSISTED_SETTINGS_DEFAULTS.cameraVerticalCamera,
   onCameraVerticalCameraToggle: noop,
   cameraInvertYaw: PERSISTED_SETTINGS_DEFAULTS.cameraInvertYaw,
@@ -1528,11 +1537,11 @@ describe('PluginsPanel Zuk Set Timer', () => {
     expect(field).toBeEnabled();
 
     fireEvent.click(field);
-    fireEvent.keyDown(view.getByRole('button', { name: 'Record shortcut' }), { key: 'F5' });
+    fireEvent.keyDown(view.getByRole('button', { name: 'Record shortcut' }), { key: 'g' });
 
-    expect(loadUnifiedKeybindStore().plugins.zukSetTimerAdvance).toBe('F5');
-    expect(loadUnifiedKeybindStore().gamePanel.prayer).toBe('');
-    expect(view.getByRole('status')).toHaveTextContent(/Panel.*Prayer/);
+    expect(loadUnifiedKeybindStore().plugins.zukSetTimerAdvance).toBe('G');
+    expect(loadUnifiedKeybindStore().gamePanel.combat).toBe('');
+    expect(view.getByRole('status')).toHaveTextContent(/Panel.*Combat/);
     expect(onToggle).not.toHaveBeenCalled();
     fireEvent.click(view.getByRole('switch', { name: 'Zuk Set Timer' }));
     expect(onToggle).toHaveBeenCalledOnce();
@@ -1793,5 +1802,62 @@ describe('PluginsPanel settings-search anchors', () => {
         pluginSearchId('customMenuSwaps', 'Rules'),
       ].sort(),
     );
+  });
+});
+
+describe('PluginsPanel XP Drops size and position', () => {
+  function xpDropRow(container: HTMLElement): HTMLElement {
+    return expandPluginRow(container, 'XP Drops');
+  }
+
+  function numberInput(row: HTMLElement, id: string): HTMLInputElement {
+    const setting = row.querySelector<HTMLElement>(`[data-search-id="${id}"]`);
+    const input = setting?.querySelector<HTMLInputElement>('input[type="number"]');
+    if (!input) throw new Error(`${id} has no number input`);
+    return input;
+  }
+
+  it('reports a scale within its bounds and ignores one outside them', () => {
+    const onXpDropsScaleChange = vi.fn();
+    const { container } = render(
+      <PluginsPanel {...baseProps} xpDropsScale={2} onXpDropsScaleChange={onXpDropsScaleChange} />,
+    );
+    const input = numberInput(xpDropRow(container), pluginSearchId('xpDrops', 'Scale'));
+
+    expect(input.value).toBe('2');
+    fireEvent.change(input, { target: { value: '1.75' } });
+    expect(onXpDropsScaleChange).toHaveBeenCalledExactlyOnceWith(1.75);
+
+    onXpDropsScaleChange.mockClear();
+    fireEvent.change(input, { target: { value: '9' } });
+    fireEvent.change(input, { target: { value: '' } });
+    expect(onXpDropsScaleChange).not.toHaveBeenCalled();
+  });
+
+  it('reports each position axis separately and ignores one past the limit', () => {
+    const onXpDropsOffsetChange = vi.fn();
+    const { container } = render(
+      <PluginsPanel
+        {...baseProps}
+        xpDropsOffsetX={-40}
+        xpDropsOffsetY={18}
+        onXpDropsOffsetChange={onXpDropsOffsetChange}
+      />,
+    );
+    const setting = xpDropRow(container).querySelector<HTMLElement>(
+      `[data-search-id="${pluginSearchId('xpDrops', 'Position')}"]`,
+    );
+    const inputs = setting?.querySelectorAll<HTMLInputElement>('.tick-offset-fields input[type="number"]');
+    if (!inputs) throw new Error('position row not found');
+
+    expect([inputs[0].value, inputs[1].value]).toEqual(['-40', '18']);
+    fireEvent.change(inputs[0], { target: { value: '-64' } });
+    fireEvent.change(inputs[1], { target: { value: '30' } });
+    expect(onXpDropsOffsetChange).toHaveBeenNthCalledWith(1, 'x', -64);
+    expect(onXpDropsOffsetChange).toHaveBeenNthCalledWith(2, 'y', 30);
+
+    onXpDropsOffsetChange.mockClear();
+    fireEvent.change(inputs[0], { target: { value: '4000' } });
+    expect(onXpDropsOffsetChange).not.toHaveBeenCalled();
   });
 });

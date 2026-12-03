@@ -511,8 +511,10 @@ describe('UiHarnessApp', () => {
 
   it('keeps a fullscreen frame at its full size when the replay bar opens', async () => {
     installHarnessEnvironment();
-    saveSetting('clientLayoutMode', 'modern');
-    saveSetting('gameResolution', { mode: 'fit', width: 1280, height: 720, presetId: 'fit' });
+    saveSetting('osrs-yama-settings', {
+      clientLayoutMode: 'modern',
+      gameResolution: { mode: 'fit', width: 1280, height: 720, presetId: 'fit' },
+    });
     render(<UiHarnessApp options={{ ...HARNESS_DEFAULT_OPTIONS, encounter: 'yama_p3', ticks: 2 }} />);
     await waitForHarnessBoot();
 
@@ -603,6 +605,8 @@ describe('UiHarnessApp', () => {
 
   async function mountHarnessWithXpEvent() {
     installHarnessEnvironment();
+    // One merged drop per attack, so the assertion below reads a single "53 (10)" row.
+    saveSetting('osrs-xp-drops', { grouped: true });
     render(
       <UiHarnessApp options={{ ...HARNESS_DEFAULT_OPTIONS, encounter: 'yama_p3', ticks: 2, autoAdvance: false }} />,
     );

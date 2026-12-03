@@ -40,6 +40,7 @@ describe('useBossHealthBarSettings', () => {
     expect(result.current.showName).toBe(BOSS_HEALTH_BAR_DEFAULTS.showName);
     expect(result.current.showValues).toBe(BOSS_HEALTH_BAR_DEFAULTS.showValues);
     expect(result.current.showPercentage).toBe(BOSS_HEALTH_BAR_DEFAULTS.showPercentage);
+    expect(result.current.simplified).toBe(BOSS_HEALTH_BAR_DEFAULTS.simplified);
     expect(result.current.position).toBe(BOSS_HEALTH_BAR_DEFAULTS.position);
   });
 
@@ -55,6 +56,7 @@ describe('useBossHealthBarSettings', () => {
     expect(result.current.showName).toBe(BOSS_HEALTH_BAR_DEFAULTS.showName);
     expect(result.current.showValues).toBe(false);
     expect(result.current.showPercentage).toBe(BOSS_HEALTH_BAR_DEFAULTS.showPercentage);
+    expect(result.current.simplified).toBe(BOSS_HEALTH_BAR_DEFAULTS.simplified);
     expect(result.current.position).toBe(BOSS_HEALTH_BAR_DEFAULTS.position);
   });
 
@@ -88,12 +90,14 @@ describe('useBossHealthBarSettings', () => {
       result.current.toggleName();
       result.current.toggleValues();
       result.current.togglePercentage();
+      result.current.toggleSimplified();
     });
 
     expect(result.current.enabled).toBe(!BOSS_HEALTH_BAR_DEFAULTS.enabled);
     expect(result.current.showName).toBe(!BOSS_HEALTH_BAR_DEFAULTS.showName);
     expect(result.current.showValues).toBe(!BOSS_HEALTH_BAR_DEFAULTS.showValues);
     expect(result.current.showPercentage).toBe(!BOSS_HEALTH_BAR_DEFAULTS.showPercentage);
+    expect(result.current.simplified).toBe(!BOSS_HEALTH_BAR_DEFAULTS.simplified);
   });
 
   it('updates and persists the position setter', () => {

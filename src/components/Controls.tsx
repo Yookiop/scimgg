@@ -110,6 +110,15 @@ export interface InterfaceControlsProps extends ViewportPopoutControlProps, Shor
   onHotkeysCloseSidePanelChange: (close: boolean) => void;
   clickThroughTransparentChatbox: boolean;
   onClickThroughTransparentChatboxChange: (clickThrough: boolean) => void;
+  /** Hover labels on the prayer book's prayers ("Activate Piety"); off hides them. */
+  showPrayerTooltips: boolean;
+  onShowPrayerTooltipsToggle: () => void;
+  /** Hover labels naming the monster under the cursor; off hides the label, not the target. */
+  showTargetTooltips: boolean;
+  onShowTargetTooltipsToggle: () => void;
+  /** Hover labels on inventory slots; off hides the label, not the slot's actions. */
+  showItemTooltips: boolean;
+  onShowItemTooltipsToggle: () => void;
 }
 
 /** The groups the sidebar fills in, each placed where it belongs in the section's order. */
@@ -578,6 +587,12 @@ export const InterfaceControls: React.FC<InterfaceControlsProps & InterfaceSlots
   onHotkeysCloseSidePanelChange,
   clickThroughTransparentChatbox,
   onClickThroughTransparentChatboxChange,
+  showPrayerTooltips,
+  onShowPrayerTooltipsToggle,
+  showTargetTooltips,
+  onShowTargetTooltipsToggle,
+  showItemTooltips,
+  onShowItemTooltipsToggle,
   onOpenPopout,
   canPopOut,
   isPopoutWindow,
@@ -887,6 +902,44 @@ export const InterfaceControls: React.FC<InterfaceControlsProps & InterfaceSlots
         showShortcutHints={showShortcutHints}
         onShowShortcutHintsToggle={onShowShortcutHintsToggle}
       />
+
+      <div className="control-group">
+        <div className="group-title">Tooltips</div>
+        <SettingRow
+          isModified={showPrayerTooltips !== D.prayerTooltipsEnabled}
+          onReset={() => {
+            if (showPrayerTooltips !== D.prayerTooltipsEnabled) onShowPrayerTooltipsToggle();
+          }}
+          searchId={settingsSearchId('Interface', 'Prayer tooltips')}
+          hint="The prayer's name and state, above it, when you hover a prayer."
+        >
+          <OsrsCheckbox checked={showPrayerTooltips} onChange={onShowPrayerTooltipsToggle} label="Prayer tooltips" />
+        </SettingRow>
+        <SettingRow
+          isModified={showTargetTooltips !== D.targetTooltipsEnabled}
+          onReset={() => {
+            if (showTargetTooltips !== D.targetTooltipsEnabled) onShowTargetTooltipsToggle();
+          }}
+          searchId={settingsSearchId('Interface', 'Target tooltips')}
+          hint="The name and combat level of the monster under your cursor, drawn over it."
+        >
+          <OsrsCheckbox checked={showTargetTooltips} onChange={onShowTargetTooltipsToggle} label="Target tooltips" />
+        </SettingRow>
+        <SettingRow
+          isModified={showItemTooltips !== D.itemTooltipsEnabled}
+          onReset={() => {
+            if (showItemTooltips !== D.itemTooltipsEnabled) onShowItemTooltipsToggle();
+          }}
+          searchId={settingsSearchId('Interface', 'Inventory item tooltips')}
+          hint="The item's name and dose, above the slot you hover."
+        >
+          <OsrsCheckbox
+            checked={showItemTooltips}
+            onChange={onShowItemTooltipsToggle}
+            label="Inventory item tooltips"
+          />
+        </SettingRow>
+      </div>
 
       <DeviceModeControl />
     </>

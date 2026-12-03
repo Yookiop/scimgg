@@ -91,7 +91,7 @@ describe('useEscapeLayer', () => {
     layer.unmount();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(tab).not.toHaveBeenCalled();
-    fireEvent.keyDown(window, { key: 'F3' });
+    fireEvent.keyDown(window, { key: 'a' });
     expect(tab).toHaveBeenCalledExactlyOnceWith('inventory');
   });
 

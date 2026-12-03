@@ -22,7 +22,8 @@ export type CameraAction =
   | 'freeformRight'
   | 'freeformUp'
   | 'freeformDown'
-  | 'toggleFreeform';
+  | 'toggleFreeform'
+  | 'holdRotate';
 
 export type CameraKeybindMap = Record<CameraAction, string>;
 export type UiKeybindMap = { closeOverlay: string };
@@ -38,13 +39,13 @@ export const UNIFIED_KEYBINDS_KEY = 'osrs-unified-keybinds';
 export const KEYBINDS_UPDATED_EVENT = 'keybinds:updated';
 
 export const DEFAULT_KEYBINDS: KeybindMap = {
-  inventory: 'F3',
-  combat: 'F1',
-  skills: 'F2',
-  equipment: 'F4',
-  prayer: 'F5',
-  spellbook: 'F6',
-  settings: 'F11',
+  inventory: 'a',
+  combat: 'g',
+  skills: '',
+  equipment: 's',
+  prayer: 'd',
+  spellbook: 'f',
+  settings: '',
 };
 
 export const DEFAULT_UI_KEYBINDS: UiKeybindMap = {
@@ -63,6 +64,7 @@ export const DEFAULT_CAMERA_KEYBINDS: CameraKeybindMap = {
   freeformUp: ' ',
   freeformDown: 'Shift',
   toggleFreeform: 'F10',
+  holdRotate: 'v',
 };
 
 export const ORBIT_ACTIONS: CameraAction[] = ['orbitRotateLeft', 'orbitRotateRight', 'orbitTiltUp', 'orbitTiltDown'];
@@ -88,6 +90,7 @@ export const CAMERA_ACTION_LABELS: Record<CameraAction, string> = {
   freeformUp: 'Fly Up',
   freeformDown: 'Fly Down',
   toggleFreeform: 'Toggle Freeform',
+  holdRotate: 'Hold to Rotate',
 };
 
 function normalizeStore(
@@ -191,7 +194,7 @@ export const KEYBINDING_DEFINITIONS: readonly KeybindingDefinition[] = [
     group: 'Panel',
     defaultKey: DEFAULT_KEYBINDS[action],
   })),
-  ...[...ORBIT_ACTIONS, 'toggleFreeform' as const, ...FREEFORM_ACTIONS].map((action) => ({
+  ...[...ORBIT_ACTIONS, 'toggleFreeform' as const, 'holdRotate' as const, ...FREEFORM_ACTIONS].map((action) => ({
     domain: 'camera' as const,
     action,
     label: CAMERA_ACTION_LABELS[action],
@@ -266,6 +269,16 @@ function bindingsOverlap(a: KeybindingChange, b: KeybindingChange): boolean {
       (FREEFORM_ACTIONS.includes(a.target.action) && ORBIT_ACTIONS.includes(b.target.action))
     )
       return false;
+  }
+  // A camera key is scoped to a camera mode — orbit/tilt only act while the replay camera is
+  // driven, freeform only in free-form mode — so sharing one with a panel shortcut (A for
+  // Inventory, D for Prayer) is not a conflict. Without this the panel defaults would report
+  // conflicts against the camera's own defaults and a panel reset would unbind them.
+  if (
+    (a.target.domain === 'camera' && b.target.domain === 'gamePanel') ||
+    (a.target.domain === 'gamePanel' && b.target.domain === 'camera')
+  ) {
+    return false;
   }
   const aHotkey = isChordBinding(a.target) ? parseHotkey(a.value) : null;
   const bHotkey = isChordBinding(b.target) ? parseHotkey(b.value) : null;

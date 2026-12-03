@@ -86,6 +86,12 @@ function makeProps(): SettingsSidebarProps {
       onHotkeysCloseSidePanelChange: vi.fn(),
       clickThroughTransparentChatbox: true,
       onClickThroughTransparentChatboxChange: vi.fn(),
+      showPrayerTooltips: true,
+      onShowPrayerTooltipsToggle: vi.fn(),
+      showTargetTooltips: true,
+      onShowTargetTooltipsToggle: vi.fn(),
+      showItemTooltips: true,
+      onShowItemTooltipsToggle: vi.fn(),
     },
     debugSection: {
       activeEncounterKind: 'yama-p3',
@@ -401,6 +407,7 @@ describe('SettingsSidebar sections', () => {
       'Side panel',
       'Chatbox',
       undefined, // Show Shortcut Hints: a checkbox of its own
+      'Tooltips',
       'Device Mode',
     ]);
   });

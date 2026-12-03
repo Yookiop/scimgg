@@ -227,6 +227,12 @@ const controlsMockProps = {
   onTransparentSidePanelChange: vi.fn(),
   hotkeysCloseSidePanel: PERSISTED_SETTINGS_DEFAULTS.hotkeysCloseSidePanel,
   onHotkeysCloseSidePanelChange: vi.fn(),
+  showPrayerTooltips: PERSISTED_SETTINGS_DEFAULTS.prayerTooltipsEnabled,
+  onShowPrayerTooltipsToggle: vi.fn(),
+  showTargetTooltips: PERSISTED_SETTINGS_DEFAULTS.targetTooltipsEnabled,
+  onShowTargetTooltipsToggle: vi.fn(),
+  showItemTooltips: PERSISTED_SETTINGS_DEFAULTS.itemTooltipsEnabled,
+  onShowItemTooltipsToggle: vi.fn(),
 };
 
 describe('DisplayControls', () => {
@@ -279,6 +285,15 @@ describe('DisplayControls', () => {
 
 describe('InterfaceControls', () => {
   const mockProps = controlsMockProps;
+
+  it('toggles the prayer tooltips preference', () => {
+    const onShowPrayerTooltipsToggle = vi.fn();
+    render(<InterfaceControls {...mockProps} onShowPrayerTooltipsToggle={onShowPrayerTooltipsToggle} />);
+
+    fireEvent.click(screen.getByText('Prayer tooltips'));
+
+    expect(onShowPrayerTooltipsToggle).toHaveBeenCalledOnce();
+  });
 
   describe('Device override', () => {
     afterEach(() => {
@@ -618,7 +633,7 @@ describe('InterfaceControls', () => {
   });
 
   describe('section order', () => {
-    it('runs Layout and scaling, Keybinds, Game window, appearance, Side panel, Chatbox, shortcut hints, then Device Mode', () => {
+    it('runs Layout and scaling, Keybinds, Game window, appearance, Side panel, Chatbox, shortcut hints, tooltips, then Device Mode', () => {
       const { container } = render(
         <InterfaceControls
           {...mockProps}
@@ -638,6 +653,7 @@ describe('InterfaceControls', () => {
         'Side panel',
         'Chatbox',
         'Show Shortcut Hints',
+        'Tooltips',
         'Device Mode',
       ]);
     });

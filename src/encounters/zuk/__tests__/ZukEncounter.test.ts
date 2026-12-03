@@ -20,6 +20,7 @@ import { recordNpcLethalTransition } from '../../../core/npcDeath';
 import { ReplayRecorder } from '../../../core/ReplayRecorder';
 import { mulberry32 } from '../../../core/rng';
 import { SimulationEngine } from '../../../core/SimulationEngine';
+import { SOL_NPC_ID } from '../../../npcs/colosseum/constants';
 import { isZukAttackEvent } from '../../../npcs/inferno/events';
 import { glyphDefinition } from '../../../npcs/inferno/glyph';
 import { healerDefinition } from '../../../npcs/inferno/healer';
@@ -27,6 +28,7 @@ import { jadDefinition } from '../../../npcs/inferno/jad';
 import { jadHealerDefinition } from '../../../npcs/inferno/jadHealer';
 import { createRanger, rangerDefinition } from '../../../npcs/inferno/setMonsters';
 import { createZuk, zukDefinition } from '../../../npcs/inferno/zuk';
+import { YAMA_NPC_ID } from '../../../npcs/yama/yama';
 import { EncounterCuePlayer } from '../../../render/effects/EncounterCuePlayer';
 import { SpotAnimRenderer } from '../../../render/effects/SpotAnimRenderer';
 import { diffResumableState } from '../../../replay/resumableState';
@@ -5044,5 +5046,57 @@ describe('Zuk published next-tick shield projection', () => {
 
     expect(second).toEqual(first);
     expect(glyph).toEqual(before);
+  });
+});
+
+describe('Zuk spawn instead of Jad', () => {
+  function setupReplacement(kind: 'yama' | 'sol') {
+    const scenario = setup(0);
+    scenario.engine.setMechanicsConfig({ infiniteHealth: true, zukJadReplacement: kind });
+    // Let the director read the mechanics before the threshold-crossing hit.
+    advance(scenario.engine, 1);
+    hit(scenario.engine, 'zuk', 479);
+    advance(scenario.engine, 1);
+    return scenario;
+  }
+
+  it('spawns Yama below 480 HP with his own HP and attacks on his beat', () => {
+    const { engine, world } = setupReplacement('yama');
+
+    const yama = world.getNpcs().find((npc) => npc.npcTypeId === YAMA_NPC_ID);
+    expect(yama).toBeDefined();
+    expect(yama?.vitals).toEqual({ hp: 2500, maxHp: 2500 });
+    expect(yama?.role).toBe('minion');
+    expect(world.getNpcs().filter(jadDefinition.isActor)).toEqual([]);
+
+    // His first beat is a snap-fireball beat, so his first auto-attack is the next one (tick 11).
+    advance(engine, 16);
+    expect(yama?.combat.lastAttackTick).not.toBeNull();
+  });
+
+  it('spawns Sol Heredit below 480 HP and he attacks once in reach', () => {
+    const { engine, world } = setupReplacement('sol');
+    enableZukMovement(engine);
+
+    const sol = world.getNpcs().find((npc) => npc.npcTypeId === SOL_NPC_ID);
+    expect(sol).toBeDefined();
+    expect(sol?.vitals).toEqual({ hp: 1500, maxHp: 1500 });
+    expect(sol?.role).toBe('minion');
+    expect(world.getNpcs().filter(jadDefinition.isActor)).toEqual([]);
+
+    advance(engine, 20);
+    expect(
+      engine.getDamageHistory().some((damage) => damage.source === 'SolSpear' || damage.source === 'SolShield'),
+    ).toBe(true);
+  });
+
+  it('keeps JalTok-Jad when the choice is Jad', () => {
+    const { engine, world } = setup(0);
+    advance(engine, 1);
+    hit(engine, 'zuk', 479);
+    advance(engine, 1);
+
+    expect(world.getNpcs().filter(jadDefinition.isActor)).toHaveLength(1);
+    expect(world.getNpcs().some((npc) => npc.npcTypeId === YAMA_NPC_ID)).toBe(false);
   });
 });

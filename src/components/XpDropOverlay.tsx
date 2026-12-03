@@ -69,6 +69,9 @@ interface XpDropOverlayProps {
   showIcons: boolean;
   /** Upward drift speed in px per second of displayed simulation time. */
   speed: number;
+  /** Where the drops appear, relative to the panel's bottom centre, in panel pixels. */
+  offsetX?: number;
+  offsetY?: number;
   /** Persisted panel position; null = DEFAULT_POSITION. */
   position?: UIPosition | null;
   onPositionChange?: (position: UIPosition) => void;
@@ -131,6 +134,8 @@ export const XpDropOverlay: React.FC<XpDropOverlayProps> = ({
   grouped,
   showIcons,
   speed,
+  offsetX = 0,
+  offsetY = 0,
   position,
   onPositionChange,
   locked,
@@ -222,7 +227,14 @@ export const XpDropOverlay: React.FC<XpDropOverlayProps> = ({
       dataTutorial="xp-drops-panel"
     >
       <div className="xp-drop-panel">
-        <div className="xp-drop-overlay" style={{ top: PANEL_HEIGHT - SPAWN_BOTTOM_OFFSET_PX }} aria-hidden="true">
+        <div
+          className="xp-drop-overlay"
+          style={{
+            left: `calc(50% ${offsetX < 0 ? '-' : '+'} ${Math.abs(offsetX)}px)`,
+            top: PANEL_HEIGHT - SPAWN_BOTTOM_OFFSET_PX + offsetY,
+          }}
+          aria-hidden="true"
+        >
           {renderedNodes.map((node) => (
             <div
               key={node.drop.key}

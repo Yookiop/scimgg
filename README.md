@@ -66,6 +66,13 @@ is a shortcut for the common ones: `./dev` starts the dev server, `./dev harness
 harness](./docs/testing/ui-harness.md), and `./dev check` runs the type, lint and license checks.
 `./dev --help` lists them all.
 
+On Windows, **double-click `start.cmd`** instead: it installs the dependencies and generates the
+assets on first use, starts the dev server on the fixed origin `http://127.0.0.1:5173/` and opens it
+in your default browser. The fixed port matters: the app stores its settings (layout, keybinds,
+loadouts, plugins) in the browser's `localStorage` **per origin**, so keep using that URL in the same
+browser and everything is remembered. If a dev server is already listening on 5173, the script just
+opens the browser. Keep its window open while you play; closing it stops the server.
+
 To run someone else's pull request without giving its code your credentials, use `./dev-sandbox
 --pr N` and `./dev-sandbox test --pr N`, which run it in Docker with no network and none of your
 files (see [`docs/sandbox.md`](./docs/sandbox.md)). They also run your own uncommitted changes with

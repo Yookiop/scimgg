@@ -150,7 +150,7 @@ import { useTutorialDirector } from './tutorial/runtime/useTutorialDirector';
 import { createEmptyCombatSupplies, type EncounterLoadout } from './types/encounterLoadout';
 import { DEFAULT_PLAYER_CONFIG, type PlayerConfig } from './types/player';
 import type { SetupContextControls } from './types/setupContext';
-import type { MechanicsConfig } from './types/simulation';
+import type { Coordinate, MechanicsConfig } from './types/simulation';
 import type { TileGridStyle } from './types/tileGrid';
 import { DEFAULT_TILE_MARKER_WIDTH, type TileMarker } from './types/tileMarkers';
 import { vardorvisDisplayEdits } from './types/vardorvisAdditions';
@@ -311,12 +311,16 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
     showModifierKeys,
     attackStylePerCategory,
     showShortcutHints,
+    prayerTooltipsEnabled,
+    itemTooltipsEnabled,
+    targetTooltipsEnabled,
     disabledShortcutHints,
     hideHardwareAccelWarning,
     hideMobileWarning,
     showFps,
     fpsCap,
     cameraPluginEnabled,
+    cameraHoldRotateEnabled,
     cameraVerticalCamera,
     cameraInvertYaw,
     cameraInvertPitch,
@@ -1934,6 +1938,11 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
    * Routed through one object so the display and the edits cannot disagree.
    */
   const markersReadOnly = displayOverlays !== null;
+  /** Whether the marker on a tile is the player's own; a preset tile can only be unmarked. */
+  const hasEditableTileMarker = useCallback(
+    (tile: Coordinate) => markers.some((marker) => marker.x === tile[0] && marker.y === tile[1]),
+    [markers],
+  );
   const markerEdits = useMemo(() => {
     const editable = !markersReadOnly;
     return {
@@ -3017,6 +3026,12 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                 updateSetting('showShortcutHints', newVal);
                 if (newVal) updateSetting('disabledShortcutHints', []);
               },
+              showPrayerTooltips: prayerTooltipsEnabled,
+              onShowPrayerTooltipsToggle: () => updateSetting('prayerTooltipsEnabled', !prayerTooltipsEnabled),
+              showTargetTooltips: targetTooltipsEnabled,
+              onShowTargetTooltipsToggle: () => updateSetting('targetTooltipsEnabled', !targetTooltipsEnabled),
+              showItemTooltips: itemTooltipsEnabled,
+              onShowItemTooltipsToggle: () => updateSetting('itemTooltipsEnabled', !itemTooltipsEnabled),
               brightness,
               onBrightnessChange: (v) => updateSetting('brightness', v),
               contrast,
@@ -3184,6 +3199,9 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                             quickPrayerSetupOpen,
                             quickPrayerSetupRequest,
                             quickPrayersActive,
+                            prayerTooltipsEnabled,
+                            itemTooltipsEnabled,
+                            targetTooltipsEnabled,
                             showLabels: shownOverlays.showTileMarkerLabels,
                             showMarkers: shownOverlays.showTileMarkers,
                             targetTile,
@@ -3191,6 +3209,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                             tileMarkerLastColor: lastColor,
                             tileMarkerLastOpacity: lastOpacity,
                             tileMarkers: displayTileMarkers,
+                            hasEditableTileMarker,
                             tileMarkerWidth: shownOverlays.tileMarkerWidth ?? DEFAULT_TILE_MARKER_WIDTH,
                             updateMarkerColor: markerEdits.updateMarkerColor,
                             updateMarkerLabel: markerEdits.updateMarkerLabel,
@@ -3310,6 +3329,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                             transparentSidePanel={transparentSidePanel}
                             hotkeysCloseSidePanel={hotkeysCloseSidePanel}
                             cameraPluginEnabled={cameraPluginEnabled}
+                            cameraHoldRotateEnabled={cameraHoldRotateEnabled}
                             cameraVerticalCamera={cameraVerticalCamera}
                             cameraInvertYaw={cameraInvertYaw}
                             cameraInvertPitch={cameraInvertPitch}
@@ -3336,12 +3356,16 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                             xpDropsGrouped={xpDropState.grouped}
                             xpDropsShowIcons={xpDropState.showIcons}
                             xpDropsSpeed={xpDropState.speed}
+                            xpDropsScale={xpDropState.scale}
+                            xpDropsOffsetX={xpDropState.offsetX}
+                            xpDropsOffsetY={xpDropState.offsetY}
                             xpDropsPosition={xpDropState.position}
                             onXpDropsPositionChange={xpDropState.setPosition}
                             bossHealthBarEnabled={bossHealthBarState.enabled}
                             bossHealthBarShowName={bossHealthBarState.showName}
                             bossHealthBarShowValues={bossHealthBarState.showValues}
                             bossHealthBarShowPercentage={bossHealthBarState.showPercentage}
+                            bossHealthBarSimplified={bossHealthBarState.simplified}
                             bossHealthBarPosition={bossHealthBarState.position}
                             onBossHealthBarPositionChange={bossHealthBarState.setPosition}
                             infoboxTextOutlineColor={infoboxTextOutlineColor}
@@ -3597,6 +3621,11 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
             onXpDropsShowIconsToggle={xpDropState.toggleIcons}
             xpDropsSpeed={xpDropState.speed}
             onXpDropsSpeedChange={xpDropState.setSpeed}
+            xpDropsScale={xpDropState.scale}
+            onXpDropsScaleChange={xpDropState.setScale}
+            xpDropsOffsetX={xpDropState.offsetX}
+            xpDropsOffsetY={xpDropState.offsetY}
+            onXpDropsOffsetChange={xpDropState.setOffset}
             bossHealthBarEnabled={bossHealthBarState.enabled}
             onBossHealthBarToggle={bossHealthBarState.toggleEnabled}
             bossHealthBarShowName={bossHealthBarState.showName}
@@ -3605,8 +3634,12 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
             onBossHealthBarShowValuesToggle={bossHealthBarState.toggleValues}
             bossHealthBarShowPercentage={bossHealthBarState.showPercentage}
             onBossHealthBarShowPercentageToggle={bossHealthBarState.togglePercentage}
+            bossHealthBarSimplified={bossHealthBarState.simplified}
+            onBossHealthBarSimplifiedToggle={bossHealthBarState.toggleSimplified}
             cameraPluginEnabled={cameraPluginEnabled}
             onCameraPluginToggle={() => updateSetting('cameraPluginEnabled', !cameraPluginEnabled)}
+            cameraHoldRotateEnabled={cameraHoldRotateEnabled}
+            onCameraHoldRotateToggle={() => updateSetting('cameraHoldRotateEnabled', !cameraHoldRotateEnabled)}
             cameraVerticalCamera={cameraVerticalCamera}
             onCameraVerticalCameraToggle={() => updateSetting('cameraVerticalCamera', !cameraVerticalCamera)}
             cameraInvertYaw={cameraInvertYaw}

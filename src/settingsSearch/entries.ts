@@ -603,6 +603,18 @@ const SETTINGS_ENTRIES: SearchEntry[] = [
     description: 'Shows pop-up tips that point out keyboard shortcuts.',
     keywords: ['hints', 'tips', 'toast', 'popups', 'notifications', 'shortcut tips', 'help'],
   }),
+  setting('setting', ['Interface', 'Prayer tooltips'], {
+    description: 'Shows a prayer\u2019s name and state when you hover it.',
+    keywords: ['prayer labels', 'prayer tooltip', 'hover prayer', 'activate piety', 'deactivate prayer'],
+  }),
+  setting('setting', ['Interface', 'Target tooltips'], {
+    description: 'Shows the name and combat level of the monster under your cursor.',
+    keywords: ['npc label', 'monster label', 'hover label', 'target label', 'boss name'],
+  }),
+  setting('setting', ['Interface', 'Inventory item tooltips'], {
+    description: 'Shows an item\u2019s name and actions when you hover its inventory slot.',
+    keywords: ['item label', 'inventory label', 'item name', 'hover item', 'drink potion', 'dose'],
+  }),
 
   // Mobile (titled Touch on touch devices outside the Mobile layout)
   setting('section', ['Mobile'], {
@@ -857,6 +869,11 @@ const PLUGIN_ENTRIES: SearchEntry[] = [
     resultTitle: 'Show hitpoint percentage',
     keywords: ['percent', 'hp percent'],
   }),
+  pluginOption('bossHealthBar', 'Boss Health Bar', 'Simplified layout', {
+    resultTitle: 'Simplified boss health bar layout',
+    description: 'The boss\u2019s name above one tall bar, with the hitpoints inside it.',
+    keywords: ['simple bar', 'health bar style', 'look', 'compact bar'],
+  }),
 
   plugin('camera', 'Camera', {
     description: 'Modeled on the RuneLite camera plugin: zoom and pitch limits, camera speed, inverted controls.',
@@ -907,6 +924,15 @@ const PLUGIN_ENTRIES: SearchEntry[] = [
     {
       description: 'Reverses up and down camera rotation.',
       keywords: ['invert camera', 'reverse camera', 'invert vertical', 'invert y', 'up down'],
+    },
+    'Rotate',
+  ),
+  pluginOption(
+    'camera',
+    'Camera',
+    'Hold to rotate',
+    {
+      description: 'Hold this key and move the mouse to turn the camera, like the middle-mouse drag.',
     },
     'Rotate',
   ),
@@ -1329,6 +1355,16 @@ const PLUGIN_ENTRIES: SearchEntry[] = [
   }),
   pluginOption('xpDrops', 'XP Drops', 'Show skill icons', {
     keywords: ['icons', 'skill icon'],
+  }),
+  pluginOption('xpDrops', 'XP Drops', 'Scale', {
+    resultTitle: 'XP drop scale',
+    description: 'Scales the drops and their numbers.',
+    keywords: ['drop size', 'bigger drops', 'larger', 'font size', 'zoom'],
+  }),
+  pluginOption('xpDrops', 'XP Drops', 'Position', {
+    resultTitle: 'XP drop position',
+    description: 'Moves the drops relative to the panel.',
+    keywords: ['offset', 'move', 'coordinate', 'coordinates', 'location'],
   }),
 ];
 

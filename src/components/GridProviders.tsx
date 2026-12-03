@@ -24,7 +24,7 @@ import type { LineMarker, TileEdgeRef } from '../types/lineMarkers';
 import { sceneNpcHighlights } from '../types/npcHighlight';
 import type { PlayerConfig } from '../types/player';
 import type { SetupContextControls } from '../types/setupContext';
-import type { MechanicsConfig, PrayerType, SimulationState } from '../types/simulation';
+import type { Coordinate, MechanicsConfig, PrayerType, SimulationState } from '../types/simulation';
 import type { TileGridStyle } from '../types/tileGrid';
 import type { TileMarker } from '../types/tileMarkers';
 import type { TickColorOverrides } from '../util/tickColor';
@@ -112,6 +112,9 @@ interface GridProvidersSimulationProps {
   replayPlayerConfig: PlayerConfig;
   sceneLoadId: number;
   prayerPresentation: UseSimulationWiringReturn['prayerPresentation'];
+  prayerTooltipsEnabled: boolean;
+  itemTooltipsEnabled: boolean;
+  targetTooltipsEnabled: boolean;
   quickPrayerSetupOpen: boolean;
   quickPrayerSetupRequest: number;
   quickPrayersActive: boolean;
@@ -122,6 +125,8 @@ interface GridProvidersSimulationProps {
   tileMarkerLastColor: string;
   tileMarkerLastOpacity: number;
   tileMarkers: TileMarker[];
+  /** Whether a marker on this tile is the player's own; preset tiles are unmark-only. */
+  hasEditableTileMarker: (tile: Coordinate) => boolean;
   tileMarkerWidth: number;
   lineMarkers: LineMarker[];
   showLineMarkers: boolean;
@@ -299,6 +304,9 @@ export function GridProviders({
     replayPlayerConfig,
     sceneLoadId,
     prayerPresentation,
+    prayerTooltipsEnabled,
+    itemTooltipsEnabled,
+    targetTooltipsEnabled,
     quickPrayerSetupOpen,
     quickPrayerSetupRequest,
     quickPrayersActive,
@@ -309,6 +317,7 @@ export function GridProviders({
     tileMarkerLastColor,
     tileMarkerLastOpacity,
     tileMarkers,
+    hasEditableTileMarker,
     updateMarkerColor,
     updateMarkerLabel,
   } = simulation;
@@ -581,6 +590,9 @@ export function GridProviders({
       showTileMarkers: showMarkers,
       simulationState: effectiveDisplayState,
       prayerPresentation: displayInputPresentation.prayerPresentation,
+      prayerTooltipsEnabled,
+      itemTooltipsEnabled,
+      targetTooltipsEnabled,
       quickPrayerSetupOpen,
       quickPrayerSetupRequest,
       quickPrayersActive: displayInputPresentation.quickPrayersActive,
@@ -592,6 +604,7 @@ export function GridProviders({
       tileMarkerLastColor,
       tileMarkerLastOpacity,
       tileMarkers,
+      hasEditableMarker: hasEditableTileMarker,
       underlayLoader: underlayLoader ?? undefined,
       voidFlareNpcTypeId: encounterRenderConfig?.preloadNpcTypes?.[0]?.npcTypeId,
     }),
@@ -686,6 +699,9 @@ export function GridProviders({
       sceneLoadId,
       quickPrayerSetupOpen,
       quickPrayerSetupRequest,
+      prayerTooltipsEnabled,
+      itemTooltipsEnabled,
+      targetTooltipsEnabled,
       setHighlightColor,
       setTag,
       showHighlights,
@@ -699,6 +715,7 @@ export function GridProviders({
       tileMarkerLastColor,
       tileMarkerLastOpacity,
       tileMarkers,
+      hasEditableTileMarker,
       tileMarkerWidth,
       lineMarkers,
       showLineMarkers,

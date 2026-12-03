@@ -185,11 +185,11 @@ describe('MechanicsSettings choice control', () => {
       />,
     );
     fireEvent.click(view.getByRole('button', { name: 'Rebind Zuk Set Timer: Advance timer' }));
-    fireEvent.keyDown(view.getByRole('button', { name: 'Record shortcut' }), { key: 'F5' });
+    fireEvent.keyDown(view.getByRole('button', { name: 'Record shortcut' }), { key: 'G' });
 
-    expect(loadUnifiedKeybindStore().plugins.zukSetTimerAdvance).toBe('F5');
-    expect(loadUnifiedKeybindStore().gamePanel.prayer).toBe('');
-    expect(view.getByRole('status')).toHaveTextContent(/Panel.*Prayer/);
+    expect(loadUnifiedKeybindStore().plugins.zukSetTimerAdvance).toBe('G');
+    expect(loadUnifiedKeybindStore().gamePanel.combat).toBe('');
+    expect(view.getByRole('status')).toHaveTextContent(/Panel.*Combat/);
     // Editing a binding never flips the toggle the editor hangs off.
     expect(view.getByRole('checkbox', { name: 'Set Timer' })).toHaveAttribute('aria-checked', 'true');
     expect(onConfigChange).not.toHaveBeenCalled();

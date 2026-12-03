@@ -5,7 +5,12 @@ import { PLUGIN_KEYBINDS } from '../data/pluginKeybinds';
 import { ANTI_DRAG_DEFAULTS } from '../hooks/useAntiDrag';
 import { BOSS_HEALTH_BAR_DEFAULTS } from '../hooks/useBossHealthBarSettings';
 import { type FixedLayoutScale, PERSISTED_SETTINGS_DEFAULTS } from '../hooks/usePersistedSettings';
-import { XP_DROP_DEFAULTS } from '../hooks/useXpDropSettings';
+import {
+  XP_DROP_DEFAULTS,
+  XP_DROP_OFFSET_LIMIT,
+  XP_DROP_SCALE_MAX,
+  XP_DROP_SCALE_MIN,
+} from '../hooks/useXpDropSettings';
 import type { OverheadNumberPlacement } from '../render/overlay/UIOverlayRenderer';
 import { INNER_ZOOM_LEVEL_MAX, INNER_ZOOM_LEVEL_MIN } from '../render/projections/Projection3D';
 import { MINIMAP } from '../resourcePack';
@@ -250,6 +255,11 @@ interface PluginsPanelProps {
   onXpDropsShowIconsToggle: () => void;
   xpDropsSpeed: number;
   onXpDropsSpeedChange: (v: number) => void;
+  xpDropsScale: number;
+  onXpDropsScaleChange: (v: number) => void;
+  xpDropsOffsetX: number;
+  xpDropsOffsetY: number;
+  onXpDropsOffsetChange: (axis: 'x' | 'y', v: number) => void;
   bossHealthBarEnabled: boolean;
   onBossHealthBarToggle: () => void;
   bossHealthBarShowName: boolean;
@@ -258,6 +268,8 @@ interface PluginsPanelProps {
   onBossHealthBarShowValuesToggle: () => void;
   bossHealthBarShowPercentage: boolean;
   onBossHealthBarShowPercentageToggle: () => void;
+  bossHealthBarSimplified: boolean;
+  onBossHealthBarSimplifiedToggle: () => void;
   showInventoryTags: boolean;
   onToggleShowInventoryTags: () => void;
   inventoryTagCount: number;
@@ -280,6 +292,8 @@ interface PluginsPanelProps {
   ) => void;
   cameraPluginEnabled: boolean;
   onCameraPluginToggle: () => void;
+  cameraHoldRotateEnabled: boolean;
+  onCameraHoldRotateToggle: () => void;
   cameraVerticalCamera: boolean;
   onCameraVerticalCameraToggle: () => void;
   cameraInvertYaw: boolean;
@@ -930,6 +944,11 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
   onXpDropsShowIconsToggle,
   xpDropsSpeed,
   onXpDropsSpeedChange,
+  xpDropsScale,
+  onXpDropsScaleChange,
+  xpDropsOffsetX,
+  xpDropsOffsetY,
+  onXpDropsOffsetChange,
   bossHealthBarEnabled,
   onBossHealthBarToggle,
   bossHealthBarShowName,
@@ -938,6 +957,8 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
   onBossHealthBarShowValuesToggle,
   bossHealthBarShowPercentage,
   onBossHealthBarShowPercentageToggle,
+  bossHealthBarSimplified,
+  onBossHealthBarSimplifiedToggle,
   showInventoryTags,
   onToggleShowInventoryTags,
   inventoryTagCount,
@@ -956,6 +977,8 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
   onTileIndicatorStyleChange,
   cameraPluginEnabled,
   onCameraPluginToggle,
+  cameraHoldRotateEnabled,
+  onCameraHoldRotateToggle,
   cameraVerticalCamera,
   onCameraVerticalCameraToggle,
   cameraInvertYaw,
@@ -1558,6 +1581,21 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
                   onChange={() => onBossHealthBarShowPercentageToggle()}
                 />
               </SettingRow>
+              <SettingRow
+                isModified={bossHealthBarSimplified !== BOSS_HEALTH_BAR_DEFAULTS.simplified}
+                onReset={() => {
+                  if (bossHealthBarSimplified !== BOSS_HEALTH_BAR_DEFAULTS.simplified)
+                    onBossHealthBarSimplifiedToggle();
+                }}
+                searchId={pluginSearchId('bossHealthBar', 'Simplified layout')}
+                hint="The boss's name above one tall bar, with the hitpoints printed inside it."
+              >
+                <OsrsCheckbox
+                  label="Simplified layout"
+                  checked={bossHealthBarSimplified}
+                  onChange={() => onBossHealthBarSimplifiedToggle()}
+                />
+              </SettingRow>
             </PluginRow>
 
             <PluginRow
@@ -1611,6 +1649,19 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
                     label="Invert pitch"
                     checked={cameraInvertPitch}
                     onChange={() => onCameraInvertPitchToggle()}
+                  />
+                </SettingRow>
+                <SettingRow
+                  isModified={cameraHoldRotateEnabled !== D.cameraHoldRotateEnabled}
+                  onReset={() => {
+                    if (cameraHoldRotateEnabled !== D.cameraHoldRotateEnabled) onCameraHoldRotateToggle();
+                  }}
+                  searchId={pluginSearchId('camera', 'Hold to rotate')}
+                >
+                  <OsrsCheckbox
+                    label="Hold to rotate"
+                    checked={cameraHoldRotateEnabled}
+                    onChange={() => onCameraHoldRotateToggle()}
                   />
                 </SettingRow>
                 <SettingRow
@@ -3005,6 +3056,72 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
                   <span className="plugin-setting-label" style={{ marginLeft: 2 }}>
                     px/s
                   </span>
+                </div>
+              </SettingRow>
+              <SettingRow
+                isModified={xpDropsScale !== XP_DROP_DEFAULTS.scale}
+                onReset={() => onXpDropsScaleChange(XP_DROP_DEFAULTS.scale)}
+                searchId={pluginSearchId('xpDrops', 'Scale')}
+              >
+                <div className="plugin-setting-row">
+                  <span className="plugin-setting-label">Scale:</span>
+                  <OsrsNumberInput
+                    min={XP_DROP_SCALE_MIN}
+                    max={XP_DROP_SCALE_MAX}
+                    step={0.25}
+                    value={xpDropsScale}
+                    fieldWidth={40}
+                    onMouseDown={blockNonLeftClick}
+                    onChange={(e) => {
+                      const v = parseFloat(e.target.value);
+                      if (Number.isFinite(v) && v >= XP_DROP_SCALE_MIN && v <= XP_DROP_SCALE_MAX) {
+                        onXpDropsScaleChange(v);
+                      }
+                    }}
+                  />
+                  <span className="plugin-setting-label" style={{ marginLeft: 2 }}>
+                    ×
+                  </span>
+                </div>
+              </SettingRow>
+              <SettingRow
+                isModified={xpDropsOffsetX !== XP_DROP_DEFAULTS.offsetX || xpDropsOffsetY !== XP_DROP_DEFAULTS.offsetY}
+                onReset={() => {
+                  onXpDropsOffsetChange('x', XP_DROP_DEFAULTS.offsetX);
+                  onXpDropsOffsetChange('y', XP_DROP_DEFAULTS.offsetY);
+                }}
+                searchId={pluginSearchId('xpDrops', 'Position')}
+                hint="Pixels from the panel's bottom centre. Alt+drag moves the whole panel."
+              >
+                <div className="plugin-setting-row">
+                  <span className="plugin-setting-label">Position:</span>
+                  <div className="tick-offset-fields">
+                    {(
+                      [
+                        ['x', xpDropsOffsetX],
+                        ['y', xpDropsOffsetY],
+                      ] as const
+                    ).map(([axis, value]) => (
+                      <span className="tick-offset-field" key={axis}>
+                        <span className="tick-offset-axis" aria-hidden="true">
+                          {axis}
+                        </span>
+                        <OsrsNumberInput
+                          min={-XP_DROP_OFFSET_LIMIT}
+                          max={XP_DROP_OFFSET_LIMIT}
+                          fieldWidth={46}
+                          value={value}
+                          onMouseDown={blockNonLeftClick}
+                          onChange={(e) => {
+                            const v = parseInt(e.target.value, 10);
+                            if (!Number.isNaN(v) && Math.abs(v) <= XP_DROP_OFFSET_LIMIT) {
+                              onXpDropsOffsetChange(axis, v);
+                            }
+                          }}
+                        />
+                      </span>
+                    ))}
+                  </div>
                 </div>
               </SettingRow>
             </PluginRow>

@@ -29,6 +29,11 @@ export interface MechanicsConfig {
   zukAttacks?: boolean;
   zukSets?: boolean;
   zukJad?: boolean;
+  /**
+   * The Inferno: what TzKal-Zuk spawns below 480 HP in place of JalTok-Jad. Absent or 'jad' is the
+   * real fight; 'yama' / 'sol' swap in that boss as an extra attacker for a harder custom fight.
+   */
+  zukJadReplacement?: 'jad' | 'yama' | 'sol';
   zukHealers?: boolean;
   zukSetTimer?: boolean;
   zukShieldSafeTiles?: boolean;

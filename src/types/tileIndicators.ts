@@ -30,14 +30,14 @@ export const DEFAULT_TILE_INDICATOR_CONFIG: TileIndicatorConfig = {
     cornerOnly: false,
   },
   hoverTile: {
-    enabled: true,
+    enabled: false,
     color: '#ED2420',
     opacity: 1,
     width: 1.5,
     cornerOnly: true,
   },
   destinationTile: {
-    enabled: true,
+    enabled: false,
     color: '#14D60A',
     opacity: 1,
     width: 1.5,

@@ -1,3 +1,4 @@
+import { COLOSSEUM_SEQS, COLOSSEUM_SPOTANIMS, SOL_NPC_ID } from '../../npcs/colosseum/constants';
 import {
   INFERNO_SPOT_ANIM_IDS,
   INFERNO_WAVE_NPC_IDS,
@@ -6,6 +7,7 @@ import {
   ZUK_GROUND_NPC_DEPTH_BIAS,
   ZUK_SEQS,
 } from '../../npcs/inferno/constants';
+import { YAMA_NPC_ID } from '../../npcs/yama/timing';
 import { FULL_MAP_SQUARE_GROUND_LEVEL, type LocExclusionRegion } from '../../render/environment/locRenderOptions';
 import type { AuthoredEncounterRenderConfig } from '../../render/scene/encounterRenderConfig';
 import { ZUK_ALCOVE_STATIC_LOCS } from '../zuk/alcoveScenery';
@@ -21,6 +23,18 @@ import { InfernoSceneObjectController } from './sceneObjects';
 const ARENA_CLUTTER_EXCLUSION: LocExclusionRegion = { minX: 17, maxX: 45, minY: 17, maxY: 45 };
 // RuneLite cache gameval LIZARD_CLERIC_DEATH, as in the Zuk render config.
 const YT_HURKOT_DEATH_SEQ = 2638;
+// Yama's per-beat attack clips and death, as his own render config declares them
+// (YAMA_ENCOUNTER_RENDER_CONFIG); the cache NpcType supplies his idle and walk.
+const YAMA_SEQS = { attack: 12144, secondaryAttack: 12146, death: 12161 } as const;
+/**
+ * A swapped-in Sol Heredit's attack graphics (`zukJadReplacement`): his regular attacks' ground
+ * effects and the two triple-telegraph warnings. Their ids live with his own encounter.
+ */
+export const ZUK_JAD_REPLACEMENT_SPOT_ANIM_IDS: readonly number[] = [
+  ...COLOSSEUM_SPOTANIMS.solMelee,
+  COLOSSEUM_SPOTANIMS.tripleTelegraphShort,
+  COLOSSEUM_SPOTANIMS.tripleTelegraphLong,
+];
 
 const ids = INFERNO_WAVE_NPC_IDS;
 const seqs = INFERNO_WAVE_SEQS;
@@ -38,7 +52,9 @@ const holdDeathUntilRemoved = true;
  * alcove before wave 69 adds him.
  */
 export const INFERNO_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
-  spotAnimIds: [...new Set<number>([...INFERNO_WAVE_SPOT_ANIM_IDS, ...INFERNO_SPOT_ANIM_IDS])],
+  spotAnimIds: [
+    ...new Set<number>([...INFERNO_WAVE_SPOT_ANIM_IDS, ...INFERNO_SPOT_ANIM_IDS, ...ZUK_JAD_REPLACEMENT_SPOT_ANIM_IDS]),
+  ],
   preloadNpcTypes: [
     {
       npcTypeId: ids.nibbler,
@@ -120,6 +136,27 @@ export const INFERNO_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
       deathSeqId: YT_HURKOT_DEATH_SEQ,
       // The death seq's last frame holds for 20000 cycles; keep the true 90-cycle animation (as on Zuk).
       deathDurationMs: 1800,
+      depthBias: ground,
+    },
+    // The bosses `zukJadReplacement` swaps in below 480 HP. Only their own attack kits are used
+    // there, so these declarations carry those clips and their death only.
+    {
+      npcTypeId: YAMA_NPC_ID,
+      attackClips: { default: YAMA_SEQS.attack, secondary: YAMA_SEQS.secondaryAttack },
+      deathSeqId: YAMA_SEQS.death,
+      depthBias: ground,
+    },
+    {
+      npcTypeId: SOL_NPC_ID,
+      idleSeqId: COLOSSEUM_SEQS.sol.idle,
+      attackClips: {
+        attack: COLOSSEUM_SEQS.sol.spearTelegraph,
+        spear: COLOSSEUM_SEQS.sol.spearTelegraph,
+        shield: COLOSSEUM_SEQS.sol.shieldTelegraph,
+        triple: COLOSSEUM_SEQS.sol.tripleLong,
+        tripleShort: COLOSSEUM_SEQS.sol.tripleShort,
+      },
+      deathSeqId: COLOSSEUM_SEQS.sol.death,
       depthBias: ground,
     },
     // `inferno_invisible_3x3`: its cache model is scaled to width 1, so it draws nothing visible.

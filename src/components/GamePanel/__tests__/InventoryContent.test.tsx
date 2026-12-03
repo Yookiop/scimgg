@@ -6,7 +6,7 @@ import { TOUCH_SLOP_PX } from '../../../input/touchHold';
 import { TOUCH_LONG_PRESS_DEFAULT_MS } from '../../../input/touchPrefs';
 import type { ObjTypeLoader } from '../../../rs/config/objtype/ObjTypeLoader';
 import { ContextMenuOverlay, ContextMenuProvider } from '../../ContextMenu';
-import { TooltipProvider } from '../../Tooltip';
+import { TooltipOverlay, TooltipProvider } from '../../Tooltip';
 import { InventoryContent } from '../InventoryContent';
 
 /** The layer publishes its placements as `data-sprites` in dev, which is the paint list. */
@@ -390,5 +390,37 @@ describe('InventoryContent touch taps (touch-only devices)', () => {
 
     expect(onDropItem).toHaveBeenCalledWith(SLOT);
     expect(onUseItem).not.toHaveBeenCalled();
+  });
+});
+describe('InventoryContent item tooltips', () => {
+  const POTION = 9999;
+  const loader = {
+    load: () => ({ name: 'Prayer regeneration potion(4)', inventoryActions: ['Drink'] }),
+  } as unknown as ObjTypeLoader;
+
+  function renderSlot(tooltipsEnabled?: boolean) {
+    const inventory = Array.from({ length: 28 }, (_, index) => (index === 0 ? { id: POTION } : null));
+    render(
+      <TooltipProvider>
+        <ContextMenuProvider>
+          <InventoryContent inventory={inventory} objTypeLoader={loader} tooltipsEnabled={tooltipsEnabled} />
+          <TooltipOverlay />
+        </ContextMenuProvider>
+      </TooltipProvider>,
+    );
+    return screen.getByLabelText(`Item ${POTION}`);
+  }
+
+  it('names the item when the slot is hovered', () => {
+    fireEvent.mouseEnter(renderSlot());
+
+    expect(screen.getByText('Prayer regeneration potion(4)')).toBeInTheDocument();
+  });
+
+  it('shows no label at all when item tooltips are switched off', () => {
+    fireEvent.mouseEnter(renderSlot(false));
+
+    expect(screen.queryByText('Prayer regeneration potion(4)')).toBeNull();
+    expect(screen.queryByText('Drink')).toBeNull();
   });
 });

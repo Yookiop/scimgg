@@ -26,7 +26,7 @@ export interface LineMarkerStorageState {
 export const LINE_MARKER_DEFAULTS: LineMarkerStorageState = {
   linesByEncounter: {},
   hiddenDefaultLineKeysByEncounter: {},
-  showLines: true,
+  showLines: false,
   showLabels: true,
   lastColor: DEFAULT_LINE_MARKER_COLOR,
   lastOpacity: DEFAULT_LINE_MARKER_OPACITY,

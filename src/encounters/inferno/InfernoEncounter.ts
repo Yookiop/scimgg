@@ -46,7 +46,12 @@ import {
 import { CollisionFlag } from '../../rs/collision/CollisionFlag';
 import type { Coordinate, MechanicsConfig } from '../../types/simulation';
 import { ZUK_INTRO, ZUK_INTRO_MESSAGES, ZUK_INTRO_RISE_CLIP, ZUK_PLAYER_START } from '../zuk/constants';
-import { isZukWaveCommand, ZukWaveDirector, zukWaveRegistrations } from '../zuk/ZukWaveDirector';
+import {
+  isZukWaveCommand,
+  ZukWaveDirector,
+  zukJadReplacementRegistrations,
+  zukWaveRegistrations,
+} from '../zuk/ZukWaveDirector';
 import {
   FIRST_INFERNO_WAVE,
   INFERNO_ARENA_BOUNDS,
@@ -247,6 +252,7 @@ export class InfernoEncounter implements Encounter {
         () => this.requireZuk(),
         (target, context) => this.presentParentHeal(target, context),
       ),
+      ...zukJadReplacementRegistrations(() => this.requireZuk()),
     ]);
   }
 
@@ -387,7 +393,7 @@ export class InfernoEncounter implements Encounter {
   processPostTick(ctx: EncounterContext, mechanics: Partial<MechanicsConfig>): EnvironmentalDamage[] {
     if (this.zuk) {
       this.zuk.processPostTick(ctx, mechanics);
-      return [];
+      return this.zuk.processReplacementBoss(ctx, this.definitions);
     }
     this.checkWaveCompletion(ctx);
     if (
