@@ -2,7 +2,7 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHAT_HIGHLIGHT_COLORS } from '../../core/events/gameMessages';
@@ -19,8 +19,11 @@ import {
 } from '../../layout/osrsClientLayout';
 import { GRAPPLE_TARGETS, grappleWarningMessage } from '../../npcs/colosseum/grapple';
 import { Chatbox } from '../Chatbox';
+import { ContextMenuOverlay, ContextMenuProvider } from '../ContextMenu';
 import { CHAT_BOTTOM_GAP, chatScrollFromDragger, chatScrollGeometry } from '../chatboxScroll';
+import type { ChatFilterChannel } from '../chatChannels';
 import type { ChatLogEntry } from '../chatLog';
+import { TooltipProvider } from '../Tooltip';
 
 const SCALE = 2;
 
@@ -190,14 +193,24 @@ describe('Chatbox', () => {
     expect(screen.getByRole('button', { name: 'Expand the chatbox' }).getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('leaves All and Collapse the only controls on the row', () => {
+  it('leaves All, the six channel filters and Collapse as the row’s controls', () => {
     renderChatbox(true);
 
     expect(tabs()).toHaveLength(7);
-    expect(screen.getAllByRole('button')).toEqual([
-      screen.getByRole('button', { name: 'All' }),
-      screen.getByRole('button', { name: 'Collapse the chatbox' }),
+    expect(
+      screen.getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent),
+    ).toEqual([
+      'All',
+      'Game filter: On',
+      'Public filter: On',
+      'Private filter: On',
+      'Channel filter: On',
+      'Clan filter: On',
+      'Trade filter: On',
+      'Collapse the chatbox',
     ]);
+    // The stone's red bar carries no label: its name is on hover and to a screen reader.
+    expect(screen.getByRole('button', { name: 'Collapse the chatbox' }).textContent).toBe('');
   });
 
   // Keyboard and focus policy: a focused All or Collapse would take Space from the replay's pause.
@@ -211,6 +224,89 @@ describe('Chatbox', () => {
 
     expect(onToggle).toHaveBeenCalledOnce();
     expect(document.activeElement).toBe(document.body);
+  });
+
+  describe('the channel filters', () => {
+    function renderFilters(chatFiltersOff: readonly ChatFilterChannel[] = [], messages: readonly ChatLogEntry[] = []) {
+      const onChatFilterChange = vi.fn<(channel: ChatFilterChannel, off: boolean) => void>();
+      const placement = chatboxPlacement({
+        layout: 'fixed',
+        visible: true,
+        frame: { width: 765 * SCALE, height: 503 * SCALE },
+        fixedScale: SCALE,
+        resizableScale: 1,
+        insetLeft: 0,
+      });
+      if (!placement) throw new Error('fixed has a chatbox');
+      render(
+        <TooltipProvider>
+          <ContextMenuProvider>
+            <Chatbox
+              rect={placement.rect}
+              scale={placement.scale}
+              visible
+              onToggle={vi.fn()}
+              chatFiltersOff={chatFiltersOff}
+              onChatFilterChange={onChatFilterChange}
+              messages={messages}
+            />
+            <ContextMenuOverlay />
+          </ContextMenuProvider>
+        </TooltipProvider>,
+      );
+      return onChatFilterChange;
+    }
+
+    const stateOf = (channel: string) =>
+      screen.getByRole('button', { name: new RegExp(`^${channel} filter: `) }).lastElementChild as HTMLElement;
+
+    it('draws the state in the client’s green while on, and its red once off', () => {
+      renderFilters();
+      expect(stateOf('Public').textContent).toBe('On');
+      expect(stateOf('Public').style.color).toBe('#0dc10d');
+
+      cleanup();
+      renderFilters(['Public', 'Trade']);
+      expect(stateOf('Public').textContent).toBe('Off');
+      expect(stateOf('Public').style.color).toBe('#ff0000');
+      expect(stateOf('Trade').textContent).toBe('Off');
+      expect(stateOf('Game').textContent).toBe('On');
+    });
+
+    it('offers On and Off on a right-click, the current state grayed out', () => {
+      renderFilters();
+      const tab = screen.getByRole('button', { name: 'Public filter: On' });
+
+      fireEvent.mouseDown(tab, { button: 2, clientX: 40, clientY: 20 });
+
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+        'OnPublic filter',
+        'OffPublic filter',
+        'Cancel',
+      ]);
+    });
+
+    it('reports the chosen state, which the wiring stores and draws back', async () => {
+      const onChatFilterChange = renderFilters();
+      const tab = screen.getByRole('button', { name: 'Public filter: On' });
+      fireEvent.mouseDown(tab, { button: 2, clientX: 40, clientY: 20 });
+
+      // The overlay hit-tests its rows, so the one to press needs a box where the pointer lands.
+      const off = screen.getAllByRole('menuitem')[1] as HTMLElement;
+      Object.defineProperty(off, 'getBoundingClientRect', {
+        value: () => ({ left: 100, right: 180, top: 112, bottom: 132, width: 80, height: 20 }),
+      });
+      fireEvent.mouseDown(window, { button: 0, clientX: 120, clientY: 124 });
+
+      await waitFor(() => expect(onChatFilterChange).toHaveBeenCalledExactlyOnceWith('Public', true));
+    });
+
+    it('leaves a left-click on a channel tab to nothing but the tab itself', () => {
+      const onChatFilterChange = renderFilters();
+      fireEvent.click(screen.getByRole('button', { name: 'Clan filter: On' }));
+      expect(onChatFilterChange).not.toHaveBeenCalled();
+      expect(screen.queryAllByRole('menuitem')).toHaveLength(0);
+    });
   });
 
   describe('the All tab', () => {
@@ -271,13 +367,15 @@ describe('Chatbox', () => {
       expect(allState()).toBe('false|true');
     });
 
-    it('leaves the other six tabs inert', () => {
+    it('gives the other six tabs their own menu, never the chat’s toggle', () => {
       const onToggle = renderResizable(true);
       const others = tabs().filter((tab) => tab.tagName !== 'BUTTON');
 
-      expect(others).toHaveLength(6);
+      expect(others).toHaveLength(0);
+      const filters = tabs().filter((tab) => tab.classList.contains('chatbox__tab--filter'));
+      expect(filters).toHaveLength(6);
       const resting = allState();
-      for (const tab of others) {
+      for (const tab of tabs().filter((entry) => entry.tagName === 'BUTTON' && entry !== allButton())) {
         fireEvent.mouseEnter(tab);
         fireEvent.click(tab);
       }

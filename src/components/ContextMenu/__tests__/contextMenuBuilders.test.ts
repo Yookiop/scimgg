@@ -8,6 +8,7 @@ import { parseCustomMenuSwaps } from '../../../types/customMenuSwaps';
 import type { TileEdgeRef } from '../../../types/lineMarkers';
 import type { Coordinate } from '../../../types/simulation';
 import {
+  buildChatChannelFilterMenu,
   buildEquipmentContextMenu,
   buildGroundItemEntries,
   buildInventoryContextMenu,
@@ -496,6 +497,26 @@ describe('buildInventoryTagSubmenu', () => {
     expect(submenu?.submenu?.[1]?.action).toBe('swatch');
     submenu?.submenu?.[1]?.onClick?.();
     expect(onPickColor).toHaveBeenLastCalledWith(4151, '#4a90e2');
+  });
+});
+
+describe('buildChatChannelFilterMenu', () => {
+  it('offers both states with the current one grayed out, and reports the other', () => {
+    const onSetFilter = vi.fn<(on: boolean) => void>();
+    const onMenu = buildChatChannelFilterMenu('Public filter', true, onSetFilter);
+
+    expect(onMenu.entries.map((entry) => [entry.action, entry.target, entry.disabled ?? false])).toEqual([
+      ['On', 'Public filter', true],
+      ['Off', 'Public filter', false],
+      ['Cancel', undefined, false],
+    ]);
+
+    onMenu.entries[1]?.onClick?.();
+    expect(onSetFilter).toHaveBeenCalledExactlyOnceWith(false);
+
+    const offMenu = buildChatChannelFilterMenu('Public filter', false, onSetFilter);
+    offMenu.entries[0]?.onClick?.();
+    expect(onSetFilter).toHaveBeenLastCalledWith(true);
   });
 });
 

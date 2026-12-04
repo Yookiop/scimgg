@@ -93,8 +93,9 @@ The player's own pause is a separate hold that the workbench never sets or relea
 M** restarts under the hold and its countdown begins as the workbench closes. There is no Paused indicator:
 the open workbench is the explanation.
 
-**The Menu launcher** is the row's first button: its label (56px at 1×), or its three-bar icon in the
-row's icon form. The menu's first row is
+**The Menu launcher** is the row's first button: its three-bar icon (28px at 1×), in either form —
+it is the row's one icon that reads as a menu, and the way back to everything else, so it never
+becomes a label and never carries a hide chip. The menu's first row is
 Settings (32px, plain text, ruled off from the rest), which toggles the Settings drawer and closes the
 menu; then Encounters, Quick search and Training.
 While the drawer is open the whole row moves right past it (`leftInset`, one gap from its edge) on
@@ -109,13 +110,14 @@ again. It closes like any menu. Until the player has opened Training, its row ca
 
 **Labels or icons** follow the viewport alone (`launcherRowUsesIcons`, with the line in
 `layout/chromeBreakpoints.ts`, `LAUNCHER_ROW_MAX_SHARE`). The row has two forms: all labeled, or
-every launcher, Menu too, as its icon. It is labeled where the labeled row covers at most half
-the scene from where it starts to the scene's right inset, and icons otherwise. The measured
-examples here use Menu, Practice, Actions and Replay: 282px labeled at 1×, 124px as icons. Fixed
+every launcher as its icon; the Menu is its three-bar icon in both, so it never changes with them.
+It is labeled where the labeled row covers at most half the scene from where it starts to the
+scene's right inset, and icons otherwise. The measured examples here use Menu, Practice, Actions and
+Replay: 254px labeled at 1× (the Menu's 28px glyph and three labels) and 124px as icons. Fixed
 1× has 504px of room, so those icons start at 8, 40, 72 and 104 (8..132); with the drawer open 188px,
 at 324, 356, 388 and 420 (324..448). Modern keeps its labels at every desktop size with the drawers
-closed, and below 892px with the Settings drawer open turns to icons; Fixed fitted to the window
-stays labeled down to a fit of about 1.12×. The form is decided on every launcher the encounter can
+closed, and below 892px with the Settings drawer open turns to icons; a Fixed frame fitted to the
+window stays labeled down to about the same fit. The form is decided on every launcher the encounter can
 show, with Replay counted wherever it can appear (not in a combat tutorial, which hides it) and
 before there is a recording, so the recording that arrives a tick into each fight (and goes on
 reset) only adds Replay at the end in the form already chosen. Overlays never
@@ -124,6 +126,17 @@ scene's inset, not at the minimap or Plugins over the scene in Modern and Classi
 moves the minimap left, under a labeled row's end (Modern 800: the row ends at 286, the minimap
 starts at 236), and with both drawers open on a narrow window Plugins gives way to the row and hides
 (`pluginsClearOfRow`).
+
+**Putting chrome away.** Alt turns every hideable launcher — all but the Menu — into a hide chip
+hanging under its right edge, and the session bar into one in its top-right corner; a press stores
+the item's id in `hiddenChrome` (settings) and the item leaves the row, taking no room and closing
+the pane it opened. While Alt is held a hidden launcher comes back as a dashed chip in the row's own
+order, one gap after it, and a hidden session bar as one in its slot: their presses restore it. The
+settings' ids are stable names (`session`, `practice`, `actions`, `modifiers`, `tool`, `replay`), so
+the encounter's own launcher is `tool` whatever icon it picked (`layout/chromeVisibility.ts`). Replay
+stays while a recording plays however it was put away: hiding Exit Replay would strand the player in
+a replay. Settings → Interface → **Launcher buttons** shows how many are hidden and brings them all
+back.
 
 **Icons and hover cards.** "Glyph 12" monochrome pixel glyphs (three bars 10×8 for Menu;
 bullseye 12×12, bolt 10×12, horizontal sliders 12×11, rewind 13×12) in the

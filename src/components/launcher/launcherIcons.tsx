@@ -2,7 +2,8 @@ import type React from 'react';
 
 /**
  * The launcher icons ("Glyph 12"): three bars (Menu), a bullseye (Practice), a bolt (Actions),
- * horizontal sliders (Modifiers) and a rewind (Replay), plus the sidebar headers' magnifier (Search), keyboard and close X,
+ * horizontal sliders (Modifiers) and a rewind (Replay), the eye and minus that hide and show a
+ * launcher while Alt is held, plus the sidebar headers' magnifier (Search), keyboard and close X,
  * and the Discord and GitHub marks of the community links, drawn from bitmaps (`#` is ink). The row shows them together in its icon form;
  * in its labeled form every launcher is its label.
  *
@@ -145,6 +146,28 @@ export const LAUNCHER_GLYPHS = {
       '....##.....##',
       '.....#......#',
     ],
+  },
+  // 13x9: an eye, the mark the Alt-held hide chip carries. A 1px ring opening to a 3x3 pupil.
+  // Odd wide: one pixel more on the right.
+  eye: {
+    origin: [1, 3],
+    rows: [
+      '....#####....',
+      '..##.....##..',
+      '.#....#....#.',
+      '#....###....#',
+      '#....###....#',
+      '#....###....#',
+      '.#....#....#.',
+      '..##.....##..',
+      '....#####....',
+    ],
+  },
+  // 8x2: a minus, what an Alt-held chip carries on a launcher it would put away. Centred in the
+  // cell: four pixels either side, seven above and below.
+  minus: {
+    origin: [4, 7],
+    rows: ['########', '########'],
   },
   // The Settings and Plugins headers' actions (Search, keyboard, close) are one set: line icons
   // drawn in 2px strokes, all 11-13px tall, so no mark looks bigger or brighter than the rest at 1x.

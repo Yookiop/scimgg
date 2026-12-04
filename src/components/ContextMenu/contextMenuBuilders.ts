@@ -998,3 +998,21 @@ export function buildTabReorderToggleMenu(
     ],
   };
 }
+
+/**
+ * A chat channel tab's menu: the two filter states, the current one grayed out, as the client's
+ * own tab menu offers them. Choosing the other sets it — "Off" draws the tab's state red.
+ */
+export function buildChatChannelFilterMenu(
+  channel: string,
+  filterOn: boolean,
+  onSetFilter: (on: boolean) => void,
+): ContextMenuContent {
+  return {
+    entries: [
+      { action: 'On', target: channel, onClick: () => onSetFilter(true), disabled: filterOn },
+      { action: 'Off', target: channel, onClick: () => onSetFilter(false), disabled: !filterOn },
+      { action: 'Cancel' },
+    ],
+  };
+}

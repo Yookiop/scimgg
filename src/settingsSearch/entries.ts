@@ -619,6 +619,18 @@ const SETTINGS_ENTRIES: SearchEntry[] = [
     description: 'Shows an item\u2019s name and actions when you hover its inventory slot.',
     keywords: ['item label', 'inventory label', 'item name', 'hover item', 'drink potion', 'dose'],
   }),
+  setting('section', ['Interface', 'Launcher buttons'], {
+    whenUnavailable: DESKTOP_ONLY,
+    description: 'The launcher buttons and session bar you put away with Alt, and how to get them back.',
+    keywords: ['hide', 'show', 'hidden', 'chrome', 'session bar', 'menu buttons', 'alt click', 'eye', 'launcher'],
+    availability: 'Desktop devices',
+  }),
+  setting('setting', ['Interface', 'Launcher buttons', 'Hidden buttons'], {
+    whenUnavailable: DESKTOP_ONLY,
+    description: 'Brings back every launcher button and session bar that Alt put away.',
+    keywords: ['restore', 'unhide', 'show all', 'hidden buttons', 'reset chrome'],
+    availability: 'Desktop devices',
+  }),
 
   // Mobile (titled Touch on touch devices outside the Mobile layout)
   setting('section', ['Mobile'], {

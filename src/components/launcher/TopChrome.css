@@ -175,6 +175,54 @@
   color: var(--color-warning);
 }
 
+/* ---- Alt-held hide and show (TopChrome.tsx) ---- */
+
+/* The hide chip, hanging under the item it would put away while Alt is held: one small stone chip,
+   the same fill and border as the launcher it sits under, so it reads as part of the chrome. Its
+   right edge lines up with the item's, which keeps neighbouring chips a gap apart. */
+.chrome-toggle {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-solid);
+  border: var(--unscaled-px, 1px) solid var(--color-border);
+  border-radius: calc(2 * var(--unscaled-px, 1px));
+  color: var(--color-secondary);
+  cursor: pointer;
+}
+
+.chrome-toggle:hover {
+  background: var(--color-surface-hover);
+  border-color: var(--color-primary-structure);
+  color: var(--color-text-body);
+}
+
+/* The session bar clips at its own edge (it scrolls), so its chip sits inside that corner. */
+.practice-session .chrome-toggle {
+  top: 2px;
+  right: 2px;
+}
+
+/* A hidden item, offered back while Alt is held: its own launcher chip, dashed to say it is not
+   there, with the eye it comes back by. */
+.chrome-restore {
+  border-style: dashed;
+  color: var(--color-text-dim);
+}
+
+.chrome-restore:hover {
+  color: var(--color-text-body);
+}
+
 /* ---- Panes ---- */
 
 .launcher-pane {

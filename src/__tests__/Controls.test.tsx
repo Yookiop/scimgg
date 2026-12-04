@@ -235,6 +235,8 @@ const controlsMockProps = {
   onShowItemTooltipsToggle: vi.fn(),
   interfaceTheme: PERSISTED_SETTINGS_DEFAULTS.interfaceTheme,
   onInterfaceThemeChange: vi.fn(),
+  hiddenChrome: PERSISTED_SETTINGS_DEFAULTS.hiddenChrome,
+  onHiddenChromeChange: vi.fn(),
 };
 
 describe('DisplayControls', () => {
@@ -655,8 +657,37 @@ describe('InterfaceControls', () => {
     });
   });
 
+  describe('launcher buttons', () => {
+    it('shows how many are hidden, and brings them all back in one press', () => {
+      const onHiddenChromeChange = vi.fn();
+      const { rerender } = render(
+        <InterfaceControls
+          {...mockProps}
+          hiddenChrome={['practice', 'session']}
+          onHiddenChromeChange={onHiddenChromeChange}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show 2' }));
+      expect(onHiddenChromeChange).toHaveBeenCalledExactlyOnceWith([]);
+
+      rerender(<InterfaceControls {...mockProps} hiddenChrome={[]} onHiddenChromeChange={onHiddenChromeChange} />);
+      expect(screen.getByRole('button', { name: 'None hidden' })).toBeDisabled();
+    });
+
+    it('is left out on a phone, where the launcher row is not there to put away', () => {
+      vi.mocked(useIsMobileDevice).mockReturnValue(true);
+      try {
+        render(<InterfaceControls {...mockProps} />);
+        expect(screen.queryByText('Launcher buttons')).toBeNull();
+      } finally {
+        vi.mocked(useIsMobileDevice).mockReturnValue(false);
+      }
+    });
+  });
+
   describe('section order', () => {
-    it('runs Layout and scaling, Theme, Keybinds, Game window, appearance, Side panel, Chatbox, shortcut hints, tooltips, then Device Mode', () => {
+    it('runs Layout and scaling, Theme, Launcher buttons, Keybinds, Game window, appearance, Side panel, Chatbox, shortcut hints, tooltips, then Device Mode', () => {
       const { container } = render(
         <InterfaceControls
           {...mockProps}
@@ -671,6 +702,7 @@ describe('InterfaceControls', () => {
       expect(groups).toEqual([
         'Layout',
         'Theme',
+        'Launcher buttons',
         'Keybinds slot',
         'Game window',
         'Appearance slot',

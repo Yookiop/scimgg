@@ -17,6 +17,7 @@ import { CacheManager } from './cache/CacheManager';
 import { BrowserSupportScreen } from './components/BrowserSupportScreen';
 import { CacheExplorer } from './components/CacheExplorer';
 import { CreditsModal } from './components/Credits';
+import { withChatFilter } from './components/chatChannels';
 import { DeathModal } from './components/DeathModal';
 import { EncounterPanel } from './components/EncounterPanel';
 import { EncounterPicker } from './components/EncounterPicker';
@@ -318,6 +319,8 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
     interfaceTheme,
     sessionBarOffsetX,
     sessionBarOffsetY,
+    hiddenChrome,
+    chatFiltersOff,
     disabledShortcutHints,
     hideHardwareAccelWarning,
     hideMobileWarning,
@@ -3040,6 +3043,8 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
               onShowItemTooltipsToggle: () => updateSetting('itemTooltipsEnabled', !itemTooltipsEnabled),
               interfaceTheme,
               onInterfaceThemeChange: (theme) => updateSetting('interfaceTheme', theme),
+              hiddenChrome,
+              onHiddenChromeChange: (hidden) => updateSetting('hiddenChrome', [...hidden]),
               brightness,
               onBrightnessChange: (v) => updateSetting('brightness', v),
               contrast,
@@ -3380,6 +3385,12 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                               updateSetting('sessionBarOffsetX', offset.x);
                               updateSetting('sessionBarOffsetY', offset.y);
                             }}
+                            hiddenChrome={hiddenChrome}
+                            onHiddenChromeChange={(hidden) => updateSetting('hiddenChrome', [...hidden])}
+                            chatFiltersOff={chatFiltersOff}
+                            onChatFilterChange={(channel, off) =>
+                              updateSetting('chatFiltersOff', withChatFilter(chatFiltersOff, channel, off))
+                            }
                             bossHealthBarPosition={bossHealthBarState.position}
                             onBossHealthBarPositionChange={bossHealthBarState.setPosition}
                             infoboxTextOutlineColor={infoboxTextOutlineColor}

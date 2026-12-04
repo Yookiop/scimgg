@@ -40,6 +40,7 @@ import type { ZukSetTimerControls } from '../hooks/useZukSetTimer';
 import { getModifiers, subscribeModifiers } from '../input/keyState';
 import { chatboxClearance, chatboxPlacement } from '../layout/chatboxLayout';
 import { isNarrowWindow } from '../layout/chromeBreakpoints';
+import type { ChromeToggleId } from '../layout/chromeVisibility';
 import { interfaceClearArea } from '../layout/interfaceClearArea';
 import { setMobileLayoutEditing, useMobileLayoutEditing } from '../layout/mobileLayoutEdit';
 import {
@@ -156,6 +157,7 @@ import {
   resolveViewportLeftClickSwap,
   resolveViewportRightClick,
 } from './ContextMenu/contextMenuBuilders';
+import type { ChatFilterChannel } from './chatChannels';
 import { useChatLog } from './chatLog';
 import { chromeZoomStyle, useZoomTransition } from './chromeZoom';
 import { DETAILED_DPS_SEED_HEIGHT, DetailedDpsOverlay } from './DetailedDpsOverlay';
@@ -219,7 +221,7 @@ const GridChatbox = memo(function GridChatbox(props: Omit<React.ComponentProps<t
 
 /**
  * The frame's layer scale, in the order things must cover each other. Everything between the
- * chrome and the tools is DraggablePanel's default 10 — infoboxes, minimap, side panel — which
+ * chrome and the tools is DraggablePanel's default 10 â€” infoboxes, minimap, side panel â€” which
  * are readouts.
  *
  * The Mobile tool window and the bottom-left readouts outrank those readouts because they are
@@ -227,7 +229,7 @@ const GridChatbox = memo(function GridChatbox(props: Omit<React.ComponentProps<t
  * use.
  *
  * Fixed's frame bezels go UNDER all of them, clearing only the scene and the chatbox at 0.
- * They are 4 logical px that scale with the frame — 24px at the 6x ceiling — while an
+ * They are 4 logical px that scale with the frame â€” 24px at the 6x ceiling â€” while an
  * overlay's anchor offset stays in unscaled screen pixels and DraggablePanel clamps to the
  * frame's OUTER box, so anything at the top or left edge lands inside that band; above the
  * readouts the bezel sliced their tops off. Going under costs nothing where the bezels meet
@@ -414,7 +416,7 @@ export interface GridProps {
   onArmSpell?: (spellName: string | null) => void;
   targetTile?: Coordinate | null;
   /**
-   * Which viewport backend Grid mounts. `'none'` mounts no viewport at all —
+   * Which viewport backend Grid mounts. `'none'` mounts no viewport at all â€”
    * the UI layer (top chrome, game panel, minimap orbs, overlays) renders on its own
    * with no scene, no GL context and no render loop. It exists for the UI test
    * harness (`/ui-harness.html`); the app itself only ever passes the two real
@@ -509,6 +511,12 @@ export interface GridProps {
   sessionBarOffsetX?: number;
   sessionBarOffsetY?: number;
   onSessionBarOffsetChange?: (offset: { x: number; y: number }) => void;
+  /** The launchers and session bar the player put away with Alt (TopChrome). */
+  hiddenChrome?: readonly ChromeToggleId[];
+  onHiddenChromeChange?: (hidden: readonly ChromeToggleId[]) => void;
+  /** The chat tabs whose filter is off, by tab label ("Public"), set from a tab's right-click menu. */
+  chatFiltersOff?: readonly ChatFilterChannel[];
+  onChatFilterChange?: (channel: ChatFilterChannel, off: boolean) => void;
   bossHealthBarPosition?: UIPosition | null;
   onBossHealthBarPositionChange?: (position: UIPosition) => void;
   prayerEnabled?: boolean;
@@ -579,7 +587,7 @@ export interface GridProps {
   onUiScaleChange?: (scale: number) => void;
   uiInsets?: { left: number; right: number; top: number; bottom: number };
   /**
-   * Frame-local sidebar overlap — how much of the game viewport is
+   * Frame-local sidebar overlap â€” how much of the game viewport is
    * actually covered by each sidebar. In fit mode this equals
    * `uiInsets`. In fixed-resolution mode sidebars sitting over the
    * letterbox bars contribute zero, and partial overlaps are measured
@@ -672,9 +680,9 @@ export interface GridProps {
   /** Bumped on every request to set up quick prayers (see GamePanel). */
   quickPrayerSetupRequest?: number;
   quickPrayersActive?: boolean;
-  /** Hover labels on the prayer book's prayers (Interface → Tooltips). */
+  /** Hover labels on the prayer book's prayers (Interface â†’ Tooltips). */
   prayerTooltipsEnabled?: boolean;
-  /** Hover labels on inventory slots (Interface → Tooltips). */
+  /** Hover labels on inventory slots (Interface â†’ Tooltips). */
   itemTooltipsEnabled?: boolean;
   tileMarkers?: TileMarker[];
   /** Whether a marker on this tile is the player's own (a preset tile is unmark-only). Falls back to `hasMarker`. */
@@ -686,7 +694,7 @@ export interface GridProps {
   sceneNpcHighlights?: NpcHighlightEntry[];
   /** NPC Highlights plugin: paint a highlighted NPC's menu entries in its color. */
   npcHighlightColorMenuEntries?: boolean;
-  /** Interface → Tooltips → Target tooltips: the label naming a monster on hover. */
+  /** Interface â†’ Tooltips â†’ Target tooltips: the label naming a monster on hover. */
   targetTooltipsEnabled?: boolean;
   customMenuSwapsEnabled?: boolean;
   /** Raw Custom Menu Swaps rule text, one left-click rule per line. */
@@ -970,7 +978,7 @@ const ViewportEntityBridge: React.FC<{
   resolveGroundItemMenuItems?: (tile: Coordinate | null, screenPx?: { x: number; y: number }) => GroundItemMenuItem[];
   objTypeLoader?: ObjTypeLoader | null;
   onTakeGroundItem?: (groundItemId: string) => void;
-  /** Interface → Tooltips → Target tooltips: the hover label naming a monster. */
+  /** Interface â†’ Tooltips â†’ Target tooltips: the hover label naming a monster. */
   targetTooltips: boolean;
   children: (
     onHoveredTileChange: (tile: Coordinate | null, screenPx: { x: number; y: number }) => void,
@@ -1154,7 +1162,7 @@ const ViewportEntityBridge: React.FC<{
   // Shift makes the left click "Walk here", so the tooltip naming the entity under
   // the cursor is wrong for as long as it is held. Hover is otherwise only
   // recomputed on pointer movement, which leaves a stale tooltip on screen for a
-  // player who presses Shift without moving the mouse — the normal way to do it.
+  // player who presses Shift without moving the mouse â€” the normal way to do it.
   useEffect(() => {
     let previousShift = getModifiers().shift;
     return subscribeModifiers(({ shift }) => {
@@ -1286,6 +1294,10 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     sessionBarOffsetX = 0,
     sessionBarOffsetY = 0,
     onSessionBarOffsetChange,
+    hiddenChrome,
+    onHiddenChromeChange,
+    chatFiltersOff,
+    onChatFilterChange,
     bossHealthBarPosition,
     onBossHealthBarPositionChange,
     prayerEnabled = false,
@@ -1485,7 +1497,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
   //
   // Used to gate rendering of draggable panels (GamePanel, Minimap) whose
   // child DraggablePanel treats the first viewport value it sees as the
-  // rescaling baseline — feeding it the wrong initial viewport causes a
+  // rescaling baseline â€” feeding it the wrong initial viewport causes a
   // persistent drift where each refresh rewrites the saved panel position
   // after the ResizeObserver correction.
   const [viewportMeasured, setViewportMeasured] = useState(false);
@@ -1515,7 +1527,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
   }, []);
 
   // App sizes `.game-viewport-frame` to exactly FIXED_FRAME x stretchScale, so
-  // the measured container width recovers that factor without a second prop —
+  // the measured container width recovers that factor without a second prop â€”
   // and it recovers it from the box that was actually laid out, which is the
   // one every rectangle below has to agree with.
   //
@@ -1565,7 +1577,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
   );
   // With the chatbox shown the scene is the cache's own viewport; with it hidden
   // the scene takes CHAT_CONTAINER's rows too. Everything else in the frame is
-  // unaffected — the side column starts at x=516 either way.
+  // unaffected â€” the side column starts at x=516 either way.
   const fixedScene = isFixedLayout && chatboxVisible ? FIXED_VIEWPORT : FIXED_SCENE;
   /**
    * The Mobile tool window outranks the passive overlays it shares the frame with.
@@ -1983,7 +1995,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
               fixedStretchScale,
             ),
             // Runs the scene's height, which is the cache's 334 only when the
-            // chatbox is shown — see FIXED_FRAME_EDGE_LEFT for why.
+            // chatbox is shown â€” see FIXED_FRAME_EDGE_LEFT for why.
             edgeLeft: scaleRect({ ...FIXED_FRAME_EDGE_LEFT, height: fixedScene.height }, fixedStretchScale),
           }
         : null,
@@ -1998,15 +2010,15 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
   );
 
   // Fixed pins the minimap block and the side column to the frame, so their
-  // positions are COMPUTED rather than read from settings — the user's dragged
+  // positions are COMPUTED rather than read from settings â€” the user's dragged
   // positions are left untouched and come back with the resizable layouts.
   //
   // The two are halves of ONE stone strip: the block runs from the frame's top
   // edge to the upper tab row and the column takes the rest, both flush with the
   // frame's right edge, so together they cover the full height with no seam.
   //
-  // Both sit flush in the frame's corners — the strip spans the frame's whole
-  // right edge and runs to its bottom — so every offset here is zero and none of
+  // Both sit flush in the frame's corners â€” the strip spans the frame's whole
+  // right edge and runs to its bottom â€” so every offset here is zero and none of
   // them can land on a fraction. `pinned fixed-mode containers` in
   // osrsClientLayout.test.ts is what keeps that true. The panels take their SIZE
   // from the same frame-space rects through `physicalSize`.
@@ -2184,7 +2196,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     [onReplayViewportSample],
   );
 
-  // Compass click → snap camera yaw to 0 (camera south of target, looking north).
+  // Compass click â†’ snap camera yaw to 0 (camera south of target, looking north).
   // Matches OSRS "Look North" compass behavior.
   const handleCompassClick = useCallback(() => {
     projection3DRef.current.updateCamera({ yaw: 0 });
@@ -2250,8 +2262,8 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
   );
 
   // The pile under the cursor, or null. Every model in a pile reports the tile's
-  // most valuable obj — the client gives an obj stack a single clickbox and takes
-  // its top obj — so this resolves to one pile, not one per model drawn.
+  // most valuable obj â€” the client gives an obj stack a single clickbox and takes
+  // its top obj â€” so this resolves to one pile, not one per model drawn.
   const pickGroundItem = useCallback(
     (screenPx: { x: number; y: number }): GroundItem | null => {
       const entries = sceneBuilder.getAllGroundItemHitTestData?.() ?? [];
@@ -2812,7 +2824,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
       initialScale={uiScale}
       // A replay's scale has to be FORCED, not passed as `initialScale`: that prop is read
       // once by `useState` at mount, and this provider is already mounted when playback
-      // starts, so the recorder's scale would never reach the panels — they would keep the
+      // starts, so the recorder's scale would never reach the panels â€” they would keep the
       // viewer's, under a cursor recorded against the recorder's. Forcing also makes the
       // viewer's Alt+wheel inert for the duration, which it must be: resizing mid-playback
       // moves every hit target out from under the recorded cursor.
@@ -3218,7 +3230,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
 
                             The top edge and the corner ABUT at x=717, and the left bezel is a
                             REPEAT (a 4x334 sprite down a scene taller than the client's
-                            viewport). As three separate boxes — two <img> and a CSS repeat-y —
+                            viewport). As three separate boxes â€” two <img> and a CSS repeat-y â€”
                             each rounded its own edges and each repetition started on its own
                             subpixel phase, so hairlines opened along the top join and down the
                             bezel at fractional scales. Composed logical-first, both joins are
@@ -3288,6 +3300,8 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                         clickThrough={chatboxClickThrough}
                         sceneRef={sceneRef}
                         onToggle={toggleChatbox}
+                        chatFiltersOff={chatFiltersOff}
+                        onChatFilterChange={onChatFilterChange}
                       />
                     )}
 
@@ -3344,6 +3358,8 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                           encounterSession={encounterSession}
                           sessionOffset={{ x: sessionBarOffsetX, y: sessionBarOffsetY }}
                           onSessionOffsetChange={onSessionBarOffsetChange}
+                          hiddenChrome={hiddenChrome}
+                          onHiddenChromeChange={onHiddenChromeChange}
                           onRowChange={reportLauncherRow}
                           onPluginsChange={reportPlugins}
                         />

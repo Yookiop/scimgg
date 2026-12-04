@@ -14,6 +14,7 @@ import {
   type PersistedSettings,
   RESOLUTION_PRESETS,
 } from '../hooks/usePersistedSettings';
+import type { ChromeToggleId } from '../layout/chromeVisibility';
 import {
   CLIENT_LAYOUT_LABELS,
   CLIENT_LAYOUT_MODES,
@@ -123,6 +124,9 @@ export interface InterfaceControlsProps extends ViewportPopoutControlProps, Shor
   /** The interface palette: the warm stone (classic) or black and white. */
   interfaceTheme: InterfaceTheme;
   onInterfaceThemeChange: (theme: InterfaceTheme) => void;
+  /** The launcher buttons and session bar the player put away with Alt (TopChrome). */
+  hiddenChrome: readonly ChromeToggleId[];
+  onHiddenChromeChange: (hidden: readonly ChromeToggleId[]) => void;
 }
 
 /** The groups the sidebar fills in, each placed where it belongs in the section's order. */
@@ -599,6 +603,8 @@ export const InterfaceControls: React.FC<InterfaceControlsProps & InterfaceSlots
   onShowItemTooltipsToggle,
   interfaceTheme,
   onInterfaceThemeChange,
+  hiddenChrome,
+  onHiddenChromeChange,
   onOpenPopout,
   canPopOut,
   isPopoutWindow,
@@ -761,6 +767,29 @@ export const InterfaceControls: React.FC<InterfaceControlsProps & InterfaceSlots
           Recolors the menus, panels and buttons. The game itself keeps its own colours.
         </div>
       </div>
+
+      {!isMobile && (
+        <div className="control-group" data-search-id={settingsSearchId('Interface', 'Launcher buttons')}>
+          <div className="group-title">Launcher buttons</div>
+          <SettingRow
+            searchId={settingsSearchId('Interface', 'Launcher buttons', 'Hidden buttons')}
+            isModified={hiddenChrome.length > 0}
+            onReset={() => onHiddenChromeChange([])}
+          >
+            <button
+              type="button"
+              className="control-button"
+              disabled={hiddenChrome.length === 0}
+              onClick={() => onHiddenChromeChange([])}
+            >
+              {hiddenChrome.length === 0 ? 'None hidden' : `Show ${hiddenChrome.length}`}
+            </button>
+          </SettingRow>
+          <div className="settings-hint">
+            Hold Alt over a launcher or the session bar for its hide toggle. Hidden ones come back while Alt is held.
+          </div>
+        </div>
+      )}
 
       {keybinds}
 

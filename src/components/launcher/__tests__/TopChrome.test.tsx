@@ -64,7 +64,7 @@ beforeEach(() => {
   // happy-dom lays nothing out: give every launcher a width so the row measures.
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     if (this.classList.contains('launcher-btn--icon')) return rect(0, 0, 28, 28);
-    if (this.classList.contains('launcher-btn')) return rect(0, 0, 70, 28);
+    if (this.classList.contains('launcher-btn')) return rect(0, 0, 72, 28);
     return rect(0, 0, 0, 0);
   });
 });
@@ -477,6 +477,78 @@ describe('the active practice session', () => {
   });
 });
 
+describe('putting chrome away with Alt', () => {
+  const holdAlt = () =>
+    act(() => {
+      fireEvent.keyDown(window, { key: 'Alt', altKey: true });
+    });
+  afterEach(() => fireEvent.blur(window));
+
+  it('offers a hide chip on every launcher that may go while Alt is held, and none on the Menu', () => {
+    renderChrome({ onHiddenChromeChange: vi.fn() });
+    expect(within(row() as HTMLElement).queryByRole('button', { name: 'Hide Practice' })).toBeNull();
+    holdAlt();
+    for (const name of ['Practice', 'Actions', 'Replay']) {
+      expect(within(row() as HTMLElement).getByRole('button', { name: `Hide ${name}` })).toBeDefined();
+    }
+    expect(within(row() as HTMLElement).queryByRole('button', { name: 'Hide Menu' })).toBeNull();
+  });
+
+  it('reports a launcher hidden on its chip press, without opening the launcher', () => {
+    const onHiddenChromeChange = vi.fn();
+    renderChrome({ onHiddenChromeChange });
+    holdAlt();
+    fireEvent.click(within(row() as HTMLElement).getByRole('button', { name: 'Hide Practice' }));
+    expect(onHiddenChromeChange).toHaveBeenCalledExactlyOnceWith(['practice']);
+    expect(pane()).toBeNull();
+  });
+
+  it('leaves a hidden launcher out of the row, and offers it back in the row’s own order', () => {
+    const onHiddenChromeChange = vi.fn();
+    renderChrome({ hiddenChrome: ['practice'], onHiddenChromeChange });
+    expect(within(row() as HTMLElement).queryByRole('button', { name: /Practice/ })).toBeNull();
+    // Nothing to press without Alt: the chip only exists while the toggles are up.
+    expect(screen.queryByRole('button', { name: 'Show Practice' })).toBeNull();
+    holdAlt();
+    fireEvent.click(screen.getByRole('button', { name: 'Show Practice' }), { altKey: true });
+    expect(onHiddenChromeChange).toHaveBeenCalledExactlyOnceWith([]);
+  });
+
+  it('keeps Replay while a recording plays, however it was put away', () => {
+    renderChrome({
+      hiddenChrome: ['replay'],
+      onHiddenChromeChange: vi.fn(),
+      replay: { hasRecording: true, isReplaying: true, onEnter: vi.fn(), onExit: vi.fn(), notice: null },
+    });
+    expect(launcher('Exit Replay')).toHaveAttribute('aria-pressed', 'true');
+    // No chip on it either: hiding the only way out of a replay is not an offer.
+    holdAlt();
+    expect(within(row() as HTMLElement).queryByRole('button', { name: 'Hide Replay' })).toBeNull();
+  });
+
+  it('hides the session bar, and offers it back at its own slot while Alt is held', () => {
+    const onHiddenChromeChange = vi.fn();
+    const controls = makeReplayPractice({ startTick: 124 });
+    const { rerender } = renderChrome({ replayPractice: controls, onHiddenChromeChange });
+    holdAlt();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide session bar' }), { altKey: true });
+    expect(onHiddenChromeChange).toHaveBeenCalledExactlyOnceWith(['session']);
+    rerender({ replayPractice: controls, onHiddenChromeChange, hiddenChrome: ['session'] });
+    expect(screen.queryByRole('group', { name: 'Practice session' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show session bar' }), { altKey: true });
+    expect(onHiddenChromeChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it('closes the pane of a launcher that is put away', () => {
+    const onHiddenChromeChange = vi.fn();
+    const { rerender } = renderChrome({ onHiddenChromeChange });
+    fireEvent.click(launcher('Practice'));
+    expect(pane()).not.toBeNull();
+    rerender({ onHiddenChromeChange, hiddenChrome: ['practice'] });
+    expect(pane()).toBeNull();
+  });
+});
+
 describe('the launcher row', () => {
   const lefts = () => Array.from(row()?.children ?? []).map((item) => (item as HTMLElement).style.left);
 
@@ -494,21 +566,22 @@ describe('the launcher row', () => {
     );
 
   it('is labeled where the row takes at most half the scene beside it, in Menu · Practice · Actions · Replay order', () => {
-    // A resizable 765 frame: the whole window is the scene, 757 of room for a 292 row.
+    // A resizable 765 frame: the whole window is the scene, 757 of room for a 256 row (the Menu is
+    // its 28px icon in either form, then three 72px labels).
     renderChrome({ fixed: false, layoutKey: 'modern' });
     // Each launcher is its own item, one gap after the last.
-    expect(lefts()).toEqual(['4px', '78px', '152px', '226px']);
+    expect(lefts()).toEqual(['4px', '36px', '112px', '188px']);
     expect((row()?.firstElementChild as HTMLElement).style.top).toBe('4px');
     expect(
       Array.from(row()?.querySelectorAll('button') ?? []).map((b) => b.getAttribute('aria-label') ?? b.textContent),
     ).toEqual(['Menu', 'Practice', 'Actions', 'Replay']);
-    expect(forms()).toEqual(['text', 'text', 'text', 'text']);
+    expect(forms()).toEqual(['icon', 'text', 'text', 'text']);
     // No launcher uses the browser's title tooltip.
     for (const button of row()?.querySelectorAll('button') ?? []) expect(button.hasAttribute('title')).toBe(false);
   });
 
   it('turns every launcher, Menu too, to its icon together where the labeled row would take more than half (Fixed 1x)', () => {
-    // 504 of room from 8 to the scene's right inset: 292 labeled is over half. No form between.
+    // 504 of room from 8 to the scene's right inset: 256 labeled is over half. No form between.
     renderChrome();
     expect(forms()).toEqual(['icon', 'icon', 'icon', 'icon']);
     expect(lefts()).toEqual(['8px', '40px', '72px', '104px']);
@@ -518,26 +591,30 @@ describe('the launcher row', () => {
   });
 
   it('counts Replay before there is a recording, so its arrival changes nothing else', () => {
-    // Fixed 1x without Replay would be 218 labeled, inside half of 504: decided with Replay's 70.
+    // A 408-wide Modern frame: 400 of room, half of it 200. Without Replay 180 labeled fits; counted
+    // with its 72 (256) it does not, and the row is decided with it.
+    vi.stubGlobal('innerWidth', 408);
+    frame.getBoundingClientRect = () => rect(0, 0, 408, 503);
     const noRecording = { hasRecording: false, isReplaying: false, onEnter: vi.fn(), onExit: vi.fn(), notice: null };
-    const { rerender } = renderChrome({ replay: noRecording });
+    const { rerender } = renderChrome({ fixed: false, layoutKey: 'modern', replay: noRecording });
     expect(forms()).toEqual(['icon', 'icon', 'icon']);
-    expect(lefts()).toEqual(['8px', '40px', '72px']);
+    expect(lefts()).toEqual(['4px', '36px', '68px']);
     // The recording arrives a tick into the fight: Replay joins the end in the same form.
-    rerender({ replay: { ...noRecording, hasRecording: true } });
+    rerender({ fixed: false, layoutKey: 'modern', replay: { ...noRecording, hasRecording: true } });
     expect(forms()).toEqual(['icon', 'icon', 'icon', 'icon']);
-    expect(lefts()).toEqual(['8px', '40px', '72px', '104px']);
+    expect(lefts()).toEqual(['4px', '36px', '68px', '100px']);
     // An encounter that cannot record has no Replay to count.
-    rerender({ replay: null });
-    expect(forms()).toEqual(['text', 'text', 'text']);
+    rerender({ fixed: false, layoutKey: 'modern', replay: null });
+    expect(forms()).toEqual(['icon', 'text', 'text']);
+    expect(lefts()).toEqual(['4px', '36px', '112px']);
   });
 
   it('decides without Replay in a combat tutorial, which never shows it', () => {
-    // The tutorial keeps the replay controls but never a recording: 218 labeled fits half of 504.
+    // The tutorial keeps the replay controls but never a recording: 180 labeled fits half of 504.
     const hidden = { hasRecording: false, isReplaying: false, onEnter: vi.fn(), onExit: vi.fn(), notice: null };
     renderChrome({ replay: hidden, replaySuppressed: true });
-    expect(forms()).toEqual(['text', 'text', 'text']);
-    expect(lefts()).toEqual(['8px', '82px', '156px']);
+    expect(forms()).toEqual(['icon', 'text', 'text']);
+    expect(lefts()).toEqual(['8px', '40px', '116px']);
   });
 
   it('turns every launcher to its icon where the Settings drawer leaves less room', () => {
@@ -550,10 +627,10 @@ describe('the launcher row', () => {
     const { rerender } = renderChrome({ fixed: false, layoutKey: 'modern' });
     const panel = bossBar(150, 4);
     rerender({});
-    expect(forms()).toEqual(['text', 'text', 'text', 'text']);
+    expect(forms()).toEqual(['icon', 'text', 'text', 'text']);
     panel.getBoundingClientRect = () => rect(300, 4, 400, 42);
     rerender({});
-    expect(forms()).toEqual(['text', 'text', 'text', 'text']);
+    expect(forms()).toEqual(['icon', 'text', 'text', 'text']);
   });
 
   it('draws its icons monochrome in the label color, so hover, open, disabled and packs recolor them', () => {
@@ -571,14 +648,15 @@ describe('the launcher row', () => {
   });
 
   it('names an icon launcher in the hover card on hover, and closes the card on a press', async () => {
-    renderChrome();
+    // The Settings drawer leaves the row its icon form, where a launcher carries no label of its own.
+    renderChrome({ settings: { open: true, inset: 320 } });
     fireEvent.pointerEnter(launcher('Replay'), { pointerType: 'mouse' });
     const card = await waitFor(() => screen.getByRole('tooltip'));
     expect(card.textContent).toBe('Replay');
     fireEvent.pointerDown(launcher('Replay'), { pointerType: 'mouse' });
     fireEvent.click(launcher('Replay'));
     await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
-    // Menu's icon says "Menu" the same way.
+    // Menu's icon says "Menu" the same way, in either form.
     fireEvent.pointerEnter(launcher('Menu'), { pointerType: 'mouse' });
     expect((await waitFor(() => screen.getByRole('tooltip'))).textContent).toBe('Menu');
   });
@@ -587,10 +665,9 @@ describe('the launcher row', () => {
     // Modern: labeled.
     renderChrome({ fixed: false, layoutKey: 'modern' });
     fireEvent.pointerEnter(launcher('Practice'), { pointerType: 'mouse' });
-    fireEvent.pointerEnter(launcher('Menu'), { pointerType: 'mouse' });
     await new Promise((resolve) => setTimeout(resolve, 450));
     expect(screen.queryByRole('tooltip')).toBeNull();
-    // Fixed 1x: icons, and still no card for touch.
+    // Fixed 1x: labeled, and still no card for touch.
     cleanup();
     renderChrome();
     fireEvent.pointerEnter(launcher('Replay'), { pointerType: 'touch' });
@@ -703,15 +780,11 @@ describe('the launcher row', () => {
       const { rerender } = renderChrome({ fixed: false, layoutKey: 'modern' });
       expect(within(row() as HTMLElement).queryByRole('button', { name: 'Modifiers' })).toBeNull();
       rerender({ fixed: false, layoutKey: 'modern', modifiers: { open: false, onOpen: vi.fn() } });
-      expect(Array.from(row()?.querySelectorAll('button') ?? []).map((b) => b.textContent)).toEqual([
-        'Menu',
-        'Practice',
-        'Actions',
-        'Modifiers',
-        'Replay',
-      ]);
-      expect(lefts()).toEqual(['4px', '78px', '152px', '226px', '300px']);
-      expect(forms()).toEqual(['text', 'text', 'text', 'text', 'text']);
+      expect(
+        Array.from(row()?.querySelectorAll('button') ?? []).map((b) => b.getAttribute('aria-label') ?? b.textContent),
+      ).toEqual(['Menu', 'Practice', 'Actions', 'Modifiers', 'Replay']);
+      expect(lefts()).toEqual(['4px', '36px', '112px', '188px', '264px']);
+      expect(forms()).toEqual(['icon', 'text', 'text', 'text', 'text']);
     });
 
     it('turns to its sliders icon with the rest, named in the hover card', async () => {
@@ -895,7 +968,7 @@ describe('the panes', () => {
     function renderWithPanels(panels: readonly { id: string; x: number }[]) {
       vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement) {
         if (this.classList.contains('launcher-btn--icon')) return rect(0, 0, 28, 28);
-        if (this.classList.contains('launcher-btn')) return rect(0, 0, 70, 28);
+        if (this.classList.contains('launcher-btn')) return rect(0, 0, 72, 28);
         const at = /translate3d\((-?[\d.]+)px, (-?[\d.]+)px/.exec(this.style.transform);
         if (this.dataset.tutorial && at) {
           return rect(
@@ -1026,21 +1099,19 @@ describe('the panes', () => {
     expect(launcher('Menu')).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it.each([true, false])('uses the same title policy for every combined pane, icon form=%s', (fixed) => {
-    renderChrome({ fixed, replayPractice: makeReplayPractice({ startTick: 124 }) });
+  it('places the session bar above the title of every pane opened from the icon row', () => {
+    // The Settings drawer leaves the row its icon form: every pane is named, with one close.
+    renderChrome({ settings: { open: true, inset: 320 }, replayPractice: makeReplayPractice({ startTick: 124 }) });
     for (const name of ['Menu', 'Practice', 'Actions']) {
       fireEvent.click(launcher(name));
       const openPane = pane() as HTMLElement;
       const session = openPane.querySelector('.practice-retry-bar');
       const title = openPane.querySelector('.launcher-pane__title');
       expect(openPane.firstElementChild).toBe(session);
-      if (fixed) {
-        expect(title?.textContent).toBe(name);
-        expect(session?.nextElementSibling).toBe(title);
-        expect(within(openPane).getAllByRole('button', { name: `Close ${name}` })).toHaveLength(1);
-      } else {
-        expect(title).toBeNull();
-      }
+      expect(session?.nextElementSibling).toBe(title);
+      expect(title?.textContent).toBe(name);
+      expect(within(openPane).getAllByRole('button', { name: `Close ${name}` })).toHaveLength(1);
+      fireEvent.click(launcher(name));
     }
   });
 
@@ -1053,11 +1124,15 @@ describe('the panes', () => {
       settings: { open: true, inset: 320 },
       replayPractice: makeReplayPractice({ startTick: 10 }),
     });
-    for (const name of ['Menu', 'Practice', 'Actions']) {
+    for (const name of ['Practice', 'Actions']) {
       expect(launcher(name)).not.toHaveClass('launcher-btn--icon');
       fireEvent.click(launcher(name));
       expect(pane()?.querySelector('.launcher-pane__title')).toBeNull();
+      fireEvent.click(launcher(name));
     }
+    // The Menu is the row's one icon whatever the row's form, so its pane names itself.
+    fireEvent.click(launcher('Menu'));
+    expect(pane()?.querySelector('.launcher-pane__title')?.textContent).toBe('Menu');
   });
 
   describe('the narrow-window tool window (Modern 480 portrait)', () => {
@@ -1147,7 +1222,7 @@ describe('measuring', () => {
   it('reads nothing, and draws no launcher again, on a render that only advances the fight', () => {
     const engine = solEngine();
     const state = engine.getState();
-    // Fixed 1x: every launcher is an icon in the live row, as it is in its probe.
+    // Fixed 1x: the labels stay, with the Menu as the row's one glyph.
     const { rerender } = renderChrome({ engine, simulationState: state });
     expect(iconRenders.count).toBeGreaterThan(0);
     iconRenders.count = 0;
@@ -1216,7 +1291,7 @@ describe('measuring', () => {
   it("lays the row out again when a launcher's label changes width (its font loading)", () => {
     const resize = resizeObservers();
     renderChrome({ fixed: false, layoutKey: 'modern' });
-    expect(lefts()).toEqual(['4px', '78px', '152px', '226px']);
+    expect(lefts()).toEqual(['4px', '36px', '112px', '188px']);
     vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement) {
       if (this.classList.contains('launcher-btn--icon')) return rect(0, 0, 28, 28);
       if (this.classList.contains('launcher-btn')) return rect(0, 0, 80, 28);
@@ -1224,7 +1299,7 @@ describe('measuring', () => {
     });
     const labelled = document.querySelector('.launcher-row--probe') as HTMLElement;
     resize(labelled.firstElementChild as Element);
-    expect(lefts()).toEqual(['4px', '88px', '172px', '256px']);
+    expect(lefts()).toEqual(['4px', '36px', '120px', '204px']);
   });
 
   it('keeps an open pane titled as it was placed when the row changes form under it', () => {
@@ -1232,10 +1307,10 @@ describe('measuring', () => {
     renderChrome({ fixed: false, layoutKey: 'modern' });
     fireEvent.click(launcher('Practice'));
     expect(pane()?.querySelector('.launcher-pane__title')).toBeNull();
-    // The labels widen (a font loading): 412 labeled is over half of 757, so the row turns to icons.
+    // The labels widen (a font loading): 430 labeled is over half of 757, so the row turns to icons.
     vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement) {
       if (this.classList.contains('launcher-btn--icon')) return rect(0, 0, 28, 28);
-      if (this.classList.contains('launcher-btn')) return rect(0, 0, 100, 28);
+      if (this.classList.contains('launcher-btn')) return rect(0, 0, 130, 28);
       return rect(0, 0, 0, 0);
     });
     resize((document.querySelector('.launcher-row--probe') as HTMLElement).firstElementChild as Element);
@@ -1251,13 +1326,13 @@ describe('measuring', () => {
 
   it('lays out a launcher that appears (a recording to replay)', () => {
     const { rerender } = renderChrome({ fixed: false, layoutKey: 'modern', replay: null });
-    expect(lefts()).toEqual(['4px', '78px', '152px']);
+    expect(lefts()).toEqual(['4px', '36px', '112px']);
     rerender({
       fixed: false,
       layoutKey: 'modern',
       replay: { hasRecording: true, isReplaying: false, onEnter: vi.fn(), onExit: vi.fn(), notice: null },
     });
-    expect(lefts()).toEqual(['4px', '78px', '152px', '226px']);
+    expect(lefts()).toEqual(['4px', '36px', '112px', '188px']);
   });
 });
 
@@ -1772,7 +1847,7 @@ describe('Plugins and the FPS readout', () => {
     vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement) {
       if (this.matches('.top-chrome__corner:not(.launcher-row--probe)')) return rect(left, 4, CORNER_WIDTH, 28);
       if (this.classList.contains('launcher-btn--icon')) return rect(0, 0, 28, 28);
-      if (this.classList.contains('launcher-btn')) return rect(0, 0, 70, 28);
+      if (this.classList.contains('launcher-btn')) return rect(0, 0, 72, 28);
       return rect(0, 0, 0, 0);
     });
     const seen: { registry: ReturnType<typeof usePanelSnapRegistry> } = { registry: null };

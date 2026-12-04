@@ -1,6 +1,7 @@
 export { ContextMenuProvider } from './ContextMenuContext';
 export { ContextMenuOverlay } from './ContextMenuOverlay';
 export {
+  buildChatChannelFilterMenu,
   buildEquipmentContextMenu,
   buildInventoryContextMenu,
   buildPrayerContextMenu,
@@ -30,4 +31,4 @@ export {
   type ContextMenuEntry,
   getContextMenuColors,
 } from './contextMenuTypes';
-export { useContextMenu } from './useContextMenu';
+export { useContextMenu, useOptionalContextMenu } from './useContextMenu';

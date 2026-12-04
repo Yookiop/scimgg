@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
+import { type ChatFilterChannel, normalizeChatFiltersOff } from '../components/chatChannels';
 import type { InterfaceTheme } from '../components/ui/interfaceTheme';
 import type { EncounterModifierSelection, EncounterModifierTier } from '../core/encounters/encounterFactory';
 import { consolidateRetiredEncounterKinds, DUKE_KIND, LEGACY_DUKE_KIND } from '../encounters/catalog';
@@ -13,6 +14,7 @@ import {
   TOUCH_MENU_ROW_HEIGHT_MIN_PX,
   TOUCH_MENU_ROW_HEIGHT_STEP_PX,
 } from '../input/touchPrefs';
+import { type ChromeToggleId, normalizeHiddenChrome } from '../layout/chromeVisibility';
 import { isOsmInterfaceScaling, OSM_HOTKEY_SLOTS, OSM_INTERFACE_SCALING_DEFAULT } from '../layout/osmClientLayout';
 import { isOsmHotkeySlot, JAGEX_BOSSING_HOTKEYS, OSM_HOTKEY_EMPTY, type OsmHotkeySlot } from '../layout/osmHotkeys';
 import {
@@ -364,6 +366,16 @@ export interface PersistedSettings {
    */
   sessionBarOffsetX: number;
   sessionBarOffsetY: number;
+  /**
+   * The top chrome the player put away with Alt (TopChrome): launcher buttons and the session bar.
+   * Hidden items come back while Alt is held, and from Settings → Interface → Launcher buttons.
+   */
+  hiddenChrome: ChromeToggleId[];
+  /**
+   * The chat tabs whose filter is off, by tab label ("Public"): their state draws red "Off" on the
+   * chat's stone row, set from the tab's own right-click menu.
+   */
+  chatFiltersOff: ChatFilterChannel[];
   /** Hover labels on a monster ("Attack TzKal-Zuk  (level-1400)"); off hides the label, not the target. */
   targetTooltipsEnabled: boolean;
   disabledShortcutHints: string[];
@@ -806,6 +818,8 @@ export const PERSISTED_SETTINGS_DEFAULTS: PersistedSettings = {
   interfaceTheme: 'classic',
   sessionBarOffsetX: 0,
   sessionBarOffsetY: 0,
+  hiddenChrome: [],
+  chatFiltersOff: [],
   disabledShortcutHints: [],
   masterVolume: 0.1,
   sfxVolume: 0.1,
@@ -1304,6 +1318,8 @@ const PersistedSettingsShape = {
   interfaceTheme: z.unknown().transform(normalizeInterfaceTheme),
   sessionBarOffsetX: boundedNumber(-4096, 4096, PERSISTED_SETTINGS_DEFAULTS.sessionBarOffsetX),
   sessionBarOffsetY: boundedNumber(-4096, 4096, PERSISTED_SETTINGS_DEFAULTS.sessionBarOffsetY),
+  hiddenChrome: z.unknown().transform(normalizeHiddenChrome),
+  chatFiltersOff: z.unknown().transform(normalizeChatFiltersOff),
   targetTooltipsEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.targetTooltipsEnabled),
   disabledShortcutHints: z.array(z.string()).catch(PERSISTED_SETTINGS_DEFAULTS.disabledShortcutHints),
   masterVolume: boundedNumber(0, 1, PERSISTED_SETTINGS_DEFAULTS.masterVolume),

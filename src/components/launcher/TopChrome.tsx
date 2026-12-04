@@ -6,6 +6,7 @@ import type { DebugActionInfo, MechanicsToggleInfo } from '../../core/encounters
 import type { SimulationEngine } from '../../core/SimulationEngine';
 import { encounterSetupStage } from '../../encounters/practiceChrome';
 import { ESC_PRIORITY, useEscapeLayer } from '../../hooks/useEscapeLayer';
+import { type ChromeToggleId, withChromeHidden } from '../../layout/chromeVisibility';
 import {
   type ChromeFrame,
   fpsPosition,
@@ -26,6 +27,7 @@ import type { ReplayPracticeControls } from '../../types/replayPractice';
 import type { SetupContextControls } from '../../types/setupContext';
 import type { MechanicsConfig, SimulationState } from '../../types/simulation';
 import { HUD_TOOL_GAP } from '../../util/viewportLayout';
+import { useAltHeld } from '../altWheelResize';
 import { chromeZoomStyle } from '../chromeZoom';
 import { FPS_OVERLAY_INSET, FpsOverlay } from '../FpsOverlay';
 import { usePracticeControls } from '../hudModel';
@@ -36,7 +38,7 @@ import { usePassiveSnapTarget } from '../snap';
 import { useHoverCard } from '../ui/HoverCard';
 import { useLayoutMeasure } from '../useLayoutMeasure';
 import { EncounterWorkbench } from './EncounterWorkbench';
-import { type LauncherGlyph, LauncherIcon } from './launcherIcons';
+import { LAUNCHER_ICON_BUTTON, type LauncherGlyph, LauncherIcon } from './launcherIcons';
 import { CloseGlyph, PracticePane, type PracticeTab } from './PracticePane';
 import { useEncounterTool } from './useEncounterTool';
 import './TopChrome.css';
@@ -59,6 +61,25 @@ const PANE_CHROME = '[data-tutorial="minimap"], [data-tutorial="game-panel"], [d
 /** The menu pane's width, at zoom 1, where the column allows: one width for every row. */
 const MENU_WIDTH = 192;
 
+/** Each launcher's name in the settings' own words, for the chip that brings a hidden one back. */
+const CHROME_TOGGLE_LABELS: Record<ChromeToggleId, string> = {
+  session: 'session bar',
+  practice: 'Practice',
+  actions: 'Actions',
+  modifiers: 'Modifiers',
+  tool: 'Edit layout',
+  replay: 'Replay',
+};
+
+/**
+ * The stored id of one launcher (`hiddenChrome`): the encounter's own launcher is "tool" whatever
+ * icon it picked, and the Menu is null — it never goes, being the way back to everything else.
+ */
+function chromeIdOf(glyph: LauncherGlyph, toolGlyph: LauncherGlyph | undefined): ChromeToggleId | null {
+  if (glyph === toolGlyph) return 'tool';
+  return glyph === 'practice' || glyph === 'actions' || glyph === 'modifiers' || glyph === 'replay' ? glyph : null;
+}
+
 export interface TopChromeProps {
   readonly onRestart?: () => void;
   readonly replayPractice?: ReplayPracticeControls;
@@ -74,6 +95,14 @@ export interface TopChromeProps {
    */
   readonly sessionOffset?: { readonly x: number; readonly y: number };
   readonly onSessionOffsetChange?: (offset: { readonly x: number; readonly y: number }) => void;
+  /**
+   * The chrome the player put away with Alt (`hiddenChrome` in the settings): launcher buttons and
+   * the session bar. Hidden items leave the row, and come back as chips at their own place while
+   * Alt is held. Without `onHiddenChromeChange` nothing offers the toggle: a host that does not
+   * store the list cannot bring a hidden launcher back.
+   */
+  readonly hiddenChrome?: readonly ChromeToggleId[];
+  readonly onHiddenChromeChange?: (hidden: readonly ChromeToggleId[]) => void;
   /** Grid's frame element: the game frame, in window pixels. */
   readonly frameRef: RefObject<HTMLElement | null>;
   readonly fixed: boolean;
@@ -246,6 +275,11 @@ interface LauncherButtonProps {
   readonly buttonRef?: React.Ref<HTMLButtonElement>;
   /** False for the width probes: measured, never read or pressed, so no name, card or handler. */
   readonly live: boolean;
+  /**
+   * Alt is held over a launcher that may be put away: its chip, under the button's right edge. Its
+   * press hides the launcher rather than working it, so it never starts the button's own gesture.
+   */
+  readonly onHide?: () => void;
   readonly onClick: () => void;
 }
 
@@ -267,6 +301,7 @@ const LauncherButton: React.FC<LauncherButtonProps> = ({
   tutorial,
   buttonRef,
   live,
+  onHide,
   onClick,
 }) => {
   const ref = useRef<HTMLButtonElement>(null);
@@ -312,10 +347,54 @@ const LauncherButton: React.FC<LauncherButtonProps> = ({
           </span>
         )}
       </button>
+      {/* A sibling of the button, never a child: the chip is beside the launcher, not inside it. */}
+      {onHide && <HideChip label={label} onHide={onHide} />}
       {live && tip && card}
     </>
   );
 };
+
+/**
+ * The Alt-held hide toggle: a small chip hanging under the item it would put away, carrying a
+ * minus. Only a press decides anything — its pointer events stop here, so holding Alt over a
+ * movable item and pressing this never starts a drag or works the control underneath.
+ */
+const HideChip: React.FC<{ readonly label: string; readonly onHide: () => void }> = ({ label, onHide }) => (
+  <button
+    type="button"
+    className="chrome-toggle"
+    aria-label={`Hide ${label}`}
+    onPointerDown={stopChipPointer}
+    onClick={onHide}
+  >
+    <LauncherIcon glyph="minus" />
+  </button>
+);
+
+/**
+ * The way back for an item that is put away, shown in its own place while Alt is held. `glyph`
+ * names the item where it has one (a launcher's own icon); the session bar, which has none, shows
+ * an open eye.
+ */
+const RestoreChip: React.FC<{
+  readonly label: string;
+  readonly glyph?: LauncherGlyph;
+  readonly onShow: () => void;
+}> = ({ label, glyph, onShow }) => (
+  <button
+    type="button"
+    className="launcher-btn launcher-btn--icon chrome-restore"
+    aria-label={`Show ${label}`}
+    onPointerDown={stopChipPointer}
+    onClick={onShow}
+  >
+    <LauncherIcon glyph={glyph ?? 'eye'} />
+  </button>
+);
+
+function stopChipPointer(event: React.PointerEvent) {
+  event.stopPropagation();
+}
 
 /**
  * The chrome along the top of the game on desktop: the launcher row and the one pane it opens at a
@@ -403,6 +482,29 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
   // appears a tick into every fight and goes on reset, and must not flip the rest. Not where a combat
   // tutorial hides it: there it never appears, so the row is decided without it.
   const replaySupported = replay !== null && !props.replaySuppressed;
+
+  // What the player put away with Alt (settings `hiddenChrome`), and the Alt hold that brings the
+  // toggles up: a chip under every launcher that may go, and a chip in a hidden item's own place.
+  const altHeld = useAltHeld();
+  const hiddenChrome = props.hiddenChrome ?? [];
+  const hiddenKey = hiddenChrome.join(',');
+  const canHideChrome = props.onHiddenChromeChange !== undefined;
+  const setChromeHidden = (id: ChromeToggleId, hidden: boolean) =>
+    props.onHiddenChromeChange?.(withChromeHidden(hiddenChrome, id, hidden));
+  const toolIcon = encounterTool.definition?.icon;
+  // Replay stays while a recording plays however it was put away: hiding Exit Replay would leave
+  // the player in a replay with no way out.
+  const hideable = (glyph: LauncherGlyph) => {
+    const id = chromeIdOf(glyph, toolIcon);
+    return id !== null && !(id === 'replay' && replaying);
+  };
+  const isHidden = (glyph: LauncherGlyph) => {
+    const id = chromeIdOf(glyph, toolIcon);
+    return id !== null && hideable(glyph) && hiddenChrome.includes(id);
+  };
+  const sessionHidden = hiddenChrome.includes('session');
+  const toolHidden = hiddenChrome.includes('tool');
+  const paneHidden = (pane === 'practice' || pane === 'actions') && hiddenChrome.includes(pane);
 
   // Tutorials point at the menu's buttons, so it stays up while nothing else is open. A tour that
   // opens Practice closes it again as it moves on (TUTORIAL_CLOSE_PANE_EVENT); until then the Menu
@@ -657,11 +759,18 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
     if (item) setPane((current) => (current === 'menu' ? null : current));
   };
 
-  // A pane whose launcher has gone (an encounter without actions, or replay starting under the
-  // Actions palette) closes with it.
+  // A pane whose launcher has gone (an encounter without actions, replay starting under the
+  // Actions palette, or the player putting it away with Alt) closes with it, and so does a hidden
+  // encounter tool.
   useEffect(() => {
     if ((pane === 'actions' && (!hasActions || replaying)) || (pane === 'practice' && !hasPractice)) setPane(null);
   }, [pane, hasActions, hasPractice, replaying]);
+  useEffect(() => {
+    if (paneHidden) setPane(null);
+  }, [paneHidden]);
+  useEffect(() => {
+    if (toolHidden) encounterTool.close();
+  }, [toolHidden, encounterTool.close]);
 
   // A new player's first lobby visit opens the menu, once.
   const { openOnce, onOpenedOnce } = menu;
@@ -676,9 +785,11 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
 
   // The launchers, in order. Actions and Modifiers come and go with the encounter, Replay with a
   // recording; Replay is last, so the shown launchers are always a prefix of the probes'
-  // (`withReplay` = supported).
-  function launcherKeys(withReplay: boolean): LauncherGlyph[] {
-    return [
+  // (`withReplay` = supported). What the player put away with Alt is left out of both: a hidden
+  // launcher takes no room, and the row's form is decided on the ones that do show. `includeHidden`
+  // is for the chips that offer a hidden one back.
+  function launcherKeys(withReplay: boolean, includeHidden = false): LauncherGlyph[] {
+    const keys: LauncherGlyph[] = [
       'menu',
       ...(hasPractice ? (['practice'] as const) : []),
       ...(hasActions ? (['actions'] as const) : []),
@@ -686,11 +797,26 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
       ...(encounterTool.definition ? [encounterTool.definition.icon] : []),
       ...(withReplay ? (['replay'] as const) : []),
     ];
+    return includeHidden ? keys : keys.filter((key) => !isHidden(key));
   }
 
   const launcherButtons = (keys: readonly LauncherGlyph[], asIcons: boolean, live: boolean) =>
     keys.map((key) => {
-      const common = { glyph: key, iconOnly: asIcons, live };
+      const common = {
+        glyph: key,
+        // Menu is the three-bar mark in either form: the row's one icon that reads as a menu.
+        iconOnly: asIcons || key === 'menu',
+        live,
+        // Alt turns every launcher that may go into a hide chip's anchor. The probes are never
+        // pressed and the Menu never goes.
+        onHide:
+          live && altHeld && canHideChrome && hideable(key) && !isHidden(key)
+            ? () => {
+                const id = chromeIdOf(key, toolIcon);
+                if (id) setChromeHidden(id, true);
+              }
+            : undefined,
+      };
       if (key === encounterTool.definition?.icon)
         return (
           <LauncherButton
@@ -799,6 +925,7 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
     replay,
     replaying,
     shownPane,
+    hiddenKey,
     encounterTool.definition,
     encounterTool.disabledReason,
     encounterTool.open,
@@ -816,6 +943,9 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
       replaying,
       shownPane,
       pane,
+      hiddenKey,
+      altHeld,
+      canHideChrome,
       encounterTool.definition,
       encounterTool.disabledReason,
       encounterTool.open,
@@ -825,10 +955,11 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
   const placedPane = placement && shownPane && placement.kind === shownPane ? placement : null;
   const placed = placedPane?.at ?? null;
   const paneTitle = shownPane === 'practice' ? 'Practice' : shownPane === 'actions' ? 'Actions' : 'Menu';
-  // All icon launchers get a pane title; labeled launchers need no duplicate.
+  // All icon launchers get a pane title; labeled launchers need no duplicate. The Menu is always
+  // the row's icon, so its pane always names itself (and carries the menu's only close).
   // With a session, the title follows it and names the pane's content below.
   // Practice's tab-row close gives way to this one, so there is only one close.
-  const titled = placedPane?.fromIcon ?? false;
+  const titled = (placedPane?.fromIcon ?? false) || shownPane === 'menu';
   const titleRow = titled && (
     <div className="launcher-pane__title">
       <span>{paneTitle}</span>
@@ -842,6 +973,19 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
   // The readout draws above the drawers, so skip it wherever a drawer covers its spot: a full-window
   // Settings drawer, or an open Plugins drawer with no Plugins beside it to sit under.
   const fpsOverDrawer = rowTucked || (pluginsOpen && shownPlugins === null);
+
+  // What Alt put away, in the row's own order, with the name each one answers to when it comes
+  // back. Only while Alt is held and the row is placed: a chip with nowhere to go is no chip.
+  const restoreItems =
+    altHeld && canHideChrome && row
+      ? launcherKeys(hasReplay && replaySupported, true).flatMap((key) => {
+          const id = chromeIdOf(key, toolIcon);
+          if (id === null || !isHidden(key)) return [];
+          // The encounter's own launcher names itself; the rest have one name each.
+          const name = id === 'tool' ? encounterTool.definition?.label : undefined;
+          return [{ key, id, label: name ?? CHROME_TOGGLE_LABELS[id] }];
+        })
+      : [];
 
   return (
     <div
@@ -875,7 +1019,21 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
         </nav>
       )}
 
-      {sessionPlacement && !rowTucked && (
+      {/* The way back, while Alt is held: what was put away, in the row's own order, one gap after
+          it, each in the launcher's own glyph. */}
+      {row &&
+        restoreItems.map(({ key, id, label }, index) => (
+          <div
+            key={`restore-${key}`}
+            className="top-chrome__item"
+            data-tucked={rowTucked}
+            style={at(row.x + row.width + gap + index * (LAUNCHER_ICON_BUTTON * zoom + gap), row.y)}
+          >
+            <RestoreChip label={label} glyph={key} onShow={() => setChromeHidden(id, false)} />
+          </div>
+        ))}
+
+      {sessionPlacement && !rowTucked && !sessionHidden && (
         <div
           className="top-chrome__item practice-session"
           style={{
@@ -893,6 +1051,20 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
           data-dragging={sessionDrag !== null || undefined}
         >
           {sessionBar(icons || sessionPlacement.width < PANE_WIDTH ? 'compact' : 'labelled')}
+          {/* Inside the bar's own box: it clips at that edge, and it is the bar that goes. */}
+          {altHeld && canHideChrome && (
+            <HideChip label={CHROME_TOGGLE_LABELS.session} onHide={() => setChromeHidden('session', true)} />
+          )}
+        </div>
+      )}
+
+      {/* A hidden session bar leaves its slot empty: while Alt is held the slot offers it back. */}
+      {sessionPlacement && !rowTucked && sessionHidden && altHeld && canHideChrome && (
+        <div
+          className="top-chrome__item"
+          style={at(sessionPlacement.x + sessionOffset.x, sessionPlacement.y + sessionOffset.y)}
+        >
+          <RestoreChip label={CHROME_TOGGLE_LABELS.session} onShow={() => setChromeHidden('session', false)} />
         </div>
       )}
 
@@ -919,7 +1091,7 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
             maxHeight: placed.maxHeight,
           }}
         >
-          {sessionBar(placedPane?.fromIcon || placed.width < PANE_WIDTH ? 'compact' : 'labelled')}
+          {!sessionHidden && sessionBar(placedPane?.fromIcon || placed.width < PANE_WIDTH ? 'compact' : 'labelled')}
           {titleRow}
           {shownPane === 'practice' && (
             <PracticePane
@@ -971,7 +1143,7 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
       )}
 
       {/* Measured before it is placed: its width decides how far in from the corner it starts. */}
-      {encounterTool.mounted && encounterTool.definition && (
+      {encounterTool.mounted && encounterTool.definition && !toolHidden && (
         <EncounterWorkbench
           key={props.simulationState.encounter.kind}
           title={encounterTool.definition.label}

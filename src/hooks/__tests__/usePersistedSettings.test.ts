@@ -218,6 +218,8 @@ const MALFORMED_SETTINGS = {
   interfaceTheme: 'neon',
   sessionBarOffsetX: null,
   sessionBarOffsetY: null,
+  hiddenChrome: 'replay',
+  chatFiltersOff: 'Public',
   targetTooltipsEnabled: 'false',
   disabledShortcutHints: 'zoom',
   masterVolume: null,

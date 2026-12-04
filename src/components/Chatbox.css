@@ -117,6 +117,7 @@
 
 .chatbox--click-through .chatbox__controls,
 .chatbox--click-through .chatbox__tab--toggle,
+.chatbox--click-through .chatbox__tab--filter,
 .chatbox--click-through .chatbox__report,
 .chatbox--click-through .chatbox__scrollbar {
   pointer-events: auto;
@@ -147,4 +148,9 @@
    * so putting a shadow on the messages too would be wrong.
    */
   text-shadow: 1px 1px 0 #000;
+}
+
+/* A channel tab opens its On/Off menu on a right-click: the pointer and the card cursor say so. */
+.chatbox__tab--filter {
+  cursor: context-menu;
 }

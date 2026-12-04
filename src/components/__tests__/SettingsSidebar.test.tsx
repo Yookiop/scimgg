@@ -94,6 +94,8 @@ function makeProps(): SettingsSidebarProps {
       onShowItemTooltipsToggle: vi.fn(),
       interfaceTheme: 'classic' as const,
       onInterfaceThemeChange: vi.fn(),
+      hiddenChrome: [] as const,
+      onHiddenChromeChange: vi.fn(),
     },
     debugSection: {
       activeEncounterKind: 'yama-p3',
@@ -404,6 +406,7 @@ describe('SettingsSidebar sections', () => {
     expect(titles).toEqual([
       'Layout',
       'Theme',
+      'Launcher buttons',
       'Keybinds',
       'Game window',
       'Infobox appearance',

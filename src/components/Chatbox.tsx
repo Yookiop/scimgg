@@ -21,8 +21,10 @@ import {
   type Rect,
 } from '../layout/osrsClientLayout';
 import { CHATBOX, SCROLLBAR } from '../resourcePack';
+import { CHAT_FILTER_CHANNELS, type ChatFilterChannel } from './chatChannels';
 import type { ChatLogEntry } from './chatLog';
 import './Chatbox.css';
+import { buildChatChannelFilterMenu, useOptionalContextMenu } from './ContextMenu';
 import { CHAT_ARROW_STEP, CHAT_WHEEL_STEP, chatScrollFromDragger, chatScrollGeometry } from './chatboxScroll';
 import { PixelComposedLayer, tileFill } from './PixelComposedLayer';
 
@@ -31,7 +33,7 @@ import { PixelComposedLayer, tileFill } from './PixelComposedLayer';
  * is the fifth slot — the client has labeled it "Channel" since friends chat
  * was renamed, so the gameval name and the on-screen word differ here.
  */
-const CHAT_TABS = ['All', 'Game', 'Public', 'Private', 'Channel', 'Clan', 'Trade'] as const;
+const CHAT_TABS = ['All', ...CHAT_FILTER_CHANNELS] as const;
 
 /**
  * Every message shows, as under the client's All tab, so All is the selected tab and the other
@@ -52,10 +54,14 @@ const ALL_TAB = 0;
  * "All" is the one single-line tab.
  *
  * The state strings live in enum 3844; every filter defaults to on, so "On" is what a fresh
- * client shows. #0dc10d is the green the client uses for this class of stone-button label.
+ * client shows. #0dc10d is the green the client uses for this class of stone-button label, and
+ * #ff0000 the red it uses for a filter that is off. A channel's state is set from its own
+ * right-click menu ("On" / "Off"), as the client's tab menu offers it.
  */
-const TAB_FILTER_LABEL = 'On';
-const TAB_FILTER_COLOR = '#0dc10d';
+const TAB_FILTER_ON_LABEL = 'On';
+const TAB_FILTER_ON_COLOR = '#0dc10d';
+const TAB_FILTER_OFF_LABEL = 'Off';
+const TAB_FILTER_OFF_COLOR = '#ff0000';
 const FIRST_FILTERED_TAB = 1;
 
 /**
@@ -342,6 +348,13 @@ interface ChatboxProps {
   readonly sceneRef?: React.RefObject<HTMLElement | null>;
   readonly onToggle: () => void;
   /**
+   * The channels whose filter is off, by tab label ("Public"). The state is drawn under the tab's
+   * label — green "On", red "Off" — and set from that tab's own right-click menu.
+   */
+  readonly chatFiltersOff?: readonly ChatFilterChannel[];
+  /** A channel turned on or off from its tab's menu; absent leaves the tabs without a menu. */
+  readonly onChatFilterChange?: (channel: ChatFilterChannel, off: boolean) => void;
+  /**
    * The run's chat lines at the displayed tick, oldest first, at most `CHAT_LOG_LIMIT`. Segment
    * colors are resolved hex; highlight colors come from `CHAT_HIGHLIGHT_COLORS`.
    */
@@ -356,6 +369,8 @@ export const Chatbox = memo(function Chatbox({
   clickThrough: clickThroughSetting = false,
   sceneRef,
   onToggle,
+  chatFiltersOff,
+  onChatFilterChange,
   messages,
 }: ChatboxProps) {
   const ink = transparent ? TRANSPARENT_INK : OPAQUE_INK;
@@ -369,6 +384,10 @@ export const Chatbox = memo(function Chatbox({
   const [allHovered, setAllHovered] = useState(false);
   const allSelected = visible;
   const allLit = allHovered;
+  // The channel tabs' right-click menu, where the app provides one (it always does in the game;
+  // a host that mounts the chatbox alone shows the states without offering to change them).
+  const contextMenu = useOptionalContextMenu();
+  const filtersOff = chatFiltersOff ?? [];
   /** Logical height of the shown lines, wrapped, as laid out. */
   const [contentHeight, setContentHeight] = useState(0);
   /** Distance the view sits above the newest line; see `chatScrollGeometry`. */
@@ -592,9 +611,10 @@ export const Chatbox = memo(function Chatbox({
   /*
    * The cache calls this the report button and its sprite is `report_button`, but the only
    * thing it does here is fold the chatbox away — labeling it "Report" named the sprite's
-   * origin rather than the behavior, on the one control the chatbox actually has.
+   * origin rather than the behavior, on the one control the chatbox actually has. It carries no
+   * label on the stone: the red bar is the control, and its name is on hover and to a screen
+   * reader.
    */
-  const toggleLabel = visible ? 'Collapse' : 'Expand';
   const reportTitle = visible ? 'Collapse the chatbox' : 'Expand the chatbox';
 
   return (
@@ -734,30 +754,53 @@ export const Chatbox = memo(function Chatbox({
           lineHeight: `${TAB_LINE_HEIGHT * scale}px`,
           color: TAB_LABEL_COLOR,
         };
-        const label = (
-          <>
-            <span>{CHAT_TABS[index]}</span>
-            {index >= FIRST_FILTERED_TAB && <span style={{ color: TAB_FILTER_COLOR }}>{TAB_FILTER_LABEL}</span>}
-          </>
-        );
-        return index === ALL_TAB ? (
+        if (index === ALL_TAB)
+          return (
+            <button
+              type="button"
+              key={CHAT_TABS[index]}
+              className="chatbox__tab chatbox__tab--toggle"
+              style={style}
+              onMouseEnter={() => setAllHovered(true)}
+              onMouseLeave={() => setAllHovered(false)}
+              onMouseDown={preventFocusOnClick}
+              onClick={onToggle}
+              aria-expanded={visible}
+            >
+              <span>{CHAT_TABS[index]}</span>
+            </button>
+          );
+        // The six channel tabs carry a filter state, and its menu: a right-click (or a touch
+        // hold) offers On and Off, the state the client's own tab menu offers.
+        const channel = CHAT_FILTER_CHANNELS[index - FIRST_FILTERED_TAB];
+        const filterOff = filtersOff.includes(channel);
+        const menu =
+          contextMenu && onChatFilterChange
+            ? contextMenu.bindContextMenu(() =>
+                buildChatChannelFilterMenu(`${channel} filter`, !filterOff, (on) => onChatFilterChange(channel, !on)),
+              )
+            : null;
+        return (
           <button
             type="button"
             key={CHAT_TABS[index]}
-            className="chatbox__tab chatbox__tab--toggle"
+            className="chatbox__tab chatbox__tab--filter"
             style={style}
-            onMouseEnter={() => setAllHovered(true)}
-            onMouseLeave={() => setAllHovered(false)}
-            onMouseDown={preventFocusOnClick}
-            onClick={onToggle}
-            aria-expanded={visible}
+            onMouseDown={(event) => {
+              preventFocusOnClick(event);
+              menu?.onMouseDown(event);
+            }}
+            onContextMenu={menu?.onContextMenu}
+            onPointerDownCapture={menu?.onPointerDownCapture}
+            title={`${channel} filter: ${filterOff ? TAB_FILTER_OFF_LABEL : TAB_FILTER_ON_LABEL}`}
+            aria-label={`${channel} filter: ${filterOff ? TAB_FILTER_OFF_LABEL : TAB_FILTER_ON_LABEL}`}
+            aria-haspopup={menu ? 'menu' : undefined}
           >
-            {label}
+            <span>{CHAT_TABS[index]}</span>
+            <span style={{ color: filterOff ? TAB_FILTER_OFF_COLOR : TAB_FILTER_ON_COLOR }}>
+              {filterOff ? TAB_FILTER_OFF_LABEL : TAB_FILTER_ON_LABEL}
+            </span>
           </button>
-        ) : (
-          <div key={CHAT_TABS[index]} className="chatbox__tab" aria-hidden style={style}>
-            {label}
-          </div>
         );
       })}
 
@@ -779,9 +822,7 @@ export const Chatbox = memo(function Chatbox({
         title={reportTitle}
         aria-label={reportTitle}
         aria-expanded={visible}
-      >
-        {toggleLabel}
-      </button>
+      />
     </div>
   );
 });
