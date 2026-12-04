@@ -268,8 +268,8 @@ export const TAB_ICONS = {
   get quests() {
     return packSprite('tabs/quests.png');
   },
-  get clanChannel() {
-    return packSprite('tabs/clan_channel.png');
+  get clanChat() {
+    return packSprite('tabs/clan_chat.png');
   },
   get friends() {
     return packSprite('tabs/friends.png');

@@ -127,7 +127,10 @@ export const DEFAULT_MECHANICS_CONFIG: MechanicsConfig = {
   // Off by default: few accounts have the Master rewards (maintainer ruling).
   masterCombatAchievements: false,
   upgradedPrayers: true,
-  zealPrayer: false,
+  // On by default with `upgradedPrayers`, for the same reason: the Fractured Archive's scroll is an
+  // account unlock this simulator has no state for, so Zeal takes Piety's slot for a player whose
+  // Prayer level allows it (84) rather than waiting behind a switch. Off restores Piety's book.
+  zealPrayer: true,
   // On by default. Off, every player's inventory silently fills with empty vials.
   vialSmasher: true,
 };

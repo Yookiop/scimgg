@@ -501,7 +501,7 @@ interface GamePanelTabSpec {
  */
 const CLIENT_ONLY_TABS: readonly { readonly row: 'top' | 'bottom'; readonly slot: number; readonly icon: string }[] = [
   { row: 'top', slot: 2, icon: TAB_ICONS.quests },
-  { row: 'bottom', slot: 0, icon: TAB_ICONS.clanChannel },
+  { row: 'bottom', slot: 0, icon: TAB_ICONS.clanChat },
   { row: 'bottom', slot: 1, icon: TAB_ICONS.friends },
   { row: 'bottom', slot: 2, icon: TAB_ICONS.accountManagement },
   { row: 'bottom', slot: 3, icon: TAB_ICONS.logout },

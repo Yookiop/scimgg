@@ -875,19 +875,20 @@ describe('useEncounterManager', () => {
       const { result, rerender } = renderHook(useEncounterManager, {
         initialProps: createProps({ mechanicsConfigPerEncounter: {}, updateMechanicsConfigPerEncounter }),
       });
-      expect(result.current.getEncounterMergedMechanicsConfig('yama_p3').zealPrayer).toBe(false);
+      // On at the shipped defaults; switching it off is what gets stored, under the player key.
+      expect(result.current.getEncounterMergedMechanicsConfig('yama_p3').zealPrayer).toBe(true);
       act(() => {
         result.current.persistEncounterMechanicsConfig('yama_p3', {
           ...result.current.getEncounterMergedMechanicsConfig('yama_p3'),
-          zealPrayer: true,
+          zealPrayer: false,
         });
       });
       const saved = updateMechanicsConfigPerEncounter.mock.calls[0]?.[0];
-      expect(saved[PLAYER_MECHANICS_KEY]).toEqual({ zealPrayer: true });
+      expect(saved[PLAYER_MECHANICS_KEY]).toEqual({ zealPrayer: false });
       expect(saved.yama_p3).not.toHaveProperty('zealPrayer');
       rerender(createProps({ mechanicsConfigPerEncounter: saved, updateMechanicsConfigPerEncounter }));
       expect(result.current.getEncounterMergedMechanicsConfig('lobby')).toMatchObject({
-        zealPrayer: true,
+        zealPrayer: false,
         upgradedPrayers: true,
       });
     });

@@ -201,10 +201,10 @@ describe('Death Charge, through the engine', () => {
     expect(selectSetupToggles(yamaToggles).map((toggle) => toggle.key)).not.toContain('upgradedPrayers');
   });
 
-  it('offers Zeal as a separate, default-off account unlock', () => {
-    expect(mergeMechanicsConfig().zealPrayer).toBe(false);
-    expect(mergeMechanicsConfig(undefined, { zealPrayer: true })).toMatchObject({
-      zealPrayer: true,
+  it('offers Zeal as a separate account unlock that is on by default', () => {
+    expect(mergeMechanicsConfig().zealPrayer).toBe(true);
+    expect(mergeMechanicsConfig(undefined, { zealPrayer: false })).toMatchObject({
+      zealPrayer: false,
       upgradedPrayers: true,
     });
     const yamaToggles = buildYamaControls().mechanicsToggles;

@@ -1871,23 +1871,30 @@ describe('SimulationEngine prayer unlock toggles', () => {
       .getLastTickEvents()
       .filter((event) => event.type === 'prayer_changed' || event.type === 'prayer_activation_failed');
 
-  it('drops a queued Zeal click while Zeal is locked by default, without a rejection', () => {
+  it('lights a queued Zeal click by default, without a rejection', () => {
     const engine = makeEngine({});
     engine.queueBoostPrayer(PrayerType.Zeal);
     tick(engine);
 
-    expect(engine.boostPrayers).toEqual([]);
-    expect(engine.prayerState.activePrayers).toEqual([]);
-    expect(prayerEvents(engine)).toEqual([]);
+    expect(engine.boostPrayers).toEqual([PrayerType.Zeal]);
+    expect(prayerEvents(engine)).toEqual([
+      expect.objectContaining({ type: 'prayer_changed', from: null, to: PrayerType.Zeal }),
+    ]);
   });
 
-  it('lights only the unlocked prayers of a quick-prayer set', () => {
+  it('lights the unlocked prayers of a quick-prayer set, and no locked ones', () => {
     const engine = makeEngine({});
     engine.queueQuickPrayerToggle([PrayerType.ProtectMelee, PrayerType.Zeal]);
     tick(engine);
 
     expect(engine.activePrayer).toBe(PrayerType.ProtectMelee);
-    expect(engine.boostPrayers).toEqual([]);
+    expect(engine.boostPrayers).toEqual([PrayerType.Zeal]);
+
+    const locked = makeEngine({ zealPrayer: false });
+    locked.queueQuickPrayerToggle([PrayerType.ProtectMelee, PrayerType.Zeal]);
+    tick(locked);
+    expect(locked.activePrayer).toBe(PrayerType.ProtectMelee);
+    expect(locked.boostPrayers).toEqual([]);
   });
 
   it.each([

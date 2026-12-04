@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PrayerFilterOptions } from '../../../types/panelFilters';
 import { PRAYER_FILTER_DEFAULTS } from '../../../types/panelFilters';
-import { PrayerType } from '../../../types/simulation';
+import { DEFAULT_MECHANICS_CONFIG, PrayerType } from '../../../types/simulation';
 import {
   filterPrayerGrid,
   isPrayerAvailable,
@@ -250,8 +250,12 @@ describe('resolvePrayerSlots', () => {
     expect(icons(grid)).toEqual(icons(PRAYER_GRID));
   });
 
-  it('defaults Zeal off independently of the older prayer upgrades', () => {
-    expect(slot(resolve(99, true), 'piety').prayer).toBe(PrayerType.Piety);
+  it('turns Zeal on by default, independently of the older prayer upgrades', () => {
+    expect(slot(resolve(99, true), 'piety').prayer).toBe(PrayerType.Zeal);
+    expect(slot(resolvePrayerSlots(PRAYER_GRID, MAXED, { upgradedPrayers: false }), 'piety').prayer).toBe(
+      PrayerType.Zeal,
+    );
+    expect(slot(resolvePrayerSlots(PRAYER_GRID, MAXED, { zealPrayer: false }), 'piety').prayer).toBe(PrayerType.Piety);
   });
 
   it.each([false, true])('keeps Deadeye and Mystic Vigour independent of Zeal unlock %s', (zealPrayer) => {
@@ -297,7 +301,19 @@ describe('resolvePrayerSlots', () => {
     const grid = resolvePrayerSlots(PRAYER_GRID);
     expect(slot(grid, 'eagle_eye').prayer).toBe(PrayerType.Deadeye);
     expect(slot(grid, 'mystic_might').prayer).toBe(PrayerType.MysticVigour);
-    expect(slot(grid, 'piety').prayer).toBe(PrayerType.Piety);
+    expect(slot(grid, 'piety').prayer).toBe(PrayerType.Zeal);
+  });
+
+  it('opens the book on Zeal at the shipped defaults, at its own level and icon', () => {
+    const grid = resolvePrayerSlots(PRAYER_GRID, MAXED, DEFAULT_MECHANICS_CONFIG);
+    expect(slot(grid, 'piety')).toMatchObject({
+      prayer: PrayerType.Zeal,
+      label: 'Zeal',
+      displayIcon: 'zeal',
+      level: 84,
+      attackLevel: 75,
+      strengthLevel: 75,
+    });
   });
 
   it('keeps the persisted slot identity and ladder but uses the replacement level', () => {
@@ -309,7 +325,7 @@ describe('resolvePrayerSlots', () => {
 
   it('paints every other slot from its own icon', () => {
     const replaced = resolve(99, true).filter((entry) => entry.displayIcon !== entry.icon);
-    expect(replaced.map((entry) => entry.icon)).toEqual(['eagle_eye', 'mystic_might']);
+    expect(replaced.map((entry) => entry.icon)).toEqual(['eagle_eye', 'mystic_might', 'piety']);
   });
 });
 

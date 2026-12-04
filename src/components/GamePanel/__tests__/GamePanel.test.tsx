@@ -874,7 +874,7 @@ describe('GamePanel tab bar', () => {
 describe('GamePanel client-only tabs', () => {
   const CLIENT_ONLY_ICONS = [
     TAB_ICONS.quests,
-    TAB_ICONS.clanChannel,
+    TAB_ICONS.clanChat,
     TAB_ICONS.friends,
     TAB_ICONS.accountManagement,
     TAB_ICONS.logout,
@@ -1974,9 +1974,16 @@ describe('quick prayers reaching the engine', () => {
     expect(ready).toHaveBeenLastCalledWith([PrayerType.Zeal, PrayerType.EagleEye]);
   });
 
-  it('keeps Piety by default even when the older prayer upgrades are enabled', () => {
-    const ready = renderWithStoredQuickPrayers([PrayerType.Piety]);
-    expect(ready).toHaveBeenLastCalledWith([PrayerType.Piety]);
+  it('sends Zeal for saved Piety by default', () => {
+    expect(renderWithStoredQuickPrayers([PrayerType.Piety])).toHaveBeenLastCalledWith([PrayerType.Zeal]);
+  });
+
+  it('sends Piety again once Zeal’s unlock is switched off', () => {
+    const off = renderWithStoredQuickPrayers([PrayerType.Piety], {
+      ...DEFAULT_MECHANICS_CONFIG,
+      zealPrayer: false,
+    });
+    expect(off).toHaveBeenLastCalledWith([PrayerType.Piety]);
   });
 });
 

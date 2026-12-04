@@ -4,7 +4,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_TOUCH_PREFS, getTouchPrefs, setTouchPrefs } from '../../input/touchPrefs';
 import { INNER_ZOOM_LEVEL_MAX, INNER_ZOOM_LEVEL_MIN } from '../../render/projections/Projection3D';
-import { mergeMechanicsConfig, PLAYER_MECHANICS_KEY } from '../../types/simulation';
+import { DEFAULT_MECHANICS_CONFIG, mergeMechanicsConfig, PLAYER_MECHANICS_KEY } from '../../types/simulation';
 import { resetDeviceModeForTests, setDeviceMode } from '../../util/deviceMode';
 import { setStorageNamespace } from '../../util/storage';
 import {
@@ -572,7 +572,9 @@ describe('usePersistedSettings exhaustive untrusted boundary', () => {
     });
     expect(mergeMechanicsConfig(undefined, settings.mechanicsConfigPerEncounter[PLAYER_MECHANICS_KEY])).toMatchObject({
       upgradedPrayers: true,
-      zealPrayer: zealPrayer === true,
+      // Anything but a stored boolean falls back to the shipped default, which is on: Zeal takes
+      // Piety's slot.
+      zealPrayer: typeof zealPrayer === 'boolean' ? zealPrayer : DEFAULT_MECHANICS_CONFIG.zealPrayer,
     });
   });
 

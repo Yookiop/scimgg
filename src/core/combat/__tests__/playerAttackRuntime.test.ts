@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { PRAYER_GRID, resolvePrayerSlots } from '../../../components/GamePanel/prayerFilterUtils';
 import { ObjType } from '../../../rs/config/objtype/ObjType';
 import { WIKI_TIERED_PRAYER_ROWS } from '../../../types/__tests__/fixtures/wikiPrayerTable';
 import { createEmptyCombatSupplies } from '../../../types/encounterLoadout';
@@ -6,7 +7,7 @@ import type { EquipmentStats } from '../../../types/equipmentStats';
 import { createEmptyStats, getItemStats } from '../../../types/equipmentStats';
 import { createEmptyInventory } from '../../../types/inventory';
 import type { PlayerStats } from '../../../types/playerState';
-import { PrayerType } from '../../../types/simulation';
+import { DEFAULT_MECHANICS_CONFIG, PrayerType } from '../../../types/simulation';
 import type { NpcFormulaStats } from '../../actors/types';
 import { resolveAttackResources } from '../attackResources';
 import {
@@ -1016,6 +1017,25 @@ describe('offensive prayer multipliers', () => {
       strength: 1.28,
       defence: 1.25,
     });
+  });
+
+  it('uses Zeal’s numbers for the Piety slot at the shipped defaults', () => {
+    // The book's Piety slot resolves to Zeal once the default account unlocks are read, and that
+    // resolved prayer is the one the engine looks up: 1.28 Strength, not Piety's 1.23.
+    const maxed = { basePrayerLevel: 99, baseDefenceLevel: 99, baseAttackLevel: 99, baseStrengthLevel: 99 };
+    const slot = resolvePrayerSlots(PRAYER_GRID, maxed, DEFAULT_MECHANICS_CONFIG).find(
+      (entry) => entry.icon === 'piety',
+    );
+    expect(slot?.prayer).toBe(PrayerType.Zeal);
+    expect(slot?.available).toBe(true);
+    expect(lookupPrayerMultipliersFromState(null, [PrayerType.Zeal])).toEqual({
+      ...DEFAULT_PRAYER_MULTIPLIERS,
+      attack: 1.25,
+      strength: 1.28,
+      defence: 1.25,
+    });
+    // Piety, the slot's own prayer, is the weaker one the fight no longer uses.
+    expect(lookupPrayerMultipliersFromState(null, [PrayerType.Piety]).strength).toBe(1.23);
   });
 
   it('boosts ranged attack and strength by 15% under Eagle Eye', () => {
