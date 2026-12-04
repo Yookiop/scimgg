@@ -20,7 +20,7 @@ export const BrowserSupportScreen: React.FC = () => (
   <div className="app-container webgl2-gate browser-support">
     <div className="browser-support__column">
       <div className="browser-support__mark">
-        <h1 className="loading-title browser-support__wordmark">SCIM.GG</h1>
+        <h1 className="loading-title browser-support__wordmark">BOSS SIMULATOR</h1>
         <div className="loading-subtitle">OSRS Combat Simulator</div>
       </div>
       <SystemNotice

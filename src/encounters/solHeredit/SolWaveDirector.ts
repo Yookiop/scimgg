@@ -27,13 +27,7 @@ import {
   SOL_CHAT_NAME,
 } from '../../npcs/colosseum/constants';
 import { createCrystal, crystalBeamDirection, crystalDefinition } from '../../npcs/colosseum/crystal';
-import {
-  acceptsSolParry,
-  GRAPPLE_TAUNT_COLOR,
-  type GrappleTarget,
-  grappleTauntSegments,
-  grappleWarningMessage,
-} from '../../npcs/colosseum/grapple';
+import { acceptsSolParry, grappleTauntEvents } from '../../npcs/colosseum/grapple';
 import {
   cancelSolAttacks,
   clearSolAbilities,
@@ -291,8 +285,7 @@ export class SolWaveDirector {
     });
     const grappleTarget = boss.state.grapple.pending?.target;
     if (launch.taunt !== null && grappleTarget) {
-      ctx.tickEvents.emit(this.grappleTauntEvent(grappleTarget));
-      ctx.tickEvents.emit({ type: 'game_message', kind: 'game', segments: grappleWarningMessage(grappleTarget) });
+      for (const event of grappleTauntEvents(SOL_ACTOR_ID, grappleTarget)) ctx.tickEvents.emit(event);
     } else if (launch.taunt !== null) this.say(ctx, launch.taunt);
     // With his attacks switched off there is no telegraph to key to, so a ready round warns at once.
     if (mechanics.solHereditBeams !== false && (launch.launched || !attacksEnabled)) {
@@ -445,13 +438,6 @@ export class SolWaveDirector {
       anchor: { kind: 'actor', actorId: SOL_ACTOR_ID },
       overheadText: text,
       overheadCycle: 5,
-    };
-  }
-  private grappleTauntEvent(target: GrappleTarget): EmittableGameEvent {
-    return {
-      ...this.tauntEvent(target.taunt),
-      overheadTextColor: GRAPPLE_TAUNT_COLOR,
-      overheadTextSegments: grappleTauntSegments(target),
     };
   }
   /**

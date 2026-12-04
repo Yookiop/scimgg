@@ -139,7 +139,8 @@ export const INFERNO_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
       depthBias: ground,
     },
     // The bosses `zukJadReplacement` swaps in below 480 HP. Only their own attack kits are used
-    // there, so these declarations carry those clips and their death only.
+    // there (a swapped-in Sol's grapple included, when Sol Grapple is on), so these declarations
+    // carry those clips and their death only.
     {
       npcTypeId: YAMA_NPC_ID,
       attackClips: { default: YAMA_SEQS.attack, secondary: YAMA_SEQS.secondaryAttack },
@@ -153,6 +154,7 @@ export const INFERNO_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
         attack: COLOSSEUM_SEQS.sol.spearTelegraph,
         spear: COLOSSEUM_SEQS.sol.spearTelegraph,
         shield: COLOSSEUM_SEQS.sol.shieldTelegraph,
+        grapple: COLOSSEUM_SEQS.sol.grappleTelegraph,
         triple: COLOSSEUM_SEQS.sol.tripleLong,
         tripleShort: COLOSSEUM_SEQS.sol.tripleShort,
       },

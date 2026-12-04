@@ -34,6 +34,11 @@ export interface MechanicsConfig {
    * real fight; 'yama' / 'sol' swap in that boss as an extra attacker for a harder custom fight.
    */
   zukJadReplacement?: 'jad' | 'yama' | 'sol';
+  /**
+   * The Inferno: a swapped-in Sol Heredit's grapple. On, he can grapple below 75% HP and the player
+   * parries by clicking the named equipment slot; off keeps him to his regular and triple attacks.
+   */
+  zukSolGrapple?: boolean;
   zukHealers?: boolean;
   zukSetTimer?: boolean;
   zukShieldSafeTiles?: boolean;
@@ -94,6 +99,7 @@ export const BOOLEAN_MECHANICS_KEYS = [
   'zukAttacks',
   'zukSets',
   'zukJad',
+  'zukSolGrapple',
   'zukHealers',
   'zukSetTimer',
   'zukShieldSafeTiles',

@@ -10,6 +10,7 @@ import type {
   EncounterCommandResult,
   EncounterCompletionOwnership,
   EncounterContext,
+  EncounterInput,
   EncounterNpcDefeat,
   EnvironmentalDamage,
   NpcMovementRequest,
@@ -25,7 +26,15 @@ import type { NpcDefinitionCollection, NpcDefinitionContext, NpcDefinitionRegist
 import { calculateLinearPatrolMove, type LinearPatrolRoute } from '../../core/npcs/linearPatrol';
 import { fmix32, mulberry32 } from '../../core/rng';
 import { getMonsterHp } from '../../data/monsterData';
-import { createSol, launchSolIfReady, type SolActor, solDefinition } from '../../npcs/colosseum/sol';
+import { acceptsSolParry, grappleTauntEvents } from '../../npcs/colosseum/grapple';
+import {
+  consumeSolParryReward,
+  createSol,
+  launchSolIfReady,
+  resolveSolParries,
+  type SolActor,
+  solDefinition,
+} from '../../npcs/colosseum/sol';
 import { createInfernoActor, type InfernoActorKind } from '../../npcs/inferno/actors';
 import { ZUK_HEALER_NPC_ID, ZUK_MAGER_NPC_ID, ZUK_RANGER_NPC_ID } from '../../npcs/inferno/constants';
 import { demonstrateHeal, demonstrateJad, demonstrateSet } from '../../npcs/inferno/demonstrations';
@@ -186,6 +195,8 @@ export class ZukWaveDirector {
     | { readonly kind: 'sol'; readonly actor: SolActor }
     | null = null;
   private jadReplacement: ZukJadReplacement = 'jad';
+  /** `zukSolGrapple`: a swapped-in Sol's grapple and its parry. */
+  private solGrappleEnabled = true;
   /** Sol's HP thresholds passed; his extras (beams, sand, crystals) stay with his own encounter. */
   private solPhase: SolPhase = 0;
   private replacementRandom: () => number;
@@ -256,6 +267,25 @@ export class ZukWaveDirector {
     }
     this.attacksEnabled = mechanics.zukAttacks !== false;
     this.jadReplacement = resolveJadReplacement(mechanics.zukJadReplacement);
+    this.setSolGrapple(mechanics.zukSolGrapple !== false, ctx.tick);
+  }
+
+  /**
+   * Applies the Sol Grapple toggle. Switching it off drops a grapple in flight, as Sol Attacks off
+   * does for his attacks; switching it back on makes him grapple-ready from this tick.
+   */
+  private setSolGrapple(enabled: boolean, tick: number): void {
+    if (enabled === this.solGrappleEnabled) return;
+    this.solGrappleEnabled = enabled;
+    const replacement = this.replacement;
+    if (replacement?.kind !== 'sol') return;
+    const grapple = replacement.actor.state.grapple;
+    if (!enabled) {
+      grapple.pending = null;
+      replacement.actor.state.grappleReadyTick = Number.MAX_SAFE_INTEGER;
+    } else if (replacement.actor.state.grappleReadyTick === Number.MAX_SAFE_INTEGER) {
+      replacement.actor.state.grappleReadyTick = tick;
+    }
   }
 
   /**
@@ -275,10 +305,38 @@ export class ZukWaveDirector {
     if (kind === 'sol') {
       const phase = phaseForHp(actor.vitals.hp, actor.vitals.maxHp);
       if (phase > this.solPhase) this.solPhase = phase;
-      launchSolIfReady(actor, ctx, { phase: this.solPhase, random: this.replacementRandom, enabled: true });
-      return [];
+      // The pending grapple's parry and its closing tick resolve before his next launch, as in his
+      // own fight; the damage goes back to the caller, which applies it.
+      const damages = resolveSolParries(actor, ctx, this.replacementRandom);
+      const launch = launchSolIfReady(actor, ctx, {
+        phase: this.solPhase,
+        random: this.replacementRandom,
+        enabled: true,
+      });
+      const grappleTarget = actor.state.grapple.pending?.target;
+      if (launch.taunt !== null && grappleTarget) {
+        for (const event of grappleTauntEvents(actor.id, grappleTarget)) ctx.tickEvents.emit(event);
+      }
+      return damages;
     }
     return definitions.postTick(actor, this.npcContext(ctx));
+  }
+
+  /** The grapple's parry claims equipment-slot clicks only while a swapped-in Sol has one pending. */
+  acceptsInput(input: EncounterInput): boolean {
+    const replacement = this.replacement;
+    return (
+      this.solGrappleEnabled &&
+      replacement?.kind === 'sol' &&
+      input.kind === 'equipmentSlotClick' &&
+      acceptsSolParry(replacement.actor.state.grapple)
+    );
+  }
+
+  /** A perfect parry's guaranteed max hit, consumed by the player's next attack. */
+  consumePlayerGuaranteedMaxHit(tick: number): boolean {
+    const replacement = this.replacement;
+    return replacement?.kind === 'sol' ? consumeSolParryReward(replacement.actor, tick) : false;
   }
 
   /** The set clock runs from the tick after control, so its opening set lands at C + 72. */
@@ -525,8 +583,10 @@ export class ZukWaveDirector {
    * Yama or Sol Heredit on Jad's spawn tile, in Jad's place. Both are 5x5, which fits the arena
    * there. Only their own attack kits come along: the extras of their own encounters (Yama's
    * waves and void flares, Sol's beams, totems, sand and arena boundaries) stay behind, making
-   * this a harder Zuk add rather than a second full encounter. `role: 'minion'` hands them to the
-   * fight's existing cleanup (clear-spawns, practice presets, Zuk's death).
+   * this a harder Zuk add rather than a second full encounter. Sol's grapple comes with the kit,
+   * switched by `zukSolGrapple` (on by default) along with the parry that answers it.
+   * `role: 'minion'` hands them to the fight's existing cleanup (clear-spawns, practice presets,
+   * Zuk's death).
    */
   private spawnReplacement(kind: Exclude<ZukJadReplacement, 'jad'>, ctx: SpawnContext): NpcActor {
     if (kind === 'sol') {
@@ -540,8 +600,8 @@ export class ZukWaveDirector {
         firstAttackTick: ctx.tick + 3,
         holdUntilTick: 0,
       });
-      // No grapple: the parry that answers one is part of the Colosseum encounter.
-      sol.state.grappleReadyTick = Number.MAX_SAFE_INTEGER;
+      // The parry that answers a grapple reads equipment-slot clicks, wired through the Inferno.
+      sol.state.grappleReadyTick = this.solGrappleEnabled ? 0 : Number.MAX_SAFE_INTEGER;
       sol.role = 'minion';
       sol.spawnTick = ctx.tick;
       ctx.spawnNpc(sol);

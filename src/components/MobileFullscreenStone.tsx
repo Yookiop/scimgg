@@ -12,7 +12,7 @@ import './MobileMenu.css';
 import './MobileEntry.css';
 
 const HOME_SCREEN_STEPS =
-  'On iPhone, full screen only works from the Home Screen. Tap Share, then Add to Home Screen, and open Scim.GG from there.';
+  'On iPhone, full screen only works from the Home Screen. Tap Share, then Add to Home Screen, and open Boss Simulator from there.';
 
 interface MobileFullscreenStoneProps {
   readonly frame: OsmFrame;

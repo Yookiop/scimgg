@@ -22,6 +22,7 @@ import type {
   EncounterCompletionOwnership,
   EncounterContext,
   EncounterEngineRules,
+  EncounterInput,
   EncounterIntroConfig,
   EncounterNpcDefeat,
   EncounterPracticeRestart,
@@ -505,7 +506,13 @@ export class InfernoEncounter implements Encounter {
         }
         return null;
       },
+      // A swapped-in Sol Heredit's perfect parry (Sol Grapple) guarantees the player's next max hit.
+      consumePlayerGuaranteedMaxHit: (ctx) => this.zuk?.consumePlayerGuaranteedMaxHit(ctx.tick) ?? false,
     };
+  }
+  /** A swapped-in Sol's grapple parry claims equipment-slot clicks (Sol Grapple). */
+  acceptsInput(input: EncounterInput): boolean {
+    return this.zuk?.acceptsInput(input) ?? false;
   }
   /** Inferno's restarts are the caller's to perform; Zuk's practice actions act on wave 69 only. */
   executeCommand(command: EncounterCommand, ctx: EncounterCommandContext): EncounterCommandResult | undefined {

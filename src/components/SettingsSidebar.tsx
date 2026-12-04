@@ -324,7 +324,8 @@ function SettingsSidebarContent({
             <footer className="settings-legal">
               <p className="settings-legal__lede">Not affiliated with Jagex</p>
               <p className="settings-legal__body">
-                Scim.GG is an unofficial, fan-made project. It is not endorsed by or affiliated with Jagex Limited.
+                Boss Simulator is an unofficial, fan-made project. It is not endorsed by or affiliated with Jagex
+                Limited.
               </p>
               <p className="settings-legal__fine">
                 Jagex, RuneScape, and Old School RuneScape are registered and/or unregistered trademarks of Jagex

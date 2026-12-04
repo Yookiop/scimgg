@@ -108,7 +108,7 @@ describe('BrowserSupportScreen', () => {
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain('3D graphics unavailable');
     expect(alert.textContent).toContain("This browser can't run the WebGL2 graphics the simulator needs.");
-    expect(alert.textContent).toContain('Try Scim.GG on another device, or in a different browser.');
+    expect(alert.textContent).toContain('Try Boss Simulator on another device, or in a different browser.');
     expect(alert.textContent).toContain(
       'To keep using this browser, make sure hardware acceleration is on and no extension is blocking WebGL.',
     );

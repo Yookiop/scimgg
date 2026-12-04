@@ -397,14 +397,15 @@ export function renderLicenseNotices(
       : [SEPARATOR, 'THIS PROJECT', SEPARATOR, '', projectLicense.trim(), '', '-'.repeat(80), ''];
 
   const sections = [
-    'Scim.GG — Licenses',
+    'Boss Simulator — Licenses',
     '',
     'Generated at build time by scripts/licenseNotices.ts. Do not edit by hand.',
     '',
     "This build's own license, then the third-party software it includes, each",
-    'reproduced with the license it is distributed under. Scim.GG is an unofficial',
-    'fan project and is not endorsed by or affiliated with Jagex Ltd. Old School',
-    'RuneScape and its game assets and trademarks belong to Jagex Ltd.',
+    'reproduced with the license it is distributed under. Boss Simulator is a fork',
+    'of Scim.GG, is an unofficial fan project, and is not endorsed by or affiliated',
+    'with Jagex Ltd. Old School RuneScape and its game assets and trademarks belong',
+    'to Jagex Ltd.',
     '',
     ...project,
     SEPARATOR,

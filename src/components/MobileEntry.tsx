@@ -248,7 +248,7 @@ function WelcomeSheet({
           <span className="mobile-entry-nowrap">
             Share <ShareGlyph />,
           </span>{' '}
-          then Add to Home Screen, and open Scim.GG from there.
+          then Add to Home Screen, and open Boss Simulator from there.
         </p>
       )}
       <p className="mobile-entry-text mobile-entry-text--quiet">{TOUCH_BASICS}</p>
@@ -302,8 +302,8 @@ function RotateSheet({
         {/* A recommendation, not a rule: portrait works, and landscape is the mobile client's own
             shape rather than a limit of this app. */}
         <p className="mobile-entry-text mobile-entry-rotate__text">
-          Scim.GG on mobile matches the OSRS mobile client, which is built for landscape. Turn your phone sideways for
-          the best experience.
+          Boss Simulator on mobile matches the OSRS mobile client, which is built for landscape. Turn your phone
+          sideways for the best experience.
         </p>
         <IosNote className="mobile-entry-rotate__note" />
         <div className="mobile-entry-actions mobile-entry-rotate__actions">

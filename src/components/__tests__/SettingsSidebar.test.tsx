@@ -154,7 +154,7 @@ describe('SettingsSidebar title and credits', () => {
   it('names the sidebar Settings, as Plugins is named, in a level-2 heading', () => {
     renderSidebar();
     expect(screen.getByRole('heading', { level: 2, name: 'Settings' })).toBeDefined();
-    expect(screen.queryByRole('heading', { name: 'SCIM.GG' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'BOSS SIMULATOR' })).toBeNull();
   });
 
   it('keeps credits in the legal footer with no divider', () => {

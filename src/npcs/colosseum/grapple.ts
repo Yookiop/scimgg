@@ -1,6 +1,7 @@
 import type { EquipmentSlot } from '../../core/actors/types';
 import type { EnvironmentalDamage, EquipmentClickSlot } from '../../core/encounters/types';
 import { CHAT_HIGHLIGHT_COLORS } from '../../core/events/gameMessages';
+import type { EmittableGameEvent } from '../../core/events/TickEvents';
 import type { OverheadTextSegment } from '../../core/events/types';
 import { GRAPPLE_FAIL_MAX_HIT, GRAPPLE_WINDOW_TICKS, SOL_CHAT_NAME } from './constants';
 
@@ -50,6 +51,25 @@ export function grappleWarningMessage(target: GrappleTarget): readonly OverheadT
     { text: before.text, color: CHAT_HIGHLIGHT_COLORS.red },
     bodyPart,
     { text: after.text, color: GRAPPLE_TAUNT_COLOR },
+  ];
+}
+
+/**
+ * The two events a grapple's shout sends: the red overhead (body part in white) anchored to the
+ * boss that grabbed, and the matching chat line. Shared so Sol's own fight and a swapped-in Sol use
+ * identical text.
+ */
+export function grappleTauntEvents(actorId: string, target: GrappleTarget): readonly EmittableGameEvent[] {
+  return [
+    {
+      type: 'overhead_text',
+      anchor: { kind: 'actor', actorId },
+      overheadText: target.taunt,
+      overheadCycle: 5,
+      overheadTextColor: GRAPPLE_TAUNT_COLOR,
+      overheadTextSegments: grappleTauntSegments(target),
+    },
+    { type: 'game_message', kind: 'game', segments: grappleWarningMessage(target) },
   ];
 }
 

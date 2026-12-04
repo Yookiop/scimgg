@@ -295,7 +295,7 @@ describe('App', () => {
   it('renders the main shell and simulation controls', () => {
     withGame();
     render(<App />);
-    expect(screen.getAllByText(/SCIM\.GG/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/BOSS SIMULATOR/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Simulation')).toBeDefined();
     fireEvent.click(screen.getByTitle('Open Settings'));
     fireEvent.click(screen.getByText('Simulation'));

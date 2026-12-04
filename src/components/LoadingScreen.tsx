@@ -226,7 +226,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ cacheState, isFull
     <div className={`loading-screen ${fadingOut ? 'hidden' : ''}`} role="alert" aria-busy={!isFullyLoaded}>
       <div className="loading-content">
         {/* h2, not h1: the page <h1> is owned by SeoLandmark, which is mounted throughout. */}
-        <h2 className="loading-title">SCIM.GG</h2>
+        <h2 className="loading-title">BOSS SIMULATOR</h2>
         <div className="loading-subtitle">OSRS Combat Simulator</div>
 
         <div

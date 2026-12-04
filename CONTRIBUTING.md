@@ -1,4 +1,4 @@
-# Contributing to Scim.GG
+# Contributing to Boss Simulator
 
 Issues and pull requests are welcome. This guide is for anyone changing the code, here or in a fork.
 It explains the standard the existing encounters were built to, and the rules that keep the code

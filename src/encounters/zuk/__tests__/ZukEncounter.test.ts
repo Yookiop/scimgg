@@ -20,7 +20,8 @@ import { recordNpcLethalTransition } from '../../../core/npcDeath';
 import { ReplayRecorder } from '../../../core/ReplayRecorder';
 import { mulberry32 } from '../../../core/rng';
 import { SimulationEngine } from '../../../core/SimulationEngine';
-import { SOL_NPC_ID } from '../../../npcs/colosseum/constants';
+import { GRAPPLE_WINDOW_TICKS, PERFECT_PARRY_REWARD_TICKS, SOL_NPC_ID } from '../../../npcs/colosseum/constants';
+import { type SolActor, solDefinition } from '../../../npcs/colosseum/sol';
 import { isZukAttackEvent } from '../../../npcs/inferno/events';
 import { glyphDefinition } from '../../../npcs/inferno/glyph';
 import { healerDefinition } from '../../../npcs/inferno/healer';
@@ -39,7 +40,7 @@ import { enqueueEnginePendingHit } from '../../../test/helpers/pendingHits';
 import { createZukWaveEncounter, zukDirector, zukWaveView } from '../../../test/helpers/zukWave';
 import { createEmptyCombatSupplies } from '../../../types/encounterLoadout';
 import { createDefaultStats } from '../../../types/playerState';
-import { type Coordinate, PrayerType } from '../../../types/simulation';
+import { type Coordinate, type MechanicsConfig, PrayerType } from '../../../types/simulation';
 import { InfernoEncounter } from '../../inferno/InfernoEncounter';
 import { npcDecisionSeed } from '../../inferno/layout';
 import { createSimulationEngineFromRunConfig, reconstructReplayPrefix } from '../../simulationEngineFactory';
@@ -5060,6 +5061,29 @@ describe('Zuk spawn instead of Jad', () => {
     return scenario;
   }
 
+  function setupSolReplacement(mechanics: Partial<MechanicsConfig> = {}) {
+    const scenario = setup(0);
+    // A parry needs an item in the called-out slot: an empty slot's click cannot defend.
+    scenario.engine.setEquipment({ body: 11832, cape: 6570, hands: 7462, legs: 11834, boots: 11840 });
+    scenario.engine.setMechanicsConfig({ infiniteHealth: true, zukJadReplacement: 'sol', ...mechanics });
+    advance(scenario.engine, 1);
+    hit(scenario.engine, 'zuk', 479);
+    advance(scenario.engine, 1);
+    enableZukMovement(scenario.engine);
+    const sol = scenario.world.getNpcs().find(solDefinition.isActor);
+    if (!sol) throw new Error('Sol Heredit did not spawn');
+    return { ...scenario, sol };
+  }
+
+  /** Queues a grapple for Sol's next ready, in-reach slot and advances until it starts. */
+  function startForcedGrapple(engine: SimulationEngine, sol: SolActor) {
+    sol.state.grappleReadyTick = 0;
+    sol.state.scheduler.forcedSpecial = 'grapple';
+    for (let guard = 0; guard < 40 && sol.state.grapple.pending === null; guard++)
+      advance(engine, engine.currentTick + 1);
+    if (sol.state.grapple.pending === null) throw new Error('Sol Heredit never grappled');
+  }
+
   it('spawns Yama below 480 HP with his own HP and attacks on his beat', () => {
     const { engine, world } = setupReplacement('yama');
 
@@ -5088,6 +5112,71 @@ describe('Zuk spawn instead of Jad', () => {
     expect(
       engine.getDamageHistory().some((damage) => damage.source === 'SolSpear' || damage.source === 'SolShield'),
     ).toBe(true);
+  });
+
+  it('gives a swapped-in Sol his grapple by default, and a closing-tick click parries it perfectly', () => {
+    const { engine, encounter, sol, world } = setupSolReplacement();
+    const player = world.getPlayer();
+    if (!player) throw new Error('missing player');
+    hit(engine, sol.id, Math.floor(sol.vitals.maxHp * 0.7));
+    startForcedGrapple(engine, sol);
+    const pending = sol.state.grapple.pending;
+    if (!pending) throw new Error('missing grapple');
+    expect(engine.acceptsEncounterInput({ kind: 'equipmentSlotClick', slot: pending.target.slot })).toBe(true);
+    // His shout goes out under his own actor: the chat line and the overhead with the body part in white.
+    const launchEvents = engine.getLastTickEvents();
+    const warningText = launchEvents
+      .filter((event) => isCoreEvent(event, 'game_message'))
+      .map((event) => event.segments.map((segment) => segment.text).join(''));
+    expect(warningText.some((text) => text.includes(pending.target.taunt))).toBe(true);
+    const overhead = launchEvents
+      .filter((event) => isCoreEvent(event, 'overhead_text'))
+      .find((event) => event.anchor.kind === 'actor' && event.anchor.actorId === sol.id);
+    if (!overhead) throw new Error('missing grapple overhead');
+    expect(overhead.anchor).toEqual({ kind: 'actor', actorId: sol.id });
+    expect(overhead.overheadText).toBe(pending.target.taunt);
+
+    const closeTick = pending.startTick + GRAPPLE_WINDOW_TICKS;
+    if (engine.currentTick < closeTick - 1) advance(engine, closeTick - 1);
+    engine.applyAction({ type: 'equipmentSlotClick', slot: pending.target.slot });
+    advance(engine, closeTick);
+
+    expect(sol.state.grapple.pending).toBeNull();
+    expect(sol.state.guaranteedMaxHitUntilTick).toBe(closeTick + PERFECT_PARRY_REWARD_TICKS);
+    expect(engine.getDamageHistory().filter((damage) => damage.source === 'SolGrapple')).toEqual([]);
+    // The Inferno's own engine rule hands the reward to the player's next attack.
+    const rules = encounter.getEngineRules();
+    expect(rules.consumePlayerGuaranteedMaxHit?.({ tick: closeTick, player, world })).toBe(true);
+    expect(sol.state.guaranteedMaxHitUntilTick).toBeNull();
+  });
+
+  it('keeps a swapped-in Sol to his regular and triple attacks when Sol Grapple is off', () => {
+    const { engine, sol } = setupSolReplacement({ zukSolGrapple: false });
+    hit(engine, sol.id, Math.floor(sol.vitals.maxHp * 0.7));
+    expect(sol.state.grappleReadyTick).toBe(Number.MAX_SAFE_INTEGER);
+    sol.state.scheduler.forcedSpecial = 'grapple';
+    for (let tick = 0; tick < 40; tick++) {
+      advance(engine, engine.currentTick + 1);
+      expect(engine.acceptsEncounterInput({ kind: 'equipmentSlotClick', slot: 'hands' })).toBe(false);
+      expect(sol.state.grapple.pending).toBeNull();
+    }
+    expect(engine.getDamageHistory().filter((damage) => damage.source === 'SolGrapple')).toEqual([]);
+  });
+
+  it('cancels a pending grapple when Sol Grapple is switched off and re-arms it when switched back on', () => {
+    const { engine, sol } = setupSolReplacement();
+    hit(engine, sol.id, Math.floor(sol.vitals.maxHp * 0.7));
+    startForcedGrapple(engine, sol);
+
+    engine.setMechanicsConfig({ infiniteHealth: true, zukJadReplacement: 'sol', zukSolGrapple: false });
+    advance(engine, engine.currentTick + 1);
+    expect(sol.state.grapple.pending).toBeNull();
+    expect(sol.state.grappleReadyTick).toBe(Number.MAX_SAFE_INTEGER);
+    expect(engine.acceptsEncounterInput({ kind: 'equipmentSlotClick', slot: 'hands' })).toBe(false);
+
+    engine.setMechanicsConfig({ infiniteHealth: true, zukJadReplacement: 'sol', zukSolGrapple: true });
+    advance(engine, engine.currentTick + 1);
+    expect(sol.state.grappleReadyTick).toBeLessThanOrEqual(engine.currentTick);
   });
 
   it('keeps JalTok-Jad when the choice is Jad', () => {

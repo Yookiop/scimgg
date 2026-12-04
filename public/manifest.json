@@ -1,6 +1,6 @@
 {
-  "name": "Scim.GG: OSRS Combat Simulator",
-  "short_name": "Scim.GG",
+  "name": "Boss Simulator: OSRS Combat Simulator",
+  "short_name": "Boss Simulator",
   "description": "Browser-based Old School RuneScape combat simulator for practicing hard boss encounters with tick-accurate mechanics and instant resets.",
   "start_url": "/",
   "scope": "/",

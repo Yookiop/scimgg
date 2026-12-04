@@ -13,7 +13,7 @@ export const NO_WEBGL2_BODY = "This browser can't run the WebGL2 graphics the si
 
 /** The primary recommendation first; the settings worth a look after it. */
 const STEPS = [
-  'Try Scim.GG on another device, or in a different browser.',
+  'Try Boss Simulator on another device, or in a different browser.',
   'To keep using this browser, make sure hardware acceleration is on and no extension is blocking WebGL.',
 ] as const;
 

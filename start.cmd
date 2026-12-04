@@ -1,6 +1,6 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem  Scim.GG dev launcher (Windows).
+rem  Boss Simulator dev launcher (Windows).
 rem
 rem  Double-click this file to play. It:
 rem    1. installs npm dependencies on first use,

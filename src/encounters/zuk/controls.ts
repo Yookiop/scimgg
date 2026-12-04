@@ -5,7 +5,7 @@ import { ZUK_DEBUG_ACTIONS } from './commands';
 export const ZUK_SCOPE_NOTES = [
   'Automatic: glyph patrol and shadow protection; Zuk hybrid blasts and enrage cadence; player combat against final-wave NPCs.',
   'Automatic: one Jad below 480 HP, four enrage healers below 240 HP, three Jad healers at half HP. Phase triggers latch on player hits; the strict Zuk thresholds are a simulator model, not capture-proven equality behavior.',
-  'Optional: Spawn Instead of Jad swaps Yama or Sol Heredit in at the 480 HP threshold. They bring their own attack kits only: Yama patrols nothing, casts no waves or void flares, and Sol brings no beams, totems, sand or Colosseum arena. Jad remains the real encounter.',
+  'Optional: Spawn Instead of Jad swaps Yama or Sol Heredit in at the 480 HP threshold. They bring their own attack kits: Yama patrols nothing and casts no waves or void flares; Sol keeps his beams, totems, sand and Colosseum arena out, but his grapple is yours to switch (Sol Grapple, on by default). Jad remains the real encounter.',
   "Automatic: sets (zukSets, on by default). The opening set lands 72 ticks after the current start (one observation) and each later set 350 ticks after the previous one. Once Zuk first drops below 600 HP the clock pauses; Jad's spawn resumes it with 175 ticks added once, after which it repeats every 350 ticks for the rest of the fight. Sets accumulate beside surviving actors: no population cap is modeled. Switching the toggle off freezes the clock and switching it back on continues it; showing, replacing or clearing layouts never re-arms it.",
   'Automatic: a skipped opening set follows simulator policy, since the capture never shows one. If Zuk drops below 600 HP before the opening set is admitted, the surviving clock is the ordinary 350-tick period with the elapsed opening time already spent, so the next set lands 525 ticks after Jad minus that elapsed time. The exact epoch is not capture-proven.',
   'Automatic: one path the capture never shows stays unsupported rather than guessed. If healing lifts Zuk above 600 HP while the clock is paused before Jad, the scheduler admits no further sets and publishes no countdown. Healing back to exactly 600 HP keeps the pause.',
@@ -44,6 +44,7 @@ export function buildZukControls(): EncounterControls {
       zukAttacks: true,
       zukSets: true,
       zukJadReplacement: 'jad',
+      zukSolGrapple: true,
       zukSetTimer: false,
       zukShieldSafeTiles: false,
       zukShieldStart: 'random',
@@ -69,7 +70,12 @@ export function buildZukControls(): EncounterControls {
           { value: 'yama', label: 'Yama' },
           { value: 'sol', label: 'Sol Heredit' },
         ],
-        info: 'Below 480 HP, Zuk spawns this boss in place of JalTok-Jad. Yama and Sol Heredit use their own attacks from their own fights, without those encounters\u2019 extras (no Yama waves or void flares, no Sol beams, totems or arena). Jad is the real encounter.',
+        info: 'Below 480 HP, Zuk spawns this boss in place of JalTok-Jad. Yama and Sol Heredit use their own attacks from their own fights, without those encounters\u2019 extras (no Yama waves or void flares, no Sol beams, totems, sand or arena). A swapped-in Sol\u2019s grapple is controlled by Sol Grapple. Jad is the real encounter.',
+      },
+      {
+        key: 'zukSolGrapple',
+        label: 'Sol Grapple',
+        info: 'Only for a Sol Heredit swapped in instead of Jad. Below 75% HP he can grab you; click the equipment slot his shout names to parry, and a click on the closing tick is a perfect parry whose reward is a guaranteed max hit. Off keeps him to his regular and triple attacks.',
       },
       {
         key: 'zukSets',

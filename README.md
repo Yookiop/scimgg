@@ -1,17 +1,20 @@
-# Scim.GG: OSRS combat simulator
+# Boss Simulator: OSRS combat simulator
 
 A browser-based Old School RuneScape combat simulator for practicing hard boss encounters with
 tick-accurate mechanics and instant resets.
 
-> [!IMPORTANT]
-> **This is the open-source release of Scim.GG.** It is published under the MIT license, with the
-> [exceptions listed under License](#license), so that anyone can fork it. Issues and pull requests
-> are welcome: read [CONTRIBUTING.md](./CONTRIBUTING.md) first. If you build on it, publish your
-> fork under **your own name** and [credit Scim.GG in your README](#if-you-build-on-this); the
-> Scim.GG name is not part of the license.
+Boss Simulator is a fork of [Scim.GG](https://github.com/scimgg/scimgg), an open-source OSRS combat
+simulator (MIT).
 
-Join the [Scim.GG Discord](https://discord.gg/ScjNrusYeD) for community discussion and help.
-Use [GitHub issues](https://github.com/scimgg/scimgg/issues/new/choose) for bugs and mechanic reports.
+> [!IMPORTANT]
+> **This is a fork of Scim.GG**, published under the MIT license with the
+> [exceptions listed under License](#license). The MIT license covers the upstream code; the
+> third-party terms below still apply. The upstream project asks forks to use their own name and
+> to credit Scim.GG, which this README does.
+
+Scim.GG's [Discord](https://discord.gg/ScjNrusYeD) and
+[issue tracker](https://github.com/scimgg/scimgg/issues/new/choose) remain the upstream places for
+community help and mechanic reports.
 
 ## What is in it
 

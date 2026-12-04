@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Project guidance for anyone working on Scim.GG, a browser-based OSRS combat simulator, or a fork of it. These rules do not depend on a particular assistant, model, or tool. Read the relevant sections of [the detailed reference](./docs/agent-reference.md) when working in the areas below, and [CONTRIBUTING.md](./CONTRIBUTING.md) for the evidence standard every mechanic must meet.
+Project guidance for anyone working on Boss Simulator, a fork of Scim.GG's browser-based OSRS combat simulator. These rules do not depend on a particular assistant, model, or tool. Read the relevant sections of [the detailed reference](./docs/agent-reference.md) when working in the areas below, and [CONTRIBUTING.md](./CONTRIBUTING.md) for the evidence standard every mechanic must meet.
 
 Task guides: [add a plugin](.agents/skills/add-plugin/SKILL.md), [author a combat tutorial](.agents/skills/combat-tutorial/SKILL.md), [reach a UI state](.agents/skills/ui-harness/SKILL.md), [review a visual change](.agents/skills/visual-qa/SKILL.md), [verify LCD text](.agents/skills/subpixel-aa/SKILL.md), and [diagnose a WebGL fault](.agents/skills/webgl-debug/SKILL.md). Start with the guide for the task; for mechanic claims, the evidence and source rules in `CONTRIBUTING.md` still apply.
 
