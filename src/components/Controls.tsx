@@ -24,6 +24,7 @@ import { pluginSearchId, settingsSearchId } from '../settingsSearch/ids';
 import { type DeviceMode, setDeviceMode } from '../util/deviceMode';
 import { detectMobileDevice } from '../util/mobileDetection';
 import { InfoHint } from './ui/InfoHint';
+import { INTERFACE_THEME_LABELS, type InterfaceTheme } from './ui/interfaceTheme';
 import { OsrsCheckbox } from './ui/OsrsCheckbox';
 import { ResetButton } from './ui/ResetButton';
 import { RevealLink, SettingLinkRow } from './ui/RevealLinks';
@@ -119,6 +120,9 @@ export interface InterfaceControlsProps extends ViewportPopoutControlProps, Shor
   /** Hover labels on inventory slots; off hides the label, not the slot's actions. */
   showItemTooltips: boolean;
   onShowItemTooltipsToggle: () => void;
+  /** The interface palette: the warm stone (classic) or black and white. */
+  interfaceTheme: InterfaceTheme;
+  onInterfaceThemeChange: (theme: InterfaceTheme) => void;
 }
 
 /** The groups the sidebar fills in, each placed where it belongs in the section's order. */
@@ -593,6 +597,8 @@ export const InterfaceControls: React.FC<InterfaceControlsProps & InterfaceSlots
   onShowTargetTooltipsToggle,
   showItemTooltips,
   onShowItemTooltipsToggle,
+  interfaceTheme,
+  onInterfaceThemeChange,
   onOpenPopout,
   canPopOut,
   isPopoutWindow,
@@ -727,6 +733,33 @@ export const InterfaceControls: React.FC<InterfaceControlsProps & InterfaceSlots
           target={scaling.target}
           searchId={settingsSearchId('Interface', 'Interface scaling')}
         />
+      </div>
+
+      <div className="control-group" data-search-id={settingsSearchId('Interface', 'Theme')}>
+        <div className="group-title">Theme</div>
+        <SettingRow
+          // Anchored on its group, so a reveal marks the title with it.
+          searchId={null}
+          isModified={interfaceTheme !== D.interfaceTheme}
+          onReset={() => onInterfaceThemeChange(D.interfaceTheme)}
+        >
+          <select
+            id="interface-theme"
+            value={interfaceTheme}
+            onChange={(e) => onInterfaceThemeChange(e.target.value as InterfaceTheme)}
+            className="select-input"
+            aria-label="Interface theme"
+          >
+            {(Object.keys(INTERFACE_THEME_LABELS) as InterfaceTheme[]).map((theme) => (
+              <option key={theme} value={theme}>
+                {INTERFACE_THEME_LABELS[theme]}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+        <div className="settings-hint">
+          Recolors the menus, panels and buttons. The game itself keeps its own colours.
+        </div>
       </div>
 
       {keybinds}

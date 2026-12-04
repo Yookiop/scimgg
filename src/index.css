@@ -171,6 +171,37 @@
   --infobox-tint: rgba(18, 14, 10, 0.75);
 }
 
+/* The black-and-white palette (Settings → Interface → Theme). It moves the app palette — the
+   launchers, drawers, panels, buttons and their text — and leaves the game's own surfaces alone:
+   the scene, the reproduced OSRS interfaces and the `--native-*` text colours keep theirs, so the
+   fight still reads as the fight. Semantic colours (health, danger, warnings) also stay: a
+   monochrome bar would stop telling you what it means. */
+:root[data-interface-theme="mono"] {
+  --color-primary: #ffffff;
+  --color-primary-hover: #e6e6e6;
+  --color-primary-structure: #7a7a7a;
+  --color-secondary: #ffffff;
+  --color-bg: #050505;
+  --color-bg-solid: #000000;
+  --color-bg-elevated: #121212;
+  --color-surface: #0a0a0a;
+  --color-surface-inset: #000000;
+  --color-surface-hover: #262626;
+  --color-surface-highlight: rgba(255, 255, 255, 0.08);
+  --color-border: #4d4d4d;
+  --color-text-body: #f2f2f2;
+  --color-text-muted: #b3b3b3;
+  --color-text-dim: #808080;
+  --color-heading: #ffffff;
+  --color-accent-text: #ffffff;
+  --color-surface-translucent: rgba(0, 0, 0, 0.92);
+  --color-border-translucent: rgba(120, 120, 120, 0.5);
+  --hud-bg: rgba(0, 0, 0, 0.88);
+  --hud-border: rgba(120, 120, 120, 0.35);
+  --infobox-tint: rgba(0, 0, 0, 0.75);
+  --modal-backdrop: rgba(0, 0, 0, 0.78);
+}
+
 /* No focus rings anywhere: the app is driven by pointer and touch (docs/agent-reference.md,
    Keyboard and focus policy). The loadout editor and text fields mark focus with their own
    border, never an outline. */

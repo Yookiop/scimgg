@@ -505,6 +505,10 @@ export interface GridProps {
   bossHealthBarShowPercentage?: boolean;
   /** Simplified layout: centred name above one tall bar with the hitpoints inside it. */
   bossHealthBarSimplified?: boolean;
+  /** The session bar's Alt-drag offset from its slot, in window pixels. */
+  sessionBarOffsetX?: number;
+  sessionBarOffsetY?: number;
+  onSessionBarOffsetChange?: (offset: { x: number; y: number }) => void;
   bossHealthBarPosition?: UIPosition | null;
   onBossHealthBarPositionChange?: (position: UIPosition) => void;
   prayerEnabled?: boolean;
@@ -1279,6 +1283,9 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     bossHealthBarShowValues = true,
     bossHealthBarShowPercentage = true,
     bossHealthBarSimplified = false,
+    sessionBarOffsetX = 0,
+    sessionBarOffsetY = 0,
+    onSessionBarOffsetChange,
     bossHealthBarPosition,
     onBossHealthBarPositionChange,
     prayerEnabled = false,
@@ -3335,6 +3342,8 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                           replay={topChromeReplay}
                           replayPractice={replayPractice}
                           encounterSession={encounterSession}
+                          sessionOffset={{ x: sessionBarOffsetX, y: sessionBarOffsetY }}
+                          onSessionOffsetChange={onSessionBarOffsetChange}
                           onRowChange={reportLauncherRow}
                           onPluginsChange={reportPlugins}
                         />

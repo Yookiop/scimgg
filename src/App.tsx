@@ -52,6 +52,7 @@ import { HotkeyCustomizationProvider } from './components/TouchControls';
 import { TransitionOverlay } from './components/TransitionOverlay';
 import { TutorialPickerModal } from './components/TutorialPickerModal';
 import { resolveTerminalDialog } from './components/terminalDialog';
+import { useInterfaceThemeRoot } from './components/ui/interfaceTheme';
 import { isMobileUi, useMobileUiRoot } from './components/ui/mobileSheet';
 import { VictoryModal } from './components/VictoryModal';
 import { ViewportSizeWarning } from './components/ViewportSizeWarning';
@@ -314,6 +315,9 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
     prayerTooltipsEnabled,
     itemTooltipsEnabled,
     targetTooltipsEnabled,
+    interfaceTheme,
+    sessionBarOffsetX,
+    sessionBarOffsetY,
     disabledShortcutHints,
     hideHardwareAccelWarning,
     hideMobileWarning,
@@ -2376,6 +2380,8 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
   const isMobileLayout = effectiveClientLayoutMode === 'mobile';
   // Every modal's mobile form keys on this one flag on the root (components/ui/mobileSheet).
   useMobileUiRoot(isMobileUi({ touchOnly: isTouchOnly, mobileLayout: isMobileLayout }));
+  // The chosen palette, on the root so the drawers and modals inherit it too.
+  useInterfaceThemeRoot(interfaceTheme);
   const [mobileMenuHost, setMobileMenuHost] = useState<HTMLElement | null>(null);
   const placeNav = (nav: React.ReactElement) => mobileMenuHost && createPortal(nav, mobileMenuHost);
   // Explanations in the Mobile layout are hover cards, never the browser's title tooltip.
@@ -3032,6 +3038,8 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
               onShowTargetTooltipsToggle: () => updateSetting('targetTooltipsEnabled', !targetTooltipsEnabled),
               showItemTooltips: itemTooltipsEnabled,
               onShowItemTooltipsToggle: () => updateSetting('itemTooltipsEnabled', !itemTooltipsEnabled),
+              interfaceTheme,
+              onInterfaceThemeChange: (theme) => updateSetting('interfaceTheme', theme),
               brightness,
               onBrightnessChange: (v) => updateSetting('brightness', v),
               contrast,
@@ -3366,6 +3374,12 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                             bossHealthBarShowValues={bossHealthBarState.showValues}
                             bossHealthBarShowPercentage={bossHealthBarState.showPercentage}
                             bossHealthBarSimplified={bossHealthBarState.simplified}
+                            sessionBarOffsetX={sessionBarOffsetX}
+                            sessionBarOffsetY={sessionBarOffsetY}
+                            onSessionBarOffsetChange={(offset) => {
+                              updateSetting('sessionBarOffsetX', offset.x);
+                              updateSetting('sessionBarOffsetY', offset.y);
+                            }}
                             bossHealthBarPosition={bossHealthBarState.position}
                             onBossHealthBarPositionChange={bossHealthBarState.setPosition}
                             infoboxTextOutlineColor={infoboxTextOutlineColor}

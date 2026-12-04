@@ -611,6 +611,10 @@ const SETTINGS_ENTRIES: SearchEntry[] = [
     description: 'Shows the name and combat level of the monster under your cursor.',
     keywords: ['npc label', 'monster label', 'hover label', 'target label', 'boss name'],
   }),
+  setting('setting', ['Interface', 'Theme'], {
+    description: 'Recolors the menus, panels and buttons: Classic, or Black & white.',
+    keywords: ['colour', 'color', 'mono', 'monochrome', 'black and white', 'dark', 'palette', 'skin'],
+  }),
   setting('setting', ['Interface', 'Inventory item tooltips'], {
     description: 'Shows an item\u2019s name and actions when you hover its inventory slot.',
     keywords: ['item label', 'inventory label', 'item name', 'hover item', 'drink potion', 'dose'],

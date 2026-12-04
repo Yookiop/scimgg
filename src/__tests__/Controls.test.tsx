@@ -233,6 +233,8 @@ const controlsMockProps = {
   onShowTargetTooltipsToggle: vi.fn(),
   showItemTooltips: PERSISTED_SETTINGS_DEFAULTS.itemTooltipsEnabled,
   onShowItemTooltipsToggle: vi.fn(),
+  interfaceTheme: PERSISTED_SETTINGS_DEFAULTS.interfaceTheme,
+  onInterfaceThemeChange: vi.fn(),
 };
 
 describe('DisplayControls', () => {
@@ -632,8 +634,29 @@ describe('InterfaceControls', () => {
     });
   });
 
+  describe('theme', () => {
+    it('offers Classic and Black & white, and reports the choice', () => {
+      const onInterfaceThemeChange = vi.fn();
+      render(
+        <InterfaceControls {...mockProps} interfaceTheme="classic" onInterfaceThemeChange={onInterfaceThemeChange} />,
+      );
+
+      const select = screen.getByLabelText('Interface theme');
+      expect(select).toHaveValue('classic');
+      expect(Array.from((select as HTMLSelectElement).options, (option) => [option.value, option.textContent])).toEqual(
+        [
+          ['classic', 'Classic'],
+          ['mono', 'Black & white'],
+        ],
+      );
+
+      fireEvent.change(select, { target: { value: 'mono' } });
+      expect(onInterfaceThemeChange).toHaveBeenCalledExactlyOnceWith('mono');
+    });
+  });
+
   describe('section order', () => {
-    it('runs Layout and scaling, Keybinds, Game window, appearance, Side panel, Chatbox, shortcut hints, tooltips, then Device Mode', () => {
+    it('runs Layout and scaling, Theme, Keybinds, Game window, appearance, Side panel, Chatbox, shortcut hints, tooltips, then Device Mode', () => {
       const { container } = render(
         <InterfaceControls
           {...mockProps}
@@ -647,6 +670,7 @@ describe('InterfaceControls', () => {
       });
       expect(groups).toEqual([
         'Layout',
+        'Theme',
         'Keybinds slot',
         'Game window',
         'Appearance slot',

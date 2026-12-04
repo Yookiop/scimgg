@@ -358,8 +358,10 @@ describe('the active practice session', () => {
     const controls = makeReplayPractice({ startTick: 124 });
     const { rerender } = renderChrome({ replayPractice: controls });
     const session = screen.getByRole('group', { name: 'Practice session' });
-    expect(session).toHaveClass('top-chrome__item', 'practice-session', 'practice-retry-bar--compact');
-    expect(Number.parseFloat(session.style.top)).toBeLessThan(100);
+    const slot = session.parentElement as HTMLElement;
+    expect(session).toHaveClass('practice-retry-bar--compact');
+    expect(slot).toHaveClass('top-chrome__item', 'practice-session');
+    expect(Number.parseFloat(slot.style.top)).toBeLessThan(100);
     expect(within(session).getByRole('button', { name: 'Restart from tick 124' })).toHaveTextContent('Restart: 124');
     fireEvent.click(within(session).getByRole('button', { name: 'Restart from tick 124' }));
     expect(controls.onRetry).toHaveBeenCalledOnce();
@@ -373,6 +375,49 @@ describe('the active practice session', () => {
     expect(screen.queryByRole('group', { name: 'Practice session' })).toBeNull();
   });
 
+  it('moves the session bar with Alt+drag, reports the offset once, and resets on Alt+middle-click', () => {
+    const onSessionOffsetChange = vi.fn();
+    renderChrome({ replayPractice: makeReplayPractice({ startTick: 124 }), onSessionOffsetChange });
+    const slot = () => screen.getByRole('group', { name: 'Practice session' }).parentElement as HTMLElement;
+    const left = () => Number.parseFloat(slot().style.left);
+    const top = () => Number.parseFloat(slot().style.top);
+    const startLeft = left();
+    const startTop = top();
+
+    fireEvent.pointerDown(slot(), { button: 0, altKey: true, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(slot(), { clientX: 130, clientY: 140 });
+    // The bar follows the pointer while the drag is live; nothing is saved yet.
+    expect(left()).toBe(startLeft + 30);
+    expect(top()).toBe(startTop + 40);
+    expect(onSessionOffsetChange).not.toHaveBeenCalled();
+    fireEvent.pointerUp(slot(), { clientX: 130, clientY: 140 });
+    expect(onSessionOffsetChange).toHaveBeenCalledExactlyOnceWith({ x: 30, y: 40 });
+
+    // A plain press is a press on the controls, not a drag.
+    onSessionOffsetChange.mockClear();
+    fireEvent.pointerDown(slot(), { button: 0, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(slot(), { clientX: 60, clientY: 60 });
+    fireEvent.pointerUp(slot());
+    expect(onSessionOffsetChange).not.toHaveBeenCalled();
+
+    // Alt+middle-click puts it back in the layout's slot.
+    fireEvent.pointerDown(slot(), { button: 1, altKey: true });
+    expect(onSessionOffsetChange).toHaveBeenCalledExactlyOnceWith({ x: 0, y: 0 });
+  });
+
+  it('applies a saved session-bar offset to the slot it was dragged from', () => {
+    renderChrome({ replayPractice: makeReplayPractice({ startTick: 124 }) });
+    const plain = screen.getByRole('group', { name: 'Practice session' }).parentElement as HTMLElement;
+    const startLeft = Number.parseFloat(plain.style.left);
+    const startTop = Number.parseFloat(plain.style.top);
+    cleanup();
+
+    renderChrome({ replayPractice: makeReplayPractice({ startTick: 124 }), sessionOffset: { x: 24, y: -8 } });
+    const moved = screen.getByRole('group', { name: 'Practice session' }).parentElement as HTMLElement;
+    expect(Number.parseFloat(moved.style.left)).toBe(startLeft + 24);
+    expect(Number.parseFloat(moved.style.top)).toBe(startTop - 8);
+  });
+
   it('places persistent session controls below boss HP on a narrow window', () => {
     vi.stubGlobal('innerWidth', 480);
     vi.stubGlobal('innerHeight', 800);
@@ -383,7 +428,7 @@ describe('the active practice session', () => {
     frame.append(boss);
     renderChrome({ fixed: false, layoutKey: 'narrow', replayPractice: makeReplayPractice({ startTick: 4 }) });
     const session = screen.getByRole('group', { name: 'Practice session' });
-    expect(Number.parseFloat(session.style.top)).toBeGreaterThanOrEqual(82);
+    expect(Number.parseFloat((session.parentElement as HTMLElement).style.top)).toBeGreaterThanOrEqual(82);
   });
 
   it.each(['Menu', 'Practice', 'Actions'])('keeps a session combined with %s below boss HP', (name) => {
@@ -410,7 +455,7 @@ describe('the active practice session', () => {
     renderChrome({ fixed: false, replayPractice: makeReplayPractice({ startTick: 124 }) });
     expect(launcher('Menu')).toHaveClass('launcher-btn--icon');
     const session = screen.getByRole('group', { name: 'Practice session' });
-    expect(session.style.width).toBe('240px');
+    expect((session.parentElement as HTMLElement).style.width).toBe('240px');
     expect(session).toHaveClass('practice-retry-bar--compact');
     // The row's icon form never spreads to the session's own controls: a launcher glyph in here
     // would name Replay or "close this surface", not these actions.
@@ -1711,25 +1756,15 @@ describe('Plugins and the FPS readout', () => {
     expect(fps).toHaveClass('fps-overlay--backed');
   });
 
-  it('carries GitHub and Discord beside Plugins as one corner group, in new tabs', () => {
+  it('keeps the corner to Plugins alone', () => {
     renderChrome({ plugins: closed() });
     const corner = pluginsButton().parentElement as HTMLElement;
-    const discord = within(corner).getByRole('link', { name: 'Join the Scim.GG Discord' });
-    const github = within(corner).getByRole('link', { name: 'View the Scim.GG source on GitHub' });
-    for (const link of [github, discord]) {
-      expect(link).toHaveAttribute('target', '_blank');
-      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-      expect(link).toHaveClass('launcher-btn', 'launcher-btn--icon', 'launcher-btn--link');
-      expect(link).toHaveAttribute('tabindex', '-1');
-      expect(fireEvent.mouseDown(link)).toBe(false);
-    }
-    // Before Plugins, so the group grows leftward from the corner and Plugins keeps its place.
-    expect(corner.firstElementChild).toBe(github);
-    expect(github.nextElementSibling).toBe(discord);
-    expect(discord.nextElementSibling).toBe(pluginsButton());
-    // The measuring probe holds the same group, so placement keeps all of it clear of the corner.
+    // The community links live in the Settings header and the Mobile menu, not over the game.
+    expect(corner.querySelectorAll('a')).toHaveLength(0);
+    expect(within(corner).queryByRole('link')).toBeNull();
+    // The measuring probe holds the same thing, so placement keeps Plugins clear of the corner.
     const probe = document.querySelector('.launcher-row--probe.top-chrome__corner') as HTMLElement;
-    expect(probe.querySelectorAll('.launcher-btn--icon')).toHaveLength(2);
+    expect(probe.children).toHaveLength(1);
   });
 
   it('offers the whole corner group, links and Plugins, as one snap target while it is shown', () => {
@@ -1827,42 +1862,6 @@ describe('Plugins and the FPS readout', () => {
     expect(pluginsButton().parentElement).toHaveAttribute('data-tucked', 'true');
     expect(onPluginsChange).toHaveBeenLastCalledWith(null);
     expect(screen.queryByTestId('fps-overlay')).toBeNull();
-  });
-
-  it('drops the community links first where the whole group would meet the row, keeping Plugins', () => {
-    // The probe: the group 64px wider than Plugins alone (two 28px links, a gap after each).
-    const pluginsWidth = 66;
-    const groupWidth = pluginsWidth + 2 * (28 + 4);
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
-      if (!this.closest('.launcher-row--probe.top-chrome__corner')) return 0;
-      if (this.classList.contains('top-chrome__corner')) return groupWidth;
-      return this.classList.contains('launcher-btn--plugins') ? pluginsWidth : 28;
-    });
-    const onRowChange = vi.fn();
-    const onPluginsChange = vi.fn();
-    vi.stubGlobal('innerWidth', 2000);
-    renderChrome({ settings: { open: true, inset: 320 }, plugins: open(320), onRowChange, onPluginsChange });
-    const links = () => document.querySelectorAll('.top-chrome__corner:not(.launcher-row--probe) a');
-    expect(links()).toHaveLength(2);
-    const rowRight = () => {
-      const row = onRowChange.mock.lastCall?.[0] as { x: number; width: number };
-      return row.x + row.width;
-    };
-    const right = rowRight();
-    // Room for Plugins one gap clear of the row, but not for the links before it.
-    vi.stubGlobal('innerWidth', right + 4 + pluginsWidth + 4 + 320 + 10);
-    act(() => {
-      window.dispatchEvent(new Event('resize'));
-    });
-    expect(rowRight()).toBe(right);
-    expect(links()).toHaveLength(0);
-    expect(pluginsButton().parentElement).not.toHaveAttribute('data-tucked', 'true');
-    expect(onPluginsChange).toHaveBeenLastCalledWith({
-      x: window.innerWidth - 320 - 4 - pluginsWidth,
-      y: 4,
-      width: pluginsWidth,
-      height: 28,
-    });
   });
 
   it('gives way to the row where both drawers leave no room for the two, the FPS readout with it', () => {

@@ -26,7 +26,6 @@ import type { ReplayPracticeControls } from '../../types/replayPractice';
 import type { SetupContextControls } from '../../types/setupContext';
 import type { MechanicsConfig, SimulationState } from '../../types/simulation';
 import { HUD_TOOL_GAP } from '../../util/viewportLayout';
-import { COMMUNITY_LINKS, CommunityLink } from '../CommunityLinks';
 import { chromeZoomStyle } from '../chromeZoom';
 import { FPS_OVERLAY_INSET, FpsOverlay } from '../FpsOverlay';
 import { usePracticeControls } from '../hudModel';
@@ -69,6 +68,12 @@ export interface TopChromeProps {
    * is a more specific answer than the stage the fight is on.
    */
   readonly encounterSession?: PracticeSessionState | null;
+  /**
+   * Where the player dragged the session bar, as an offset from its slot (window pixels). Alt+drag
+   * moves it; Alt+middle-click puts it back. Undefined = 0, 0.
+   */
+  readonly sessionOffset?: { readonly x: number; readonly y: number };
+  readonly onSessionOffsetChange?: (offset: { readonly x: number; readonly y: number }) => void;
   /** Grid's frame element: the game frame, in window pixels. */
   readonly frameRef: RefObject<HTMLElement | null>;
   readonly fixed: boolean;
@@ -176,10 +181,8 @@ interface Measured {
    */
   readonly labelledWidths: readonly number[];
   readonly iconWidths: readonly number[];
-  /** The corner group, the community links and Plugins, as its probe lays it out. */
+  /** The corner: Plugins alone, as its probe lays it out. */
   readonly pluginsSize: { readonly width: number; readonly height: number } | null;
-  /** Plugins alone, the corner where the links give way to the row. */
-  readonly pluginsAloneWidth: number;
 }
 
 function childWidths(row: Element | null): number[] {
@@ -204,8 +207,7 @@ function sameMeasured(a: Measured, b: Measured): boolean {
     a.chrome.every((rect, i) => sameRect(rect, b.chrome[i])) &&
     sameNumbers(a.labelledWidths, b.labelledWidths) &&
     sameNumbers(a.iconWidths, b.iconWidths) &&
-    sameSize(a.pluginsSize, b.pluginsSize) &&
-    a.pluginsAloneWidth === b.pluginsAloneWidth
+    sameSize(a.pluginsSize, b.pluginsSize)
   );
 }
 
@@ -314,9 +316,6 @@ const LauncherButton: React.FC<LauncherButtonProps> = ({
     </>
   );
 };
-
-/** The community links beside Plugins, the first nearest it. */
-const CORNER_LINKS = [...COMMUNITY_LINKS].reverse();
 
 /**
  * The chrome along the top of the game on desktop: the launcher row and the one pane it opens at a
@@ -434,7 +433,6 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
       pluginsSize: pluginsProbeRef.current
         ? { width: pluginsProbeRef.current.offsetWidth * zoom, height: pluginsProbeRef.current.offsetHeight * zoom }
         : null,
-      pluginsAloneWidth: ((pluginsProbeRef.current?.lastElementChild as HTMLElement | null)?.offsetWidth ?? 0) * zoom,
     };
     setMeasured((previous) => (previous && sameMeasured(previous, next) ? previous : next));
     // Watched for size: the chat collapsing or resizing, the chrome resizing within its panel,
@@ -500,13 +498,7 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
     ...size,
   });
   const groupRect = measured?.pluginsSize && plugins ? cornerAt(measured.pluginsSize) : null;
-  // The links give way to the row first: where the whole group would meet it, Plugins stands alone
-  // in the corner, and only hides (below) where even it would.
-  const cornerLinksShown = groupRect !== null && pluginsClearOfRow(groupRect, row, zoom);
-  const pluginsRect: Rect | null =
-    groupRect && !cornerLinksShown && measured
-      ? cornerAt({ width: measured.pluginsAloneWidth, height: groupRect.height })
-      : groupRect;
+  const pluginsRect: Rect | null = groupRect;
 
   const rowKey = row ? rectKey(row) : '';
   // biome-ignore lint/correctness/useExhaustiveDependencies: rowKey stands for row's values.
@@ -553,6 +545,55 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
           chrome: sessionChrome,
         })
       : null;
+
+  // The session bar is the one piece of chrome the player places: Alt+drag moves it off the slot
+  // the layout chose, and the offset is committed on release so a drag writes one setting, not one
+  // per pointer event. Alt+middle-click puts it back.
+  const sessionOffset = props.sessionOffset ?? { x: 0, y: 0 };
+  const [sessionDrag, setSessionDrag] = useState<{ x: number; y: number } | null>(null);
+  const sessionDragRef = useRef<{ x: number; y: number } | null>(null);
+  const sessionDragOrigin = useRef<{
+    pointerX: number;
+    pointerY: number;
+    startX: number;
+    startY: number;
+  } | null>(null);
+  const onSessionPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!event.altKey) return;
+    if (event.button === 1) {
+      event.preventDefault();
+      props.onSessionOffsetChange?.({ x: 0, y: 0 });
+      return;
+    }
+    if (event.button !== 0) return;
+    event.preventDefault();
+    sessionDragOrigin.current = {
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      startX: props.sessionOffset?.x ?? 0,
+      startY: props.sessionOffset?.y ?? 0,
+    };
+    sessionDragRef.current = { x: sessionDragOrigin.current.startX, y: sessionDragOrigin.current.startY };
+    setSessionDrag(sessionDragRef.current);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const onSessionPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const origin = sessionDragOrigin.current;
+    if (!origin) return;
+    sessionDragRef.current = {
+      x: origin.startX + event.clientX - origin.pointerX,
+      y: origin.startY + event.clientY - origin.pointerY,
+    };
+    setSessionDrag(sessionDragRef.current);
+  };
+  const onSessionPointerUp = () => {
+    if (!sessionDragOrigin.current) return;
+    sessionDragOrigin.current = null;
+    const offset = sessionDragRef.current;
+    sessionDragRef.current = null;
+    setSessionDrag(null);
+    if (offset) props.onSessionOffsetChange?.({ x: offset.x, y: offset.y });
+  };
   const placementKey = measured
     ? `${shownPane}|${layoutKey}|${zoom}|${leftInset}|${rectKey(measured.frame)}|${measured.chatTop}|${placedChrome.map(rectKey).join(';')}`
     : '';
@@ -834,17 +875,26 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
         </nav>
       )}
 
-      {sessionPlacement &&
-        !rowTucked &&
-        sessionBar(
-          icons || sessionPlacement.width < PANE_WIDTH ? 'compact' : 'labelled',
-          'top-chrome__item practice-session',
-          {
-            ...at(sessionPlacement.x, sessionPlacement.y),
+      {sessionPlacement && !rowTucked && (
+        <div
+          className="top-chrome__item practice-session"
+          style={{
+            ...at(
+              sessionPlacement.x + sessionOffset.x + (sessionDrag?.x ?? 0),
+              sessionPlacement.y + sessionOffset.y + (sessionDrag?.y ?? 0),
+            ),
             width: sessionPlacement.width,
             maxHeight: sessionPlacement.maxHeight,
-          },
-        )}
+          }}
+          onPointerDown={onSessionPointerDown}
+          onPointerMove={onSessionPointerMove}
+          onPointerUp={onSessionPointerUp}
+          onPointerCancel={onSessionPointerUp}
+          data-dragging={sessionDrag !== null || undefined}
+        >
+          {sessionBar(icons || sessionPlacement.width < PANE_WIDTH ? 'compact' : 'labelled')}
+        </div>
+      )}
 
       {placed && shownPane && (
         <div
@@ -941,9 +991,6 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
           style={zoomStyle}
           aria-hidden="true"
         >
-          {CORNER_LINKS.map((link) => (
-            <span key={link.id} className="launcher-btn launcher-btn--icon" />
-          ))}
           <button type="button" className="launcher-btn launcher-btn--plugins">
             Plugins
           </button>
@@ -956,10 +1003,6 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
           data-tucked={pluginsHidden}
           style={at(pluginsRect.x, pluginsRect.y)}
         >
-          {cornerLinksShown &&
-            CORNER_LINKS.map((link) => (
-              <CommunityLink key={link.id} link={link} className="launcher-btn launcher-btn--icon launcher-btn--link" />
-            ))}
           {/* A toggle, like Replay: pressed while its drawer is open, and a press closes it again. */}
           <button
             type="button"

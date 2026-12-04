@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
+import type { InterfaceTheme } from '../components/ui/interfaceTheme';
 import type { EncounterModifierSelection, EncounterModifierTier } from '../core/encounters/encounterFactory';
 import { consolidateRetiredEncounterKinds, DUKE_KIND, LEGACY_DUKE_KIND } from '../encounters/catalog';
 import {
@@ -355,6 +356,14 @@ export interface PersistedSettings {
   prayerTooltipsEnabled: boolean;
   /** Hover labels on inventory slots ("Drink Prayer regeneration potion(4)"); off hides them. */
   itemTooltipsEnabled: boolean;
+  /** The interface palette (Settings → Interface → Theme): the warm stone, or black and white. */
+  interfaceTheme: InterfaceTheme;
+  /**
+   * Where the player dragged the session bar (the retry controls under the launcher row), as an
+   * offset from the slot the layout chose, in window pixels. 0, 0 = the chosen slot.
+   */
+  sessionBarOffsetX: number;
+  sessionBarOffsetY: number;
   /** Hover labels on a monster ("Attack TzKal-Zuk  (level-1400)"); off hides the label, not the target. */
   targetTooltipsEnabled: boolean;
   disabledShortcutHints: string[];
@@ -794,6 +803,9 @@ export const PERSISTED_SETTINGS_DEFAULTS: PersistedSettings = {
   prayerTooltipsEnabled: false,
   itemTooltipsEnabled: false,
   targetTooltipsEnabled: false,
+  interfaceTheme: 'classic',
+  sessionBarOffsetX: 0,
+  sessionBarOffsetY: 0,
   disabledShortcutHints: [],
   masterVolume: 0.1,
   sfxVolume: 0.1,
@@ -1074,6 +1086,16 @@ function normalizeGameResolution(value: unknown): GameResolutionSettings {
 }
 
 /**
+ * A stored theme nobody can render lands on the shipped palette rather than on an interface with
+ * no colours at all.
+ *
+ * Exported for tests; called only from `load()` in production.
+ */
+export function normalizeInterfaceTheme(value: unknown): InterfaceTheme {
+  return value === 'mono' ? 'mono' : 'classic';
+}
+
+/**
  * Fixed-layout scale is stored as a bare `'fit'`, `'stretch'` or a number, so
  * anything else in the blob — another string, a NaN, a negative — must land back
  * on the default rather than reach `fitFixedFrame` and collapse the frame to nothing.
@@ -1279,6 +1301,9 @@ const PersistedSettingsShape = {
   showShortcutHints: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.showShortcutHints),
   prayerTooltipsEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.prayerTooltipsEnabled),
   itemTooltipsEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.itemTooltipsEnabled),
+  interfaceTheme: z.unknown().transform(normalizeInterfaceTheme),
+  sessionBarOffsetX: boundedNumber(-4096, 4096, PERSISTED_SETTINGS_DEFAULTS.sessionBarOffsetX),
+  sessionBarOffsetY: boundedNumber(-4096, 4096, PERSISTED_SETTINGS_DEFAULTS.sessionBarOffsetY),
   targetTooltipsEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.targetTooltipsEnabled),
   disabledShortcutHints: z.array(z.string()).catch(PERSISTED_SETTINGS_DEFAULTS.disabledShortcutHints),
   masterVolume: boundedNumber(0, 1, PERSISTED_SETTINGS_DEFAULTS.masterVolume),

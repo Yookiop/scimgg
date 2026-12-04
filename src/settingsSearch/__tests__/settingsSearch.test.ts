@@ -337,7 +337,8 @@ describe('description and availability', () => {
 
   it('does not complete "theme" from every "them" in a description', () => {
     expect(E.some((entry) => /\bthem\b/.test(entry.description ?? ''))).toBe(true);
-    expect(search('theme', E)).toEqual([]);
+    // The only hit is the Theme row itself, by its title — never a description's "them".
+    expect(search('theme', E).map((result) => result.entry.title)).toEqual(['Theme']);
   });
 
   it('does not let a typo of a description-only word surface the row', () => {
