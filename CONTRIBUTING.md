@@ -9,7 +9,7 @@ privately as [SECURITY.md](./SECURITY.md) describes.
 ## The evidence standard
 
 **No mechanic without evidence.** Every attack pattern, tick timing, projectile delay, movement
-rule, damage formula, animation and sound in an encounter must trace back to a source you can cite.
+rule, damage formula or animation in an encounter must trace back to a source you can cite.
 Memory, intuition and "it felt right in game" are not evidence. A simulator exists to build muscle
 memory, and teaching a player the wrong timing does real harm.
 
@@ -23,7 +23,7 @@ In order of authority:
 2. **Jagex's own statements:** official posts, dev blogs, and replies from Jagex staff.
 3. **The [OSRS Wiki](https://oldschool.runescape.wiki/):** article text, infobox stats and formula
    pages. Its data is CC BY-NC-SA; see [License](#license).
-4. **The game cache:** ids, animation and graphic definitions, model and sound data. `npm run setup`
+4. **The game cache:** ids, animation and graphic definitions, and model data. `npm run setup`
    downloads a pinned copy.
 5. **Permissively licensed implementations**, used only to corroborate what the sources above
    show (see [Source rules](#source-rules)).
@@ -67,7 +67,7 @@ cover, use sources that need no access to the game's network traffic:
 - **The [OSRS Wiki](https://oldschool.runescape.wiki/)**: article text, infobox stats and formula
   pages
 - **Jagex staff statements**: official posts, dev blogs and replies
-- **The game cache**: ids, animation, graphic, model and sound definitions
+- **The game cache**: ids, animation, graphic and model definitions
 - **[RuneLite](https://github.com/runelite/runelite)** (BSD-2-Clause) for behavior the client
   shows, such as overlays, health bars and interface state
 
@@ -100,13 +100,11 @@ before you commit them.
   the original license notice.
 
 The full policy is in
-[`docs/agent-reference.md`](./docs/agent-reference.md#source-policy). The sound
-synthesizer is an example of the clean-room approach the policy expects:
-[`docs/architecture/audio-synth.md`](./docs/architecture/audio-synth.md).
+[`docs/agent-reference.md`](./docs/agent-reference.md#source-policy).
 
 ## Keep game assets and private data out of the repository
 
-- **Game assets** (sprites, sounds, fonts, models, renders) must not be committed, whether they come
+- **Game assets** (sprites, fonts, models, renders) must not be committed, whether they come
   from the cache or the Wiki. Generate them at setup instead: interface art is described by
   [`scripts/assets/sprite-manifest.json`](./scripts/assets/sprite-manifest.json), and
   [`scripts/setup.ts`](./scripts/setup.ts) builds everything into git-ignored paths.

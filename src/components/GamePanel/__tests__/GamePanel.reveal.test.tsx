@@ -10,9 +10,6 @@ import type {
   ReplayPresentationState,
 } from '../../../core/replayPresentation';
 import {
-  GAMEPANEL_AUDIO_ID,
-  GAMEPANEL_AUDIO_IDS,
-  GAMEPANEL_AUDIO_LABELS,
   GAMEPANEL_KEYBINDS_CAMERA_ID,
   GAMEPANEL_KEYBINDS_ID,
   GAMEPANEL_KEYBINDS_PLUGINS_ID,
@@ -22,7 +19,6 @@ import { createEmptyInventory } from '../../../types/inventory';
 import { ContextMenuProvider } from '../../ContextMenu';
 import {
   getRevealAvailability,
-  REVEAL_REPLAY_AUDIO_REASON,
   REVEAL_REPLAY_REASON,
   REVEAL_UNKNOWN_REASON,
   type RevealStatus,
@@ -169,10 +165,10 @@ describe('GamePanel as a reveal destination', () => {
     expect(categoryTab('Panel')).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('switches page and group when already on the wrench tab, and back to Panel for the Panel id', () => {
+  it('switches group when already on the wrench tab, and back to Panel for the Panel id', () => {
     renderPanel();
     fireEvent.click(settingsTab());
-    expect(keybindingsPage()).toHaveAttribute('aria-pressed', 'false');
+    expect(keybindingsPage()).toHaveAttribute('aria-pressed', 'true');
 
     reveal(GAMEPANEL_KEYBINDS_CAMERA_ID);
     expect(categoryTab('Camera')).toHaveAttribute('aria-selected', 'true');
@@ -205,20 +201,17 @@ describe('GamePanel as a reveal destination', () => {
     expect(onActiveTabChange).toHaveBeenCalledWith('settings');
   });
 
-  it.each([
-    GAMEPANEL_KEYBINDS_CAMERA_ID,
-    GAMEPANEL_AUDIO_ID,
-  ])('reopens the same closed Modern settings tab for %s', (id) => {
+  it('reopens the same closed Modern settings tab for GAMEPANEL_KEYBINDS_CAMERA_ID', () => {
     const { container } = renderPanel();
     fireEvent.click(settingsTab());
     fireEvent.click(settingsTab());
     expect(container.querySelector('[data-tutorial="game-panel"]')).toBeNull();
 
-    expect(reveal(id)).toEqual({ ok: true });
+    expect(reveal(GAMEPANEL_KEYBINDS_CAMERA_ID)).toEqual({ ok: true });
 
     expect(container.querySelector('[data-tutorial="game-panel"]')).not.toBeNull();
     expect(settingsTab()).toHaveAttribute('aria-pressed', 'true');
-    expect(document.querySelector(`[data-search-id="${id}"]`)).not.toBeNull();
+    expect(document.querySelector(`[data-search-id="${GAMEPANEL_KEYBINDS_CAMERA_ID}"]`)).not.toBeNull();
   });
 
   it('opens a closed Mobile side panel', () => {
@@ -260,111 +253,6 @@ describe('GamePanel as a reveal destination', () => {
       renderPanel({ activeTab: 'prayer' });
       expect(reveal(GAMEPANEL_KEYBINDS_ID)).toEqual(blocked);
       expect(screen.getByRole('button', { name: /^Prayer/ })).toHaveAttribute('aria-pressed', 'true');
-    });
-  });
-});
-
-describe('GamePanel Audio page as a reveal destination', () => {
-  const audioPage = () => screen.queryByRole('button', { name: 'Audio' });
-  const anchor = (id: string) => document.querySelector<HTMLElement>(`[data-search-id="${id}"]`);
-  const controls = Object.entries(GAMEPANEL_AUDIO_IDS) as [keyof typeof GAMEPANEL_AUDIO_IDS, string][];
-
-  it('anchors the page and each control under its id, named by its visible label', () => {
-    renderPanel();
-    fireEvent.click(settingsTab());
-    expect(anchor(GAMEPANEL_AUDIO_ID)).not.toBeNull();
-    for (const [key, id] of controls) {
-      const control = anchor(id);
-      expect(control, id).not.toBeNull();
-      expect(control?.textContent, id).toContain(GAMEPANEL_AUDIO_LABELS[key]);
-    }
-  });
-
-  it('opens the wrench tab on Audio from any tab, and from the Keybindings page', async () => {
-    renderPanel();
-    expect(reveal(GAMEPANEL_AUDIO_ID)).toEqual({ ok: true });
-    expect(settingsTab()).toHaveAttribute('aria-pressed', 'true');
-    expect(audioPage()).toHaveAttribute('aria-pressed', 'true');
-    await waitFor(() => expect(anchor(GAMEPANEL_AUDIO_ID)?.dataset.revealHighlight).toBe('on'));
-
-    fireEvent.click(keybindingsPage() as HTMLElement);
-    reveal(GAMEPANEL_AUDIO_IDS.areaVolume);
-    expect(audioPage()).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  it.each(controls)('marks the %s control itself, not the page', async (_key, id) => {
-    renderPanel();
-    reveal(id);
-    await waitFor(() => expect(anchor(id)?.dataset.revealHighlight).toBe('on'));
-    expect(anchor(GAMEPANEL_AUDIO_ID)?.dataset.revealHighlight).toBeUndefined();
-  });
-
-  it('changes no setting and moves no focus', () => {
-    const onVolumeChange = vi.fn();
-    const onMuteWhenUnfocusedChange = vi.fn();
-    renderPanel({ onVolumeChange, onMuteWhenUnfocusedChange });
-    const before = document.activeElement;
-    reveal(GAMEPANEL_AUDIO_IDS.muteWhenUnfocused);
-    expect(document.activeElement).toBe(before);
-    expect(onVolumeChange).not.toHaveBeenCalled();
-    expect(onMuteWhenUnfocusedChange).not.toHaveBeenCalled();
-  });
-
-  it('opens a closed Mobile side panel on Audio', () => {
-    const { container } = renderPanel({
-      clientLayoutMode: 'mobile',
-      mobileFrame: defaultOsmFrame({ width: 844, height: 390 }, { top: 0, right: 0, bottom: 0, left: 0 }),
-      viewportWidth: 844,
-      viewportHeight: 390,
-    });
-    const rail = container.querySelector('[data-tutorial="tab-bar"]') as HTMLElement;
-    fireEvent.click(within(rail).getByRole('button', { name: /^Inventory/ }));
-    expect(container.querySelector('[data-tutorial="game-panel"]')).toBeNull();
-
-    reveal(GAMEPANEL_AUDIO_IDS.masterVolume);
-
-    expect(container.querySelector('[data-tutorial="game-panel"]')).not.toBeNull();
-    expect(audioPage()).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  describe('while a replay owns the panel', () => {
-    it('refuses with the Audio reason when the replay shows another tab, changing nothing', () => {
-      const onActiveTabChange = vi.fn();
-      renderPanel({ replayActiveTab: 'prayer', onActiveTabChange }, replayPresentation('prayer'));
-      const blocked = { ok: false, reason: REVEAL_REPLAY_AUDIO_REASON };
-      expect(getRevealAvailability(GAMEPANEL_AUDIO_IDS.sfxVolume)).toEqual(blocked);
-      expect(reveal(GAMEPANEL_AUDIO_ID)).toEqual(blocked);
-      expect(onActiveTabChange).not.toHaveBeenCalled();
-      expect(screen.getByRole('button', { name: /^Prayer/ })).toHaveAttribute('aria-pressed', 'true');
-    });
-
-    it('refuses while the replay shows the Keybindings page', () => {
-      renderPanel({ replayActiveTab: 'settings' }, replayPresentation('settings', { settingsSubTab: 'keybinds' }));
-      expect(reveal(GAMEPANEL_AUDIO_IDS.masterVolume)).toEqual({ ok: false, reason: REVEAL_REPLAY_AUDIO_REASON });
-      expect(keybindingsPage()).toHaveAttribute('aria-pressed', 'true');
-    });
-
-    it('refuses Audio while the recording has its Modern settings panel closed', () => {
-      renderPanel(
-        { replayActiveTab: 'settings' },
-        replayPresentation('settings', { settingsSubTab: 'audio', modernPanelOpen: false }),
-      );
-      expect(reveal(GAMEPANEL_AUDIO_IDS.masterVolume)).toEqual({ ok: false, reason: REVEAL_REPLAY_AUDIO_REASON });
-      expect(anchor(GAMEPANEL_AUDIO_ID)).toBeNull();
-      expect(settingsTab()).toHaveAttribute('aria-pressed', 'false');
-    });
-
-    it('marks a control the replay is already showing, whose volumes stay the viewer’s, without navigating', async () => {
-      const onActiveTabChange = vi.fn();
-      renderPanel(
-        { replayActiveTab: 'settings', onActiveTabChange },
-        replayPresentation('settings', { settingsSubTab: 'audio' }),
-      );
-      expect(reveal(GAMEPANEL_AUDIO_IDS.sfxVolume)).toEqual({ ok: true });
-      await waitFor(() => expect(anchor(GAMEPANEL_AUDIO_IDS.sfxVolume)?.dataset.revealHighlight).toBe('on'));
-      expect(onActiveTabChange).not.toHaveBeenCalled();
-      // The keybind editor stays out of reach: the replay keeps it read-only.
-      expect(getRevealAvailability(GAMEPANEL_KEYBINDS_ID)).toEqual({ ok: false, reason: REVEAL_REPLAY_REASON });
     });
   });
 });

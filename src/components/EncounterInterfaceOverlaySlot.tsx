@@ -3,7 +3,6 @@ import { type ComponentType, useContext, useMemo, useSyncExternalStore } from 'r
 import { useTickProgressStore } from '../contexts/TickProgressContext';
 import type { EncounterSnapshot } from '../core/encounters/snapshot';
 import type { InterfacePress } from '../core/encounters/types';
-import type { EmittableGameEvent } from '../core/events/TickEvents';
 import {
   type EncounterInterfaceOverlayProps,
   encounterPresentationModuleForKind,
@@ -27,8 +26,6 @@ export interface EncounterInterfaceOverlaySlotProps {
   readonly onClick: (interfaceId: string, component: number, cycle: number) => boolean;
   /** The player's presses on the interface, handed to the overlay (`EncounterInterfaceOverlayProps.presses`). */
   readonly presses?: readonly InterfacePress[];
-  /** Plays the overlay's own sounds (`EncounterInterfaceOverlayProps.onSounds`). */
-  readonly onSounds?: (events: readonly EmittableGameEvent[]) => void;
   /**
    * Overrides the scale the overlay draws at. Left out, it is the game interface scale (see {@link EncounterInterfaceOverlaySlot}); the UI harness, which mounts the slot outside the game's tree, passes the one the game panel shows.
    */
@@ -68,7 +65,6 @@ function MountedOverlay({
   currentTick,
   onClick,
   presses,
-  onSounds,
   scale: givenScale,
   viewSize,
   clearArea,
@@ -117,7 +113,6 @@ function MountedOverlay({
           models={models ?? null}
           presses={presses ?? NO_PRESSES}
           onClick={press}
-          onSounds={onSounds}
         />
       </div>
     </div>

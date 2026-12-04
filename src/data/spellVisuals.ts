@@ -80,8 +80,8 @@ function ancientSpell(
 // and cast animation are RuneLite gameval names (SpotanimID/AnimationID, BSD-2; exact lines in
 // docs/research/player-spell-visual-coverage.md#source-index), not per-spell captures. Geometry and
 // timing are the shared `standardSpell` model above, not measured per spell. Sounds are NOT verified:
-// every standard spell plays one generic cast sound (`ATTACK_KIND_SOUNDS`, coreAudioRules.ts) and no
-// spell-specific cast or impact sound.
+// every standard spell plays one generic cast sound and no
+// spell-specific cast or impact sound in the game.
 export const SPELL_VISUALS = {
   // Strike: HUMAN_CASTSTRIKE_STAFF (1162) and WINDSTRIKE_CASTING/_TRAVEL/_IMPACT-style names. No capture.
   'Wind Strike': standardSpell(1162, [90, 91, 92]),

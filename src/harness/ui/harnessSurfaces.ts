@@ -29,11 +29,6 @@ export interface HarnessSurfaceEntry {
 }
 
 const css = (selector: string) => () => document.querySelector(selector);
-/** An element whose own text is `text`, for the debug overlays, which carry no class of their own. */
-const text = (value: string) => () =>
-  Array.from(document.querySelectorAll('div, span')).find(
-    (element) => element.childElementCount === 0 && element.textContent === value,
-  ) ?? null;
 
 /** The desktop top chrome's panes: it shows one at a time. */
 const PANES = ['menu', 'practice', 'actions'] as const;
@@ -104,7 +99,6 @@ export const HARNESS_SURFACES = {
   // Debug overlays, from their settings.
   fps: { kind: 'live', find: css('.fps-overlay') },
   'tick-timing': { kind: 'live', find: css('[aria-label="Tick timing sparkline"]') },
-  'sound-debug': { kind: 'live', find: text('Sound Debug') },
   'modifier-keys': { kind: 'live', find: css('[data-modifier]') },
 
   // The Mobile layout and its own chrome. A modal opened after `mobile` takes its sheet form.

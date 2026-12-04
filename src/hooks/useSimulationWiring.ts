@@ -9,7 +9,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { AudioEngine, EventAudioPlayer, FrameSoundTracker } from '../audio';
 import type { PrayerFlickInputKind } from '../components/prayerFlick';
 import { prayerFlickTimeline } from '../components/prayerFlickTimeline';
 import type { ReplayExportAction } from '../components/ReplayControls';
@@ -23,8 +22,6 @@ import type {
   EquipmentClickSlot,
   InterfacePress,
 } from '../core/encounters/types';
-import type { EmittableGameEvent } from '../core/events/TickEvents';
-import type { GameEvent } from '../core/events/types';
 import type { PendingInputOp } from '../core/inputOps';
 import { interfacePressesIn } from '../core/interfacePresses';
 import { type PrayerInputState, type QueuedPrayerAction, resolvePrayerActions } from '../core/prayerInput';
@@ -118,9 +115,6 @@ interface UseSimulationWiringParams {
   readonly fightStartCountdownTicks: number | null;
   /** The intro animation's remaining time, for the countdown to end with it; see useFightStartCountdown. */
   readonly getIntroAnimationRemainingMs?: (expectedSpeedMultiplier: number) => number | null | undefined;
-  audioEngine: AudioEngine;
-  eventAudioPlayerRef: MutableRefObject<EventAudioPlayer>;
-  frameSoundTrackerRef: MutableRefObject<FrameSoundTracker>;
   getEncounterEquipment: (encounterKind: string) => PlayerEquipment;
   getEncounterInventory: (encounterKind: string) => Inventory;
   getEncounterSupplies: (encounterKind: string) => CombatSupplies;
@@ -251,16 +245,6 @@ interface StartPreparationSession {
    * (the setup stays editable at tick 0), and a walk it later withdraws still starts where it got to.
    */
   offered: boolean;
-}
-
-/** What decides whether live audio is held, short of whether the engine can run. */
-interface LiveAudioHoldInputs {
-  /** Replay playback owns the audio; the live hold lets go of it. */
-  readonly replayMode: boolean;
-  /** The live tick loop would run if nothing held it: auto-advance on, loaded, past the intro and countdown. */
-  readonly loopEnabled: boolean;
-  /** Focus suspension or a covering modal. */
-  readonly held: boolean;
 }
 
 /** The loadout a fresh run starts with. */
@@ -403,8 +387,6 @@ export interface UseSimulationWiringReturn {
   handleInterfaceClick: (interfaceId: string, component: number, cycle: number) => boolean;
   /** The player's interface presses the overlay answers: this run's while playing, the recording's in replay. */
   interfacePresses: readonly InterfacePress[];
-  /** Plays an encounter overlay's own sounds through the event audio, at the displayed tick. */
-  handleInterfaceSounds: (events: readonly EmittableGameEvent[]) => void;
   handleIntroComplete: () => void;
   /** The start-of-fight countdown to show, or null; actual release follows the deadline and intro. */
   fightStartCountdown: FightStartCountdownDescriptor | null;
@@ -493,9 +475,6 @@ export function useSimulationWiring({
   replayPracticeHeld,
   fightStartCountdownTicks,
   getIntroAnimationRemainingMs,
-  audioEngine,
-  eventAudioPlayerRef,
-  frameSoundTrackerRef,
   getEncounterEquipment,
   getEncounterInventory,
   getEncounterSupplies,
@@ -534,11 +513,6 @@ export function useSimulationWiring({
     },
     [],
   );
-  /**
-   * Whether live audio is paused for a hold (focus suspension, a covering modal or a 3D view that
-   * cannot draw), so only the hold's own pause is ever resumed, once no hold applies.
-   */
-  const liveHoldAudioPausedRef = useRef(false);
   const [engine, setEngine] = useState<SimulationEngine>(
     () => new SimulationEngine({ encounter: new LobbyEncounter(), stats: playerConfig.stats }),
   );
@@ -951,17 +925,13 @@ export function useSimulationWiring({
 
   /**
    * Everything that must be torn down when the app stops showing a replay, whichever way it
-   * leaves. Playback drives the audio engine and the sound/event trackers directly, so a route
-   * out of replay that skips this carries the replay's queued audio into live play.
+   * leaves, so a route out of replay does not carry the replay's queued presentation into live play.
    */
   const resetReplayPresentation = (): void => {
     resetInstantInventoryPreview();
     resetPrayerPreview();
     resetInputPresentation();
     prayerFlickTimeline.reset();
-    audioEngine.stopAll();
-    frameSoundTrackerRef.current.reset();
-    eventAudioPlayerRef.current.reset();
   };
 
   const replay = useReplay({
@@ -1035,8 +1005,6 @@ export function useSimulationWiring({
       resetInputPresentation();
       inputLagBufferRef.current.clear();
       prayerFlickTimeline.reset();
-      audioEngine.stopAll();
-      eventAudioPlayerRef.current.reset();
     },
     onExitReplay: () => {
       resetReplayPresentation();
@@ -1061,19 +1029,10 @@ export function useSimulationWiring({
       resetPrayerPreview();
       resetInputPresentation();
       prayerFlickTimeline.reset();
-      audioEngine.stopAll();
-      frameSoundTrackerRef.current.reset();
-      eventAudioPlayerRef.current.reset();
     },
-    onPause: () => {
-      audioEngine.pausePlayback();
-    },
-    onResume: () => {
-      audioEngine.resumePlayback();
-    },
-    onPlaybackEnd: () => {
-      eventAudioPlayerRef.current.finishReplay(speedMultiplierRef.current);
-    },
+    onPause: () => {},
+    onResume: () => {},
+    onPlaybackEnd: () => {},
   });
 
   const replayPlayerConfig = useMemo(
@@ -1275,53 +1234,17 @@ export function useSimulationWiring({
     if (engineCanRun(schedule.engine)) activateLiveTickSchedule(schedule, animationFrames.clock.now());
   }, [activateLiveTickSchedule, dropStartPreparation]);
 
-  const resumeHeldLiveAudio = useCallback(() => {
-    if (!liveHoldAudioPausedRef.current) return;
-    liveHoldAudioPausedRef.current = false;
-    audioEngine.resumePlayback();
-  }, [audioEngine]);
-
-  /** The live audio hold's inputs as last synced, for the re-checks a same-engine change makes. */
-  const liveAudioHoldInputsRef = useRef<LiveAudioHoldInputs>({ replayMode: false, loopEnabled: false, held: false });
-
-  /**
-   * Bring live audio in line with the holds. Only a running fight's audio follows them: a fight that
-   * is not running (paused by the user, held by a tutorial, in its intro, still loading) keeps its
-   * audio as it is, both when a hold starts and when it ends, so audio a hold paused stays paused
-   * until the fight runs again. Called whenever any of that changes: by the effect below for what a
-   * render publishes, and directly by the same-engine changes it cannot see (a tutorial hold, a reset).
-   */
-  const syncLiveAudioHold = useCallback(
-    (inputs: LiveAudioHoldInputs, engine: SimulationEngine): void => {
-      liveAudioHoldInputsRef.current = inputs;
-      if (inputs.replayMode) {
-        liveHoldAudioPausedRef.current = false;
-        return;
-      }
-      if (!inputs.loopEnabled || !engineCanRun(engine)) return;
-      if (inputs.held) {
-        if (!liveHoldAudioPausedRef.current) audioEngine.pausePlayback();
-        liveHoldAudioPausedRef.current = true;
-      } else {
-        resumeHeldLiveAudio();
-      }
-    },
-    [audioEngine, resumeHeldLiveAudio],
-  );
-
   /**
    * Set the tutorial hold. Every tutorial pause and resume goes through here, not the engine, so
-   * the running tick freezes, or resumes, at the moment it changes rather than on the next frame,
-   * and live audio follows a fight that a released hold has set running under another hold.
+   * the running tick freezes, or resumes, at the moment it changes rather than on the next frame.
    */
   const setTutorialPaused = useCallback(
     (paused: boolean): void => {
       engineRef.current.setTutorialPaused(paused);
       const schedule = liveTickScheduleRef.current;
       if (schedule) syncLiveTickSchedule(schedule, animationFrames.clock.now());
-      syncLiveAudioHold(liveAudioHoldInputsRef.current, engineRef.current);
     },
-    [syncLiveTickSchedule, syncLiveAudioHold],
+    [syncLiveTickSchedule],
   );
 
   // Dev console helper: `window.dumpInventory()` prints the live inventory +
@@ -1515,38 +1438,6 @@ export function useSimulationWiring({
       setFightStartPresentation('entry');
     }
   }, [sceneState, sceneReady, setSceneState, startFightStartCountdown, cancelFightStartCountdown]);
-
-  useEffect(() => {
-    syncLiveAudioHold(
-      {
-        replayMode: replay.replayMode,
-        loopEnabled:
-          autoAdvance &&
-          isFullyLoaded &&
-          !simulationState.introActive &&
-          !fightStartCountdown.holding &&
-          !(rendererType === 'webgl' && !isSceneReady),
-        // Restoration uses the same balanced live hold as focus and modals. Replay pause remains
-        // transport-owned, so a refused takeover leaves playback paused rather than resuming it.
-        held: focusPaused || modalPaused || graphicsHeld || replay.replayPractice.busy,
-      },
-      engine,
-    );
-  }, [
-    syncLiveAudioHold,
-    focusPaused,
-    modalPaused,
-    graphicsHeld,
-    autoAdvance,
-    isFullyLoaded,
-    simulationState.introActive,
-    fightStartCountdown.holding,
-    rendererType,
-    isSceneReady,
-    engine,
-    replay.replayMode,
-    replay.replayPractice.busy,
-  ]);
 
   /** One positioning step: arrived inputs, then the walk toward the current move target. */
   const stepStartPreparation = useCallback((session: StartPreparationSession, callbackMs: number): void => {
@@ -1781,7 +1672,6 @@ export function useSimulationWiring({
           nextTickBoundaryRef.current = schedule.boundaryMs;
 
           const workStartMs = performance.now();
-          resumeHeldLiveAudio();
           // Deliver player inputs that reached the server before this tick actually ran,
           // then read the move target and advance.
           inputLagBufferRef.current.flush(ranAtMs);
@@ -1855,7 +1745,6 @@ export function useSimulationWiring({
     autoAdvance,
     modalPaused,
     graphicsHeld,
-    resumeHeldLiveAudio,
     speedMultiplier,
     isFullyLoaded,
     isSceneReady,
@@ -1893,8 +1782,8 @@ export function useSimulationWiring({
   };
 
   /**
-   * Start a fresh run on the current engine with `loadout`: pending inputs, previews and audio
-   * dropped, a new recording, and the live tick restarted from now. `configure` runs on the reset
+   * Start a fresh run on the current engine with `loadout`: pending inputs and previews dropped,
+   * a new recording, and the live tick restarted from now. `configure` runs on the reset
    * engine before the recording starts, so the run config the replay keeps includes what it sets.
    * `keepWornEquipment` carries the gear worn now into the new run (see {@link carriedRunLoadout}).
    * `freshEngine` may return an engine to run it on instead (see `createRestartEngine`), which is
@@ -1911,11 +1800,6 @@ export function useSimulationWiring({
     tickTimingRef.current.reset();
     inputLagBufferRef.current.clear();
     prayerFlickTimeline.reset();
-    eventAudioPlayerRef.current.reset();
-    frameSoundTrackerRef.current.reset();
-    audioEngine.stopAll();
-    // That lifted any hold's pause too; the hold is re-applied to the new run below.
-    liveHoldAudioPausedRef.current = false;
     // Read before the reset, which replaces the run whose gear this is.
     const worn = keepWornEquipment ? engineRef.current.getState().playerEquipment : null;
     const fresh = freshEngine?.() ?? null;
@@ -1970,7 +1854,6 @@ export function useSimulationWiring({
     setTargetTile(newPos);
     targetTileRef.current = newPos;
     replay.resetReplay();
-    syncLiveAudioHold(liveAudioHoldInputsRef.current, engineRef.current);
   };
 
   /** Restart the scene's run with its stored loadout; false when the intro forbids it. */
@@ -2307,14 +2190,6 @@ export function useSimulationWiring({
   );
   const interfacePresses = recordedInterfacePresses ?? liveInterfacePresses;
 
-  const handleInterfaceSounds = (events: readonly EmittableGameEvent[]): void => {
-    const shown = replay.replayMode ? replay.displayState : simulationState;
-    eventAudioPlayerRef.current.onEvents(
-      events.map((event) => ({ ...event, tick: shown.currentTick, eventId: 0 }) as GameEvent),
-      shown.playerPosition,
-    );
-  };
-
   const handleEquipFromInventory = (inventoryIndex: number) => {
     if (replay.replayMode) return null;
     const currentEngine = engineRef.current;
@@ -2567,7 +2442,6 @@ export function useSimulationWiring({
     handleEquipmentSlotClick,
     handleInterfaceClick,
     interfacePresses,
-    handleInterfaceSounds,
     handleIntroComplete,
     fightStartCountdown: fightStartCountdown.descriptor,
     fightStartCountdownActive: fightStartCountdown.active,

@@ -63,7 +63,6 @@ import {
   VENTS,
   WARDEN_TILE,
 } from './arena';
-import { emitDukeAudio } from './audioCues';
 import {
   DUKE_ENRAGED_VENT_ACTIVE_TICKS,
   DUKE_FIRST_ATTACK_DELAY_TICKS,
@@ -85,6 +84,7 @@ import {
   DUKE_WAKE_AFTER_FEED_TICKS,
 } from './constants';
 import { BILE_HP, DUKE_CONTROLS, dukeStartHp, ENRAGE_HP, ORB_HP, VENTS_HP } from './controls';
+import { emitDukeCue } from './cues';
 import type {
   DukeDoorEyes,
   DukePose,
@@ -486,7 +486,7 @@ export class DukeEncounter implements Encounter {
   private emitDueDefeatCue(ctx: EncounterContext): void {
     if (this.defeatCueTick !== ctx.tick) return;
     this.defeatCueTick = null;
-    emitDukeAudio(ctx.tickEvents, 'defeat', DUKE_CENTER_TILE);
+    emitDukeCue(ctx.tickEvents, 'defeat', DUKE_CENTER_TILE);
   }
 
   /**
@@ -528,7 +528,7 @@ export class DukeEncounter implements Encounter {
         if (ctx.tick === impactTick - DUKE_GAZE_HIT_DELAY_TICKS) {
           const covered = tiles.some((tile) => sameTile(ctx.playerPos, tile));
           this.hazards[index] = { ...hazard, missed: covered };
-          emitDukeAudio(ctx.tickEvents, covered ? 'gazeAvoided' : 'gazeFailed');
+          emitDukeCue(ctx.tickEvents, covered ? 'gazeAvoided' : 'gazeFailed');
           message(
             ctx,
             covered ? "You manage to avoid Duke Sucellus' gaze." : "You failed to avoid Duke Sucellus' gaze.",
@@ -567,7 +567,7 @@ export class DukeEncounter implements Encounter {
         if (accurate) {
           // A connecting zero still disqualifies a perfect kill.
           this.perfectKillEligible = false;
-          emitDukeAudio(ctx.tickEvents, 'magic');
+          emitDukeCue(ctx.tickEvents, 'magic');
           // 20261127-002024-Duke-Sucellus_1.jsonl:8637 attaches graphic 2435 to the player.
           emitEncounterVisual(ctx.tickEvents, {
             animations: [],
@@ -580,7 +580,7 @@ export class DukeEncounter implements Encounter {
         continue;
       }
       if (kind === 'slam') {
-        emitDukeAudio(ctx.tickEvents, kind);
+        emitDukeCue(ctx.tickEvents, kind);
         if (tiles.some((tile) => sameTile(ctx.playerPos, tile))) {
           damages.push({
             ...SLAM_DAMAGE,
@@ -592,13 +592,13 @@ export class DukeEncounter implements Encounter {
     if (onBilePool) damages.push(HAZARD_DAMAGE.bile);
     for (const { tiles, landingTick, impactTick, expiresTick } of ventClouds.values()) {
       if (ctx.tick === landingTick) {
-        emitDukeAudio(ctx.tickEvents, 'vent', tiles[4]);
+        emitDukeCue(ctx.tickEvents, 'vent', tiles[4]);
       } else if (
         ctx.tick >= impactTick &&
         ctx.tick < expiresTick &&
         (ctx.tick - impactTick) % DUKE_VENT_SMOKE_CYCLE_TICKS === 0
       ) {
-        emitDukeAudio(ctx.tickEvents, 'ventIdle', tiles[4]);
+        emitDukeCue(ctx.tickEvents, 'ventIdle', tiles[4]);
         // 20261127-022231-Duke-Sucellus_7.jsonl:5529–5607. Only the smoke pulses hit.
         if (tiles.some((tile) => sameTile(ctx.playerPos, tile))) damages.push(HAZARD_DAMAGE.vent);
       }
@@ -648,7 +648,7 @@ export class DukeEncounter implements Encounter {
     plan.poisonToleranceFilled += amount;
     duke.healthBarVitals = { hp: plan.poisonToleranceFilled, maxHp: DUKE_POISON_TOLERANCE };
     ctx.tickEvents.emit({ type: 'hitsplat_spawned', targetId: duke.id, amount, hitsplatType: 'poison' });
-    emitDukeAudio(ctx.tickEvents, 'feed');
+    emitDukeCue(ctx.tickEvents, 'feed');
     if (plan.poisonToleranceFilled === DUKE_POISON_TOLERANCE) {
       plan.openingAttackTick = ctx.tick + DUKE_WAKE_AFTER_FEED_TICKS + DUKE_FIRST_ATTACK_DELAY_TICKS;
     }
@@ -659,7 +659,7 @@ export class DukeEncounter implements Encounter {
     this.lastIncomingHitTick = info.tick;
     // One cue per tick with any splat on Duke, zeros included: all 299 such ticks in the server
     // dumps, e.g. duke-awakened-packet-data-2.txt:1256–1268 (three zeros).
-    emitDukeAudio(tickEvents, 'dukeHit', DUKE_CENTER_TILE);
+    emitDukeCue(tickEvents, 'dukeHit', DUKE_CENTER_TILE);
   }
 
   processNpcTick(actor: NpcActor, ctx: EncounterContext, mechanics: Partial<MechanicsConfig>): EncounterTickResult {
@@ -672,7 +672,7 @@ export class DukeEncounter implements Encounter {
       // The door eyes play their wake animation on the same tick (duke-awakened-packet-data-2.txt:426–441).
       this.doorEyes = { wakeTick };
       this.playPose(ctx.tickEvents, wakeTick, 'wake');
-      emitDukeAudio(ctx.tickEvents, 'wake', DUKE_CENTER_TILE);
+      emitDukeCue(ctx.tickEvents, 'wake', DUKE_CENTER_TILE);
       // duke-awakened-packet-data-2.txt:420 and -1(incomplete).txt:1361, on the wake tick.
       ctx.tickEvents.emit({
         type: 'game_message',
@@ -700,7 +700,7 @@ export class DukeEncounter implements Encounter {
       // https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Fight_overview
       this.schedule('gaze', COVER_TILES, ctx.tick + DUKE_GAZE_COVER_CHECK_TICKS + DUKE_GAZE_HIT_DELAY_TICKS);
       this.playPose(ctx.tickEvents, ctx.tick, 'gaze');
-      emitDukeAudio(ctx.tickEvents, 'gazeWindup', DUKE_CENTER_TILE);
+      emitDukeCue(ctx.tickEvents, 'gazeWindup', DUKE_CENTER_TILE);
       scheduleWardenAction(actor, ctx.tick, DUKE_GAZE_DURATION_TICKS);
       plan.autosSinceGaze = 0;
       // The first flare follows three basics after the first Gaze.
@@ -741,7 +741,7 @@ export class DukeEncounter implements Encounter {
             })),
           ],
         });
-        emitDukeAudio(ctx.tickEvents, 'slamWindup', DUKE_CENTER_TILE);
+        emitDukeCue(ctx.tickEvents, 'slamWindup', DUKE_CENTER_TILE);
         // The icicles chip the lane at windup, so an off-row melee chips no one; its shatter still
         // hits the front row two ticks later. None of the four captured off-row melees dealt either.
         if (!onLane) return { environmentalDamages: [] };
@@ -780,7 +780,7 @@ export class DukeEncounter implements Encounter {
               ]
             : [],
         });
-        emitDukeAudio(ctx.tickEvents, 'magicLaunch', DUKE_CENTER_TILE);
+        emitDukeCue(ctx.tickEvents, 'magicLaunch', DUKE_CENTER_TILE);
       }
     }
     return { environmentalDamages: [] };
@@ -822,7 +822,7 @@ export class DukeEncounter implements Encounter {
       expiresTick: impactTick + activeTicks,
     });
     this.playPose(ctx.tickEvents, ctx.tick, 'fastMagic');
-    emitDukeAudio(ctx.tickEvents, 'ventLaunch', DUKE_CENTER_TILE);
+    emitDukeCue(ctx.tickEvents, 'ventLaunch', DUKE_CENTER_TILE);
     const firstOfFour = plan.flaresRemaining === 4;
     if (firstOfFour) message(ctx, 'Gas flares. Run south to bait the rest of the volley.');
     plan.flaresRemaining--;
@@ -845,7 +845,7 @@ export class DukeEncounter implements Encounter {
     this.playPose(ctx.tickEvents, ctx.tick, 'bile');
     // Duke's turn precedes the player's step, so this is the tile the spit is sent to.
     this.pose = { clip: 'bile', startTick: ctx.tick, target: [...ctx.playerPos] };
-    emitDukeAudio(ctx.tickEvents, 'bile', DUKE_CENTER_TILE);
+    emitDukeCue(ctx.tickEvents, 'bile', DUKE_CENTER_TILE);
     message(ctx, 'Bile is dripping onto the floor. Keep moving to leave the pools behind.');
   }
 
@@ -885,7 +885,7 @@ export class DukeEncounter implements Encounter {
         const soundTile: Coordinate = [previousTile[0] + (this.orb.eastbound ? 1 : -1), previousTile[1]];
         this.orb = null;
         this.orbBursts.push({ tick: ctx.tick, tile: previousTile });
-        emitDukeAudio(ctx.tickEvents, hit ? 'orbHit' : 'orbEnd', soundTile);
+        emitDukeCue(ctx.tickEvents, hit ? 'orbHit' : 'orbEnd', soundTile);
       }
       if (hit) {
         // 35 isolated nonlethal contacts span 25–27. See docs/encounters/duke-unverified.md.
@@ -898,7 +898,7 @@ export class DukeEncounter implements Encounter {
     const tile = orbSpawnTile(eastbound);
     this.orb = { startTick: ctx.tick, eastbound };
     this.orbBursts.push({ tick: ctx.tick, tile });
-    emitDukeAudio(ctx.tickEvents, 'orbSpawn', tile);
+    emitDukeCue(ctx.tickEvents, 'orbSpawn', tile);
     this.nextOrbTick = ctx.tick + ORB_PERIOD;
     this.nextOrbEastbound = null;
     this.nextOrbRoll = null;

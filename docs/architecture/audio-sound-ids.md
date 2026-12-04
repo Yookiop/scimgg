@@ -1,5 +1,10 @@
 # Sound-ID audit
 
+> **Removed in this fork.** Boss Simulator runs without audio, so nothing in this document is
+> implemented any more. It is kept as the sound-id research record that encounter notes and
+> `src/data/equipmentVerification.ts` cite as evidence.
+
+
 Sound ids in the event-audio rules ([`coreAudioRules.ts`](../../src/audio/coreAudioRules.ts),
 [`yamaAudioRules.ts`](../../src/audio/yamaAudioRules.ts), [`vardorvisAudioRules.ts`](../../src/audio/vardorvisAudioRules.ts)), checked against private gameplay captures
 (cited by file name). This is the canonical record of what is verified, what is a

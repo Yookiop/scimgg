@@ -3,13 +3,9 @@ import type { GridProps } from '../components/Grid';
 
 export type SettingsGridContextValue = Pick<
   GridProps,
-  | 'areaVolume'
   | 'brightness'
   | 'contrast'
   | 'gamePanelPosition'
-  | 'masterVolume'
-  | 'muteWhenUnfocused'
-  | 'onMuteWhenUnfocusedChange'
   | 'minimapPosition'
   | 'compactOrbsPosition'
   | 'infoboxPosition'
@@ -19,12 +15,10 @@ export type SettingsGridContextValue = Pick<
   | 'onCompactOrbsPositionChange'
   | 'onInfoboxPositionChange'
   | 'onUiScaleChange'
-  | 'onVolumeChange'
   | 'renderScale'
   | 'fpsCap'
   | 'rendererType'
   | 'saturation'
-  | 'sfxVolume'
   | 'showCoordinates'
   | 'showTickCounter'
   | 'showTickCounterInfobox'

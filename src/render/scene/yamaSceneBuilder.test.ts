@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AudioEngine, EventAudioPlayer, FrameSoundTracker } from '../../audio';
 import type { CacheManager } from '../../cache/CacheManager';
 import { resolveEncounterMapFootprint } from '../../core/encounters/mapFootprint';
 import { SimulationEngine } from '../../core/SimulationEngine';
@@ -107,13 +106,9 @@ describe('the yama_p3 scene', () => {
     scene.dispose();
 
     const encounterRenderConfig = { terrainMapSquare: { x: 1, y: 2 } };
-    const eventAudioPlayer = new EventAudioPlayer(new AudioEngine());
-    const frameSoundTracker = new FrameSoundTracker(new AudioEngine());
     const cacheManager = {} as CacheManager;
-    const passed = yamaScene({ encounterRenderConfig, eventAudioPlayer, frameSoundTracker, cacheManager });
+    const passed = yamaScene({ encounterRenderConfig, cacheManager });
     expect(passed['encounterRenderConfig']).toBe(encounterRenderConfig);
-    expect(passed['eventAudioPlayer']).toBe(eventAudioPlayer);
-    expect(passed['frameSoundTracker']).toBe(frameSoundTracker);
     expect(passed['groundItemLoaderSource']).toBe(cacheManager);
     passed.dispose();
   });

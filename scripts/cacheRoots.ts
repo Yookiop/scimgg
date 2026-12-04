@@ -13,7 +13,6 @@
  * and fails when one holds an id this walk does not reach, which is what keeps it from going
  * stale.
  */
-import { ALL_SOUND_IDS } from '../src/audio/soundNames';
 import { SPECIAL_ATTACK_REGISTRY } from '../src/core/combat/player/specialAttacks/registry';
 import { getEquipmentCatalog } from '../src/data/equipmentCatalog';
 import { getEquipmentCombatBaseId } from '../src/data/equipmentCombatFamilies';
@@ -26,7 +25,7 @@ import { WEAPON_ANIMATION_SETS, WEAPON_COMBAT_VISUALS } from '../src/data/weapon
 import { LOBBY_BOSS_NPCS, LOBBY_PORTALS } from '../src/encounters/lobby/metadata';
 import { ENCOUNTER_CORE_MODULES } from '../src/encounters/modules';
 import {
-  collectDeclaredLocFrameSoundSeqIds,
+  collectDeclaredLocSeqIds,
   collectDeclaredNpcSeqIds,
   collectDeclaredSpotAnimIds,
   DECLARED_RENDER_CONFIGS,
@@ -40,15 +39,6 @@ import type { CacheUsage } from './discoverCacheUsage';
 
 /** Cache indices the app reads models, config, sprites and maps from (`CacheManager` `LOADED_INDICES`). */
 export const APP_INDICES = [0, 1, 2, 5, 7, 8, 9, 22] as const;
-
-/**
- * Sound effects (index 4), which the runtime synth renders. Unlike the app indices, the trimmed
- * mirror keeps only the ids the app can play (`ALL_SOUND_IDS`), and the check fails if one is absent.
- */
-export const SOUND_EFFECT_INDEX = 4;
-
-/** Every index the trimmed mirror carries. */
-export const MIRROR_INDICES = [...APP_INDICES, SOUND_EFFECT_INDEX] as const;
 
 /** Archives of the config index (2) the app decodes at startup; must match `CacheManager`. */
 export const APP_CONFIG_ARCHIVES = [1, 3, 4, 6, 8, 9, 10, 12, 13, 34] as const;
@@ -68,8 +58,6 @@ export interface CacheRoots {
   /** Locs spawned at runtime rather than read from a map square's loc file. */
   readonly locs: Map<number, string>;
   readonly sprites: Map<number, string>;
-  /** Sound effect archives in index 4, one per sound id. */
-  readonly soundEffects: Map<number, string>;
   /** `"x,y"` of every map square the renderer loads, terrain-context ring included. */
   readonly mapSquares: Map<string, string>;
 }
@@ -87,7 +75,6 @@ export function collectCacheRoots(usage?: CacheUsage): CacheRoots {
     identKits: new Map(),
     locs: new Map(),
     sprites: new Map(),
-    soundEffects: new Map(),
     mapSquares: new Map(),
   };
   const add = (into: Map<number, string>, id: number | undefined, label: string): void => {
@@ -158,8 +145,6 @@ export function collectCacheRoots(usage?: CacheUsage): CacheRoots {
     }
   }
 
-  for (const id of ALL_SOUND_IDS) add(roots.soundEffects, id, 'ALL_SOUND_IDS');
-
   // Encounters, the thralls every scene loads, and the lobby.
   for (const [kind, config] of DECLARED_RENDER_CONFIGS) {
     const primary = config.primaryNpc;
@@ -175,7 +160,7 @@ export function collectCacheRoots(usage?: CacheUsage): CacheRoots {
   }
   for (const [seqId, label] of collectDeclaredNpcSeqIds()) add(roots.seqs, seqId, label);
   for (const [spotAnimId, label] of collectDeclaredSpotAnimIds()) add(roots.spotAnims, spotAnimId, label);
-  for (const [seqId, label] of collectDeclaredLocFrameSoundSeqIds()) add(roots.seqs, seqId, label);
+  for (const [seqId, label] of collectDeclaredLocSeqIds()) add(roots.seqs, seqId, label);
   for (const module of ENCOUNTER_CORE_MODULES) {
     const { mapSquare, mapSquareOffsets } = module.descriptor;
     addMapSquares(roots, mapSquare, mapSquareOffsets, `${module.kind} descriptor mapSquare`);

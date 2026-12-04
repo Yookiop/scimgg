@@ -307,11 +307,7 @@ const STEPS: SpotlightStep[] = [
         '<b>UI scale</b> sizes the game panel, minimap and orbs in the Resizable layouts, and <b>Fixed layout scale</b> sizes the Fixed client. The Mobile layout uses its own Interface scaling in Settings. <b>Auto-size interface and overlays</b> makes the menus, replay bar, panels and plugin overlays larger on bigger screens; untick it to keep them at 100%. Turn the plugin off for everything at 100%.',
     },
   },
-  pluginStep(
-    'Tick Audio Metronome',
-    'Plays a soft tick-tock on every game tick; untick <b>Alternate tick and tock</b> for a plain tick. Its <b>Volume</b> is set separately and also follows the master volume.',
-    'tickAudioMetronome',
-  ),
+
   pluginStep(
     'Tick Counter',
     'Counts game ticks in a repeating cycle, four ticks long by default. Show it in an infobox, above your head, or both.',

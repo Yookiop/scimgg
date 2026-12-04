@@ -1,8 +1,7 @@
-import type { ActorFrameState, FrameSoundTracker } from '../../audio/FrameSoundTracker';
 import type { LocWithType } from '../../cache/CacheManager';
 import { DUKE_KIND } from '../../encounters/catalog';
 import { COVER_TILES, PILLARS, square, VENTS, WARDEN_TILE } from '../../encounters/duke/arena';
-import { DUKE_GROUND_ICICLES, DUKE_ORB_NPC_ID, DUKE_SEQS, DUKE_SPOT_ANIMS } from '../../encounters/duke/constants';
+import { DUKE_GROUND_ICICLES, DUKE_ORB_NPC_ID, DUKE_SPOT_ANIMS } from '../../encounters/duke/constants';
 import { dukeDoorEyeAssetSpecs } from '../../encounters/duke/sceneObjects';
 import type { WardenHazardKind } from '../../encounters/duke/snapshot';
 import { DUKE_ASLEEP_NPC_ID, WARDEN_ID, WARDEN_SIZE } from '../../npcs/duke/duke';
@@ -86,23 +85,8 @@ export class DukeSceneCompositor extends SceneCompositor {
   /** The scene-object renderer whose door-eye bake finished; any other is still baking or replaced. */
   private doorEyesBakedFor: SceneObjectRenderer | null = null;
 
-  constructor(
-    private readonly getModelLoader?: () => ModelLoader | null,
-    frameSoundTracker?: FrameSoundTracker,
-  ) {
+  constructor(private readonly getModelLoader?: () => ModelLoader | null) {
     super();
-    if (frameSoundTracker) this.setFrameSoundTracker(frameSoundTracker);
-  }
-
-  protected override frameAudioStates(): ActorFrameState[] {
-    // Duke's combat sounds use captured cues. His sleep, the player's clips and the door eyes'
-    // wake and death (the render config's `locFrameSoundSeqIds`) use frame sounds.
-    const dukeId = this.actorRenderIdOf(WARDEN_ID);
-    return this.collectActorFrameStates().filter(({ actorId, seqId }) =>
-      actorId === dukeId
-        ? seqId === DUKE_SEQS.asleep
-        : !actorId.startsWith('spotanim:duke-') && !actorId.startsWith('spotanim:cue-'),
-    );
   }
 
   override build(ctx: RenderContext, projection: Projection2D, viewport: Viewport): RenderQueue {

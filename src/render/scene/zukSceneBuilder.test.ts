@@ -1,7 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AudioEngine } from '../../audio/AudioEngine';
-import { EventAudioPlayer } from '../../audio/EventAudioPlayer';
-import { FrameSoundTracker } from '../../audio/FrameSoundTracker';
 import { setArenaConfig, setDefaultArenaConfig } from '../../core/constants';
 import { type EncounterVisualEvent, isEncounterVisualEvent } from '../../core/events/encounterVisual';
 import type { GameEvent } from '../../core/events/types';
@@ -166,21 +163,12 @@ afterEach(() => {
   setDefaultArenaConfig({ bounds: null, walkableTiles: null, collisionMap: null });
 });
 
-async function frameAudio() {
-  const audio = new AudioEngine();
-  const play = vi.spyOn(audio, 'play').mockImplementation(() => {});
-  const tracker = new FrameSoundTracker(audio);
-  const update = vi.spyOn(tracker, 'update');
-  const silentSync = vi.spyOn(tracker, 'silentSync');
-  const reset = vi.spyOn(tracker, 'reset');
-  const scene = createZukSceneBuilder({ frameSoundTracker: tracker, encounterRenderConfig: ZUK_PRIMARY_RENDER_CONFIG });
+async function animationScene() {
+  const scene = createZukSceneBuilder({ encounterRenderConfig: ZUK_PRIMARY_RENDER_CONFIG });
   if (!(scene instanceof InfernoSceneCompositor)) expect.fail('Expected Inferno compositor');
   const { loader, animation, loadSequence } = assets();
   const sequence = loadSequence(ZUK_SEQS.zuk.attack);
   if (!sequence) expect.fail('Expected attack sequence');
-  sequence.frameSounds = new Map(
-    [0, 1, 2].map((frame) => [frame, [{ id: 9000 + frame, loops: 1, location: 0, retain: 0 }]]),
-  );
   const idle = new SeqType(ZUK_SEQS.zuk.idle, cacheInfo);
   idle.frameIds = [10];
   idle.frameLengths = [30];
@@ -237,7 +225,7 @@ async function frameAudio() {
       projection,
       { width: 800, height: 600, dpr: 1 },
     );
-  return { scene, tracker, play, update, silentSync, reset, draw, state, engine };
+  return { scene, draw, state, engine };
 }
 
 function loadEffectFixtures(
@@ -1013,8 +1001,8 @@ describe('Zuk scene builder', () => {
     false,
     true,
   ])('hands off historical Zuk aiming through the compositor (empty live frame: %s)', async (emptyLiveFrame) => {
-    const restored = await frameAudio();
-    const live = await frameAudio();
+    const restored = await animationScene();
+    const live = await animationScene();
     try {
       const { engine } = restored;
       engine.reset([40, 46]);
@@ -1080,7 +1068,7 @@ describe('Zuk scene builder', () => {
   });
 
   it('advances Inferno animation exactly once when restored history hands off 150 ms after GO', async () => {
-    const { engine, scene, draw, state } = await frameAudio();
+    const { engine, scene, draw, state } = await animationScene();
     try {
       const manager = scene['npcInstanceManager'];
       const event: EncounterVisualEvent = {
@@ -1125,8 +1113,8 @@ describe('Zuk scene builder', () => {
   });
 
   it('keeps a delayed Zuk attack in live cycle phase after restored history first initializes mid-tick', async () => {
-    const live = await frameAudio();
-    const restored = await frameAudio();
+    const live = await animationScene();
+    const restored = await animationScene();
     try {
       const tick = 1;
       // Emitted on tick T+1 and due one tick later, so the late-initialized history has no started
@@ -1156,7 +1144,7 @@ describe('Zuk scene builder', () => {
           frameDeltaMs: 150,
           timeline: { timelineKey: 'restored-inferno', paused: false, timeMs: cycle * 20 },
         });
-      const zuk = (setup: Awaited<ReturnType<typeof frameAudio>>) => {
+      const zuk = (setup: Awaited<ReturnType<typeof animationScene>>) => {
         const controller =
           setup.scene['npcInstanceManager']['instanceRegistry'].get(PRIMARY_NPC_ACTOR_ID)?.animController;
         if (!controller) expect.fail('Missing Zuk animation controller');
@@ -1186,7 +1174,7 @@ describe('Zuk scene builder', () => {
   });
 
   it('bounds repeated seek history reads and animation updates after indexing a long history', async () => {
-    const { scene, draw, state, play } = await frameAudio();
+    const { scene, draw, state } = await animationScene();
     let reads = 0;
     const frame = (tick: number): ReplayDisplayFrame => ({
       state: { ...state, currentTick: tick },
@@ -1216,7 +1204,6 @@ describe('Zuk scene builder', () => {
       expect(update.mock.calls.length).toBeLessThan(10);
     }
     expect(reads).toBe(0);
-    expect(play).not.toHaveBeenCalled();
     frames.push(frame(3000));
     seek(3000);
     expect(reads).toBe(1);
@@ -1232,7 +1219,7 @@ describe('Zuk scene builder', () => {
     false,
     true,
   ])('uses scene elevation for live and replay flight while leaving graphics unchanged: replay=%s', async (replay) => {
-    const { scene, draw, state } = await frameAudio();
+    const { scene, draw, state } = await animationScene();
     const source = [20, 20] as const;
     const emitted: EncounterVisualEvent = {
       type: 'encounter_visual',
@@ -1278,7 +1265,7 @@ describe('Zuk scene builder', () => {
   });
 
   it('restores actor-local animation age without pre-aging late spawns or destination corpses', async () => {
-    const { scene, draw, state } = await frameAudio();
+    const { scene, draw, state } = await animationScene();
     const manager = scene['npcInstanceManager'];
     const late = {
       ...makeSnapshot({ id: 'late', npcTypeId: 7705, position: [20, 20], size: 1 }),
@@ -1330,7 +1317,7 @@ describe('Zuk scene builder', () => {
   });
 
   it('reconstructs a still-active pruned corpse at exact age after same-tick history replacement', async () => {
-    const { scene, draw, state } = await frameAudio();
+    const { scene, draw, state } = await animationScene();
     const alive = {
       ...makeSnapshot({ id: 'healer', npcTypeId: 7705, position: [20, 20], size: 1 }),
       spawnTick: 0,
@@ -1360,7 +1347,7 @@ describe('Zuk scene builder', () => {
 
   it('reconstructs a pruned corpse from restored history exactly as replay does at the same cutoff', async () => {
     const corpses = async (restored: boolean) => {
-      const { scene, draw, state, engine } = await frameAudio();
+      const { scene, draw, state, engine } = await animationScene();
       const manager = scene['npcInstanceManager'];
       vi.spyOn(manager, 'getMaximumLoadedDeathDurationMs').mockReturnValue(6000);
       const reconstruct = vi.spyOn(manager, 'reconstructDyingInstance');
@@ -1397,7 +1384,7 @@ describe('Zuk scene builder', () => {
   });
 
   it('does not hand restored history to live until its effect assets have settled', async () => {
-    const { scene, draw, state, engine } = await frameAudio();
+    const { scene, draw, state, engine } = await animationScene();
     try {
       const renderer = scene['spotAnimRenderer'];
       const graphic = renderer['meshCache'].get(444);
@@ -1454,7 +1441,7 @@ describe('Zuk scene builder', () => {
   });
 
   it('keeps a live replacement actor ahead of an active historical corpse with the same id', async () => {
-    const { scene, draw, state } = await frameAudio();
+    const { scene, draw, state } = await animationScene();
     const first = {
       ...makeSnapshot({ id: 'healer', npcTypeId: 7705, position: [20, 20], size: 1 }),
       spawnTick: 0,
@@ -1483,7 +1470,7 @@ describe('Zuk scene builder', () => {
   });
 
   it('holds replay readiness only while a required NPC reconstruction load is unsettled', async () => {
-    const { scene, draw, state } = await frameAudio();
+    const { scene, draw, state } = await animationScene();
     const manager = scene['npcInstanceManager'];
     manager['typeRegistry'].delete(7705);
     let rejectPending: ((reason: Error) => void) | undefined;
@@ -1506,7 +1493,7 @@ describe('Zuk scene builder', () => {
   });
 
   it('retries a held history display only after effect and NPC loading complete', async () => {
-    const { scene, draw, state } = await frameAudio();
+    const { scene, draw, state } = await animationScene();
     const renderer = scene['spotAnimRenderer'];
     const manager = scene['npcInstanceManager'];
     const graphic = renderer['meshCache'].get(444);
@@ -1556,7 +1543,7 @@ describe('Zuk scene builder', () => {
   });
 
   it('clears base-owned effects when history identity changes at the same displayed tick', async () => {
-    const { scene, draw, state } = await frameAudio();
+    const { scene, draw, state } = await animationScene();
     const frames: ReplayDisplayFrame[] = [{ state, events: [] }];
     draw(0, { events: [], replayHistory: { frames, throughFrameIndex: 0 } });
     scene['spotAnimRenderer'].spawn({
@@ -1579,7 +1566,7 @@ describe('Zuk scene builder', () => {
     false,
     true,
   ])('removes the primary presentation alias when explicitly despawned and dying is %s', async (dying) => {
-    const { scene, draw, state } = await frameAudio();
+    const { scene, draw, state } = await animationScene();
     const manager = scene['npcInstanceManager'];
     const primary = {
       ...makeSnapshot({ id: ZUK_ACTOR_ID, npcTypeId: ZUK_NPC_ID, position: [28, 52], size: 7 }),
@@ -1604,7 +1591,7 @@ describe('Zuk scene builder', () => {
   });
 
   it('clears selected pruned corpses before syncing replacement actors', async () => {
-    const { scene, draw, state } = await frameAudio();
+    const { scene, draw, state } = await animationScene();
     const manager = scene['npcInstanceManager'];
     const selected = {
       ...makeSnapshot({ id: 'old-healer', npcTypeId: 7705, position: [20, 20], size: 1 }),
@@ -1643,7 +1630,7 @@ describe('Zuk scene builder', () => {
     { npcTypeIds: [7705, '7702'] },
     { npcTypeIds: [Number.NaN] },
   ])('ignores malformed presentation removal %j without removing corpses', async ({ npcTypeIds }) => {
-    const { scene, draw, state } = await frameAudio();
+    const { scene, draw, state } = await animationScene();
     const selected = {
       ...makeSnapshot({ id: 'healer', npcTypeId: 7705, position: [20, 20], size: 1 }),
       history: new Map(),
@@ -1661,7 +1648,7 @@ describe('Zuk scene builder', () => {
   });
 
   it('does not dispatch historical removal events against destination presentation', async () => {
-    const { scene, draw, state } = await frameAudio();
+    const { scene, draw, state } = await animationScene();
     const manager = scene['npcInstanceManager'];
     const removeActor = vi.spyOn(manager, 'removePresentation');
     const removeTypes = vi.spyOn(manager, 'removePresentationsByNpcType');
@@ -1687,7 +1674,7 @@ describe('Zuk scene builder', () => {
     'actor_despawned',
     'actor_presentations_removed',
   ])('preserves launched flights and pending landings when the source is removed by %s', async (type) => {
-    const { scene, draw, state } = await frameAudio();
+    const { scene, draw, state } = await animationScene();
     loadEffectFixtures(scene);
     const source = {
       ...makeSnapshot({ id: 'source', npcTypeId: 7705, position: [20, 20], size: 1 }),
@@ -1736,7 +1723,7 @@ describe('Zuk scene builder', () => {
     { destination: 5, prior: 7 },
     { destination: 5, prior: 0 },
   ])('reconstructs emitted effects on a fresh or discontinuous seek: %j', async ({ destination, prior }) => {
-    const { scene, draw, state } = await frameAudio();
+    const { scene, draw, state } = await animationScene();
     loadEffectFixtures(scene);
     const emitted: EncounterVisualEvent = {
       type: 'encounter_visual',
@@ -1773,13 +1760,10 @@ describe('Zuk scene builder', () => {
     scene.dispose();
   });
 
-  it('reconstructs historical animation age silently on first history display and consumes only new frames thereafter', async () => {
-    const { scene, draw, state, play, silentSync } = await frameAudio();
+  it('reconstructs historical animation age on first history display and consumes only new frames thereafter', async () => {
+    const { scene, draw, state } = await animationScene();
     const syncReplay = vi.spyOn(EncounterCuePlayer.prototype, 'syncReplay');
     const rebuilds = () => syncReplay.mock.calls.filter(([, , rebuild]) => rebuild).length;
-    const audioEvents = new EventAudioPlayer(new AudioEngine());
-    const onEvents = vi.spyOn(audioEvents, 'onEvents');
-    scene.setEventAudioPlayer(audioEvents);
     const frames: ReplayDisplayFrame[] = [
       {
         state,
@@ -1799,21 +1783,15 @@ describe('Zuk scene builder', () => {
 
     draw(3, context);
 
-    expect(silentSync).toHaveBeenCalledExactlyOnceWith(
-      expect.arrayContaining([expect.objectContaining({ seqId: ZUK_SEQS.zuk.attack, currentFrame: 1 })]),
-    );
-    expect(play).not.toHaveBeenCalled();
-    expect(onEvents).not.toHaveBeenCalled();
     draw(3, context);
     draw(5, context);
     draw(30, context);
     expect(rebuilds()).toBe(1);
-    expect(play).toHaveBeenCalledWith(9002, { channel: 'sfx' }, expect.any(String));
     scene.dispose();
   });
 
   it('reconstructs a replacement history even when the displayed tick is unchanged', async () => {
-    const { scene, draw, state } = await frameAudio();
+    const { scene, draw, state } = await animationScene();
     const syncReplay = vi.spyOn(EncounterCuePlayer.prototype, 'syncReplay');
     const rebuilds = () => syncReplay.mock.calls.filter(([, , rebuild]) => rebuild).length;
     const frames: ReplayDisplayFrame[] = [{ state, events: [] }];
@@ -1825,105 +1803,15 @@ describe('Zuk scene builder', () => {
     scene.dispose();
   });
 
-  it('forwards the generic audio services when provided', () => {
-    const eventAudioPlayer = new EventAudioPlayer(new AudioEngine());
-    const frameSoundTracker = new FrameSoundTracker(new AudioEngine());
-    const setEventAudioPlayer = vi.spyOn(InfernoSceneCompositor.prototype, 'setEventAudioPlayer');
-    const setFrameSoundTracker = vi.spyOn(InfernoSceneCompositor.prototype, 'setFrameSoundTracker');
-
-    createZukSceneBuilder({ eventAudioPlayer, frameSoundTracker });
-
-    expect(setEventAudioPlayer).toHaveBeenCalledExactlyOnceWith(eventAudioPlayer);
-    expect(setFrameSoundTracker).toHaveBeenCalledExactlyOnceWith(frameSoundTracker);
-  });
-
-  it.each([undefined, {}])('forwards null audio services when options are %j', (options) => {
-    const setEventAudioPlayer = vi.spyOn(InfernoSceneCompositor.prototype, 'setEventAudioPlayer');
-    const setFrameSoundTracker = vi.spyOn(InfernoSceneCompositor.prototype, 'setFrameSoundTracker');
-
-    encounterScene('inferno', InfernoSceneCompositor, options);
-
-    expect(setEventAudioPlayer).toHaveBeenCalledExactlyOnceWith(null);
-    expect(setFrameSoundTracker).toHaveBeenCalledExactlyOnceWith(null);
-  });
-
-  it('plays cache frame sounds from the current built pose and listener position', async () => {
-    const { scene, draw, play, update } = await frameAudio();
-    draw(0);
-    play.mockClear();
-
-    draw(3);
-
-    expect(play).toHaveBeenCalledExactlyOnceWith(9001, { channel: 'sfx' }, expect.any(String));
-    expect(update).toHaveBeenLastCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({ actorId: PRIMARY_NPC_ACTOR_ID, seqId: ZUK_SEQS.zuk.attack, currentFrame: 1 }),
-      ]),
-      [31.5, 44.5],
-    );
-    scene.dispose();
-  });
-
-  it.each([
-    { timeline: { timelineKey: 'live', paused: true } },
-    { timeline: undefined, replayPaused: true },
-  ])('silently synchronizes paused frames and resumes without replaying them: %j', async (paused) => {
-    const { scene, draw, play, silentSync } = await frameAudio();
-    draw(0, paused);
-    draw(3, paused);
-
-    draw(5);
-
-    expect(silentSync).toHaveBeenCalledTimes(2);
-    expect(play).toHaveBeenCalledExactlyOnceWith(9002, { channel: 'sfx' }, expect.any(String));
-    scene.dispose();
-  });
-
-  it.each([
-    { cycle: 0, overrides: {} },
-    { cycle: 90, overrides: {} },
-    { cycle: 31, overrides: { timeline: { timelineKey: 'replay', paused: false } } },
-  ])('resets and silently synchronizes a timeline discontinuity: %j', async ({ cycle, overrides }) => {
-    const { scene, draw, play, update, silentSync, reset } = await frameAudio();
-    draw(30);
-    play.mockClear();
-    update.mockClear();
-
-    draw(cycle, overrides);
-
-    expect(reset).toHaveBeenCalledOnce();
-    expect(silentSync).toHaveBeenCalledOnce();
-    expect(update).not.toHaveBeenCalled();
-    expect(play).not.toHaveBeenCalled();
-    scene.dispose();
-  });
-
-  it('clears tracker state when the scene resets', async () => {
-    const { scene, draw, tracker, reset } = await frameAudio();
-    draw(0);
-
-    scene.resetIntroState();
-
-    expect(reset).toHaveBeenCalledOnce();
-    expect(tracker['state'].size).toBe(0);
-    scene.dispose();
-  });
-
-  it('detaches the tracker when disposed so later builds and resets cannot use it', async () => {
-    const { scene, draw, update, silentSync, reset } = await frameAudio();
+  it('draws nothing for a build or a reset after it is disposed', async () => {
+    const { scene, draw } = await animationScene();
     draw(0);
     scene.dispose();
-    update.mockClear();
-    silentSync.mockClear();
-    reset.mockClear();
 
     const queue = draw(3);
     scene.resetIntroState();
 
     expect(queue.commands).toHaveLength(0);
-    expect(update).not.toHaveBeenCalled();
-    expect(silentSync).not.toHaveBeenCalled();
-    expect(reset).not.toHaveBeenCalled();
   });
 
   it('returns the compositor with the complete scene interface before assets load', () => {
@@ -2125,7 +2013,7 @@ describe('Zuk scene builder', () => {
   });
 
   it.each([119, 120])('matches attached overlays to the reconstructed healer corpse at cycle %s', async (cycle) => {
-    const { scene, state, draw } = await frameAudio();
+    const { scene, state, draw } = await animationScene();
     const alive = {
       ...makeSnapshot({ id: 'healer', npcTypeId: 7705, position: [30, 40], size: 1 }),
       history: new Map(),
@@ -2919,7 +2807,7 @@ describe('legacy inferno_visual recording: continuous playback versus direct see
 
 /**
  * The shared cue pipeline end to end on the shipped Inferno scene: the cue player and the effect
- * index's cue index, observed only through the render queue, NPC poses and frame sounds.
+ * index's cue index, observed only through the render queue and NPC poses.
  */
 describe('the shared encounter cue pipeline', () => {
   let recorded: readonly ReplayDisplayFrame[] | undefined;
@@ -3012,12 +2900,12 @@ describe('the shared encounter cue pipeline', () => {
     expect(cued(sought(53, true))).toEqual(playedPoses);
   });
 
-  it('holds a restore silently while an encounter NPC type loads, then plays the cue on from its original clock', async () => {
-    const { scene, draw, state, engine, play, update } = await frameAudio();
-    const reference = await frameAudio();
+  it('holds a restore while an encounter NPC type loads, then plays the cue on from its original clock', async () => {
+    const { scene, draw, state, engine } = await animationScene();
+    const reference = await animationScene();
     try {
       const manager = scene['npcInstanceManager'];
-      // The attack's frames start at cycles 25, 27 and 30, each with its own sound (9000 + frame).
+      // The attack's frames start at cycles 25, 27 and 30.
       const event: EncounterVisualEvent = {
         type: 'encounter_visual',
         eventId: 1,
@@ -3050,14 +2938,12 @@ describe('the shared encounter cue pipeline', () => {
       if (!npcType) expect.fail('Missing loaded NPC type');
       manager['typeRegistry'].delete(7705);
 
-      // Held across the attack's second frame and its sound, without claiming the frame was drawn.
+      // Held across the attack's second frame, without claiming the frame was drawn.
       const held = [26, 27, 28].map((cycle) => restored(cycle).replayPresentationReady);
       expect(held).toEqual([false, false, false]);
-      expect(update).not.toHaveBeenCalled();
       manager['typeRegistry'].set(7705, npcType);
       expect(restored(29).replayPresentationReady).toBe(true);
       const restoredPose = pose(scene);
-      expect(update).not.toHaveBeenCalled();
       restored(30, true);
       restored(31, true);
 
@@ -3065,8 +2951,6 @@ describe('the shared encounter cue pipeline', () => {
         reference.draw(cycle, { events: [], replayHistory: { frames, throughFrameIndex: 0 } });
       expect(restoredPose).toMatchObject({ seqId: ZUK_SEQS.zuk.attack, currentFrameIndex: 1 });
       expect(restoredPose).toEqual(pose(reference.scene));
-      // Only the frame first shown live sounds.
-      expect(play.mock.calls.map(([id]) => id)).toEqual([9002]);
     } finally {
       scene.dispose();
       reference.scene.dispose();

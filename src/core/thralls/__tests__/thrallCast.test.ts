@@ -1,7 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AudioEngine } from '../../../audio/AudioEngine';
-import { coreAudioRules } from '../../../audio/coreAudioRules';
-import { EventAudioPlayer } from '../../../audio/EventAudioPlayer';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getSpellRuneRequirement, RUNE, SPELL_LEVEL_REQUIREMENTS } from '../../../data/spellRunes';
 import { lobbySnapshot } from '../../../test/helpers/encounterSnapshot';
 import type { Coordinate, MechanicsConfig } from '../../../types/simulation';
@@ -185,7 +182,7 @@ describe('casting a thrall', () => {
     expect(cast).toMatchObject({ animationId: 8973, spotAnimId: 1873 });
   });
 
-  it('plays the cast cues: spawn spotanim 1903 and sounds 5063 + 5054', () => {
+  it('applies the cast cues: spawn spotanim 1903', () => {
     const f = fixture();
     f.cast();
     f.step();
@@ -193,9 +190,6 @@ describe('casting a thrall', () => {
     expect(f.events.filter((event) => isCoreEvent(event, 'npc_graphic_applied'))).toEqual([
       expect.objectContaining({ targetId: thrall.id, spotAnimId: 1903 }),
     ]);
-    const audio = { play: vi.fn() };
-    new EventAudioPlayer(audio as unknown as AudioEngine, coreAudioRules).onEvents(f.events, [...f.player.position]);
-    expect(audio.play.mock.calls.map(([id]) => id)).toEqual([5063, 5054]);
   });
 
   it.each(

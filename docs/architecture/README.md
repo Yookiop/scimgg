@@ -9,7 +9,7 @@ React/UI -> useEncounterManager -> simulationEngineFactory -> SimulationEngine
                                                         |-> NPC definitions
                                                         `-> CombatSystem
 
-SimulationEngine -> SimulationState + TickEvents -> replay / UI / scene builder -> render + audio
+SimulationEngine -> SimulationState + TickEvents -> replay / UI / scene builder -> render
 ```
 
 ## Dependency direction
@@ -19,13 +19,12 @@ SimulationEngine -> SimulationState + TickEvents -> replay / UI / scene builder 
   rendering or UI.
 - [`src/encounters/`](../../src/encounters/) owns each live fight and its cross-NPC coordination.
 - [`src/npcs/`](../../src/npcs/) owns reusable NPC definitions, factories and NPC-local state.
-- [`src/render/`](../../src/render/), [`src/audio/`](../../src/audio/) and
-  [`src/components/`](../../src/components/) consume snapshots and semantic events; they never
-  drive simulation state.
+- [`src/render/`](../../src/render/) and [`src/components/`](../../src/components/) consume
+  snapshots and semantic events; they never drive simulation state.
 
 `EncounterSnapshot` is the clone-safe public state/visual DTO for UI, rendering and replay frames;
 live objects, callbacks, maps and RNG functions never enter it. `TickEvents` carries one-shot
-semantic transitions for rendering and audio.
+semantic transitions for rendering.
 
 ## Where changes belong
 
@@ -33,8 +32,8 @@ semantic transitions for rendering and audio.
 - Reusable NPC behavior or NPC-local state: `src/npcs/<family>/`.
 - Rule every encounter must obey: `src/core/`.
 - Persistent/seekable output: the encounter's snapshot DTO.
-- One-shot visual or audio transition: a semantic event with local types, emitters and guards.
-- Models, clips, particles, sounds or UI: presentation/render/audio/component layers.
+- One-shot visual transition: a semantic event with local types, emitters and guards.
+- Models, clips, particles or UI: presentation/render/component layers.
 
 Do not add an encounter base class, forwarding runtime facade, global NPC scheduler or universal
 effect queue without repeated behavior the current direct composition cannot express.
@@ -57,7 +56,5 @@ Presentation
 - [Movement and facing](movement-and-facing.md)
 - [Replay timeline discontinuity](replay-timeline-discontinuity.md) and
   [replay recording](replay-recording.md)
-- [Audio](audio.md), the [sound-effect synthesizer](audio-synth.md) and the
-  [sound-ID audit](audio-sound-ids.md)
 - [Workspace docking](workspace-docking.md), [fixed-mode chrome seams](fixed-mode-chrome-seams.md),
   [Mobile chrome scale](mobile-chrome-scale.md)

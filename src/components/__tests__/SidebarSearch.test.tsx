@@ -72,14 +72,9 @@ const SETTINGS_ANCHORS = [
   settingsSearchId('Interface', 'Layout'),
   settingsSearchId('Interface', 'Transparent chatbox'),
 ];
-const PLUGIN_ANCHORS = [
-  'tickAudioMetronome',
-  'attackTimerMetronome',
-  'stretchedMode',
-  'tileMarkers',
-  'bossHealthBar',
-  'statusBars',
-].map((key) => pluginSearchId(key));
+const PLUGIN_ANCHORS = ['attackTimerMetronome', 'stretchedMode', 'tileMarkers', 'bossHealthBar', 'statusBars'].map(
+  (key) => pluginSearchId(key),
+);
 
 function renderDrawers({
   layout = 'resizable',
@@ -243,7 +238,7 @@ describe('SidebarSearch: results', () => {
   it('finds rows from both sidebars, typos included, and says where each lives', () => {
     const { settings } = renderDrawers();
     searchFor(settings, 'metronme');
-    expect(resultTitles(settings).slice(0, 2)).toEqual(['Attack Timer Metronome', 'Tick Audio Metronome']);
+    expect(resultTitles(settings)[0]).toBe('Attack Timer Metronome');
     expect(row(settings, 'Attack Timer Metronome').querySelector('.drawer-search-result__crumb')?.textContent).toBe(
       'Plugins',
     );
@@ -253,12 +248,6 @@ describe('SidebarSearch: results', () => {
     expect(row(settings, 'Layout').querySelector('.drawer-search-result__crumb')?.textContent).toBe(
       'Settings › Interface',
     );
-  });
-
-  it('titles a bare label by what it belongs to', () => {
-    const { settings } = renderDrawers();
-    searchFor(settings, 'metronome volume');
-    expect(resultTitles(settings)).toContain('Metronome volume');
   });
 
   it('covers the panel body while there is a query', () => {

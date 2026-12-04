@@ -100,13 +100,10 @@ export interface EncounterRenderConfig {
   spotAnimIds?: readonly number[];
   /** Spot animations drawn flat on the floor: a tile cue of one of these gets the floor depth bias, so it does not flicker against the terrain it lies on. */
   floorSpotAnimIds?: readonly number[];
+  /** Sequences of LOCs the scene animates (a door eye's wake and death), rooted so cache trimming keeps them. */
+  locSeqIds?: readonly number[];
   /** Models and sequences loaded directly by the encounter's scene, for cache trimming. */
   animatedModels?: readonly { readonly modelId: number; readonly sequenceIds: readonly number[] }[];
-  /**
-   * The scene-object LOC sequences whose frame sounds play. Scene objects running any other
-   * sequence (cache idles included) stay silent. Frame-sound extraction and cache trimming read it.
-   */
-  locFrameSoundSeqIds?: readonly number[];
   /**
    * The origin map square (`map[x]_[y]` in the OSRS cache) the terrain mesh is built around.
    * Copied from the core descriptor by {@link getEncounterRenderConfig} so SceneCompositor stays

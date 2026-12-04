@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { yamaAudioRules } from '../audio/yamaAudioRules';
 import { isYamaSnapshot } from '../core/encounters/snapshot';
 import { type GameEvent, isCoreEvent } from '../core/events/types';
 import { SimulationEngine } from '../core/SimulationEngine';
@@ -349,7 +348,7 @@ describe('HUD debug spawn buttons (end-to-end via SimulationEngine)', () => {
     expect(engine.getState().playerHP).toBeLessThan(hpBefore);
   });
 
-  it('Spawn Fireball shows, sounds and lands while Fireballs is off, and no scheduled set appears', () => {
+  it('Spawn Fireball shows and lands while Fireballs is off, and no scheduled set appears', () => {
     const engine = makeAttackingEngine({ fireballs: false });
     engine.setAttackTarget(null);
     engine.queueEncounterCommand(YAMA_SPAWN_FIREBALL_COMMAND);
@@ -368,10 +367,6 @@ describe('HUD debug spawn buttons (end-to-end via SimulationEngine)', () => {
     expect([...visualIds].sort((a, b) => a - b)).toEqual([-3, -2, -1]);
     const spawned = events.filter((e) => e.type === 'fireball_spawned');
     expect(spawned.map((e) => (e as unknown as { fireballIndex: number }).fireballIndex)).toEqual([-1, -2, -3]);
-    // Each spawn event plays the barrage sound.
-    const resolve = yamaAudioRules.fireball_spawned?.resolve;
-    if (typeof resolve !== 'function') throw new TypeError('Expected a fireball_spawned sound resolver');
-    for (const event of spawned) expect(resolve(event)).toMatchObject({ kind: 'play' });
     expect(events.filter((e) => e.type === 'fireball_impact')).toHaveLength(3);
     expect(engine.getState().damageHistory.some((hit) => hit.source === 'Fireball')).toBe(true);
   });

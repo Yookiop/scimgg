@@ -1,7 +1,4 @@
 import {
-  GAMEPANEL_AUDIO_ID,
-  GAMEPANEL_AUDIO_IDS,
-  GAMEPANEL_AUDIO_LABELS,
   GAMEPANEL_KEYBINDS_CAMERA_ID,
   GAMEPANEL_KEYBINDS_ID,
   GAMEPANEL_KEYBINDS_PLUGINS_ID,
@@ -216,57 +213,6 @@ const SETTINGS_ENTRIES: SearchEntry[] = [
     description: 'Changes plugin shortcuts, grouped by plugin.',
     keywords: ['plugin keys', 'plugin keybinds', 'plugin shortcuts', 'plugin hotkeys', 'rebind plugins'],
     needsKeyboard: true,
-  },
-  // The game panel's Audio page (wrench tab → Audio): the simulator's own sound. Listed before the
-  // plugins so that, on equal evidence, "volume" leads with these rather than the Tick Audio
-  // Metronome's own Volume. There is no music in the simulator; "music" leads here because this is
-  // where a player looking for it should land.
-  {
-    id: GAMEPANEL_AUDIO_ID,
-    title: 'Audio',
-    panel: 'gamepanel',
-    breadcrumb: ['Game panel', 'Settings'],
-    kind: 'section',
-    description: 'Master, sound effect and area sound volumes, and muting in the background.',
-    keywords: ['audio', 'sound', 'sounds', 'volume', 'music', 'mute', 'quiet', 'loud', 'sound settings'],
-  },
-  {
-    id: GAMEPANEL_AUDIO_IDS.masterVolume,
-    title: GAMEPANEL_AUDIO_LABELS.masterVolume,
-    panel: 'gamepanel',
-    breadcrumb: ['Game panel', 'Settings', 'Audio'],
-    kind: 'setting',
-    description: 'Sets the volume of every sound in the simulator.',
-    keywords: ['volume', 'overall volume', 'sound', 'audio', 'loud', 'louder', 'quiet', 'quieter', 'mute'],
-  },
-  {
-    id: GAMEPANEL_AUDIO_IDS.sfxVolume,
-    title: GAMEPANEL_AUDIO_LABELS.sfxVolume,
-    resultTitle: 'Sound effects volume',
-    panel: 'gamepanel',
-    breadcrumb: ['Game panel', 'Settings', 'Audio'],
-    kind: 'setting',
-    description: 'Sets the volume of sound effects.',
-    keywords: ['sfx', 'sound effects', 'volume', 'combat sounds', 'loud', 'quiet'],
-  },
-  {
-    id: GAMEPANEL_AUDIO_IDS.areaVolume,
-    title: GAMEPANEL_AUDIO_LABELS.areaVolume,
-    resultTitle: 'Area sounds volume',
-    panel: 'gamepanel',
-    breadcrumb: ['Game panel', 'Settings', 'Audio'],
-    kind: 'setting',
-    description: 'Sets the volume of area sounds.',
-    keywords: ['area sounds', 'ambient', 'ambience', 'environment sounds', 'volume', 'loud', 'quiet'],
-  },
-  {
-    id: GAMEPANEL_AUDIO_IDS.muteWhenUnfocused,
-    title: GAMEPANEL_AUDIO_LABELS.muteWhenUnfocused,
-    panel: 'gamepanel',
-    breadcrumb: ['Game panel', 'Settings', 'Audio'],
-    kind: 'setting',
-    description: 'Silences the simulator while its window is in the background.',
-    keywords: ['mute', 'silence', 'quiet', 'background', 'alt tab', 'other tab', 'unfocused', 'sound', 'audio'],
   },
   // A reference, not the editor: "shortcuts" finds both, "keybinds" and "rebind" lead with the editor.
   setting('section', ['Keyboard shortcuts reference'], {
@@ -1245,19 +1191,6 @@ const PLUGIN_ENTRIES: SearchEntry[] = [
   pluginOption('stretchedMode', 'Stretched Mode', 'Auto-size interface and overlays', {
     description: 'Makes the menus, replay bar, panels and plugin overlays larger on bigger screens.',
     keywords: ['overlay size', 'auto scale', 'bigger overlays', 'menu size', 'replay bar', 'high dpi'],
-  }),
-
-  plugin('tickAudioMetronome', 'Tick Audio Metronome', {
-    description: 'Plays a soft tick-tock on every game tick.',
-    keywords: ['sound', 'volume', 'audio', 'tick sound', 'beep', 'click', 'tick tock', 'audio cue', 'metronome'],
-  }),
-  pluginOption('tickAudioMetronome', 'Tick Audio Metronome', 'Alternate tick and tock', {
-    keywords: ['tick tock', 'tock', 'sound'],
-  }),
-  pluginOption('tickAudioMetronome', 'Tick Audio Metronome', 'Volume', {
-    resultTitle: 'Metronome volume',
-    description: 'Sets how loud the metronome ticks.',
-    keywords: ['sound', 'audio', 'loudness', 'loud', 'quiet', 'mute'],
   }),
 
   plugin('tickCounter', 'Tick Counter', {

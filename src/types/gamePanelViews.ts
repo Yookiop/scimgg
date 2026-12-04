@@ -6,4 +6,4 @@
 
 export type EquipmentPanelView = 'equipment' | 'stats';
 
-export type SettingsSubTab = 'audio' | 'keybinds';
+export type SettingsSubTab = 'keybinds';

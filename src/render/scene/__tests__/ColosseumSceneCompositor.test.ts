@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AudioEngine, FrameSoundTracker } from '../../../audio';
 import { getArenaAllowUnboundedFallback, getArenaConfig, setArenaConfig } from '../../../core/constants';
 import { isSolHereditSnapshot } from '../../../core/encounters/snapshot';
 import { type EncounterVisualEvent, isEncounterVisualEvent } from '../../../core/events/encounterVisual';
@@ -936,28 +935,6 @@ describe('Colosseum presentation lifecycle', () => {
     lengths.mockReturnValue([60]);
     draw(0.5, { replayHistory });
     expect(upsert.mock.lastCall?.[0].lifecycle).toEqual({ kind: 'oneShot', startTick: 0.1, durationTicks: 2 });
-  });
-
-  it('wires frame sounds and silently synchronizes them during seeks and pauses', () => {
-    const engine = new AudioEngine();
-    const tracker = new FrameSoundTracker(engine);
-    const scene = encounterScene('sol_heredit', ColosseumSceneCompositor, { frameSoundTracker: tracker });
-    scenes.push(scene);
-    const update = vi.spyOn(tracker, 'update');
-    const silent = vi.spyOn(tracker, 'silentSync');
-    const reset = vi.spyOn(tracker, 'reset');
-    const { context: input } = fixture();
-    scene.build(input, projection, { width: 800, height: 600, dpr: 1 });
-    expect(update).toHaveBeenCalledOnce();
-    scene.build({ ...input, timeline: { timelineKey: 'replay', paused: true } }, projection, {
-      width: 800,
-      height: 600,
-      dpr: 1,
-    });
-    expect(silent).toHaveBeenCalledOnce();
-    scene.resetIntroState();
-    expect(reset).toHaveBeenCalled();
-    engine.dispose();
   });
 
   it('restores the same pose through continuous replay, forward seeks, and fractional rewinds', () => {

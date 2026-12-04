@@ -1,7 +1,6 @@
 import type React from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { EventAudioPlayer, FrameSoundTracker } from '../audio';
 import type { CacheManager, LocWithType } from '../cache/CacheManager';
 import { useGamePanelTab } from '../contexts/GamePanelTabContext';
 import { useMobilePanelModes, useReplayPresentation } from '../contexts/ReplayPresentationContext';
@@ -429,8 +428,6 @@ export interface GridProps {
   sceneLoadId?: number;
   onReturnToLobby?: () => void;
   cacheManager: CacheManager;
-  eventAudioPlayer?: EventAudioPlayer;
-  frameSoundTracker?: FrameSoundTracker;
   mapLoader?: MapLoader;
   underlayLoader?: UnderlayTypeLoader;
   overlayLoader?: OverlayTypeLoader;
@@ -460,8 +457,6 @@ export interface GridProps {
   onInterfaceClick?: (interfaceId: string, component: number, cycle: number) => boolean;
   /** The player's presses the on-screen interface answers (`useSimulationWiring`'s `interfacePresses`). */
   interfacePresses?: readonly import('../core/encounters/types').InterfacePress[];
-  /** Plays the on-screen interface's own sounds (`useSimulationWiring`'s `handleInterfaceSounds`). */
-  onInterfaceSounds?: (events: readonly import('../core/events/TickEvents').EmittableGameEvent[]) => void;
   onEquipFromInventory?: (inventoryIndex: number) => Inventory | null | undefined;
   onUseItem?: (inventoryIndex: number, option?: ItemActionOption) => void;
   onDropItem?: (inventoryIndex: number) => void;
@@ -722,12 +717,6 @@ export interface GridProps {
   onUpdateMarkerLabel?: (tile: Coordinate, label: string | undefined) => void;
   tileMarkerLastColor?: string;
   tileMarkerLastOpacity?: number;
-  masterVolume?: number;
-  sfxVolume?: number;
-  areaVolume?: number;
-  onVolumeChange?: (key: 'masterVolume' | 'sfxVolume' | 'areaVolume', value: number) => void;
-  muteWhenUnfocused?: boolean;
-  onMuteWhenUnfocusedChange?: (value: boolean) => void;
   mechanicsConfig: MechanicsConfig;
   onMechanicsConfigChange: (config: MechanicsConfig) => void;
   /**
@@ -1224,8 +1213,6 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     sceneLoadId = 0,
     onReturnToLobby,
     cacheManager,
-    eventAudioPlayer,
-    frameSoundTracker,
     mapLoader,
     underlayLoader,
     overlayLoader,
@@ -1252,7 +1239,6 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     onEquipmentSlotClick,
     onInterfaceClick,
     interfacePresses,
-    onInterfaceSounds,
     onEquipFromInventory,
     onUseItem,
     onDropItem,
@@ -1421,12 +1407,6 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     onUpdateMarkerLabel,
     tileMarkerLastColor = DEFAULT_MARKER_COLOR,
     tileMarkerLastOpacity = DEFAULT_MARKER_OPACITY,
-    masterVolume,
-    sfxVolume,
-    areaVolume,
-    onVolumeChange,
-    muteWhenUnfocused,
-    onMuteWhenUnfocusedChange,
     mechanicsConfig,
     onMechanicsConfigChange,
     setupContext,
@@ -2072,11 +2052,9 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     );
     return createSceneBuilderForKind(builderEncounterKind, {
       cacheManager,
-      eventAudioPlayer,
-      frameSoundTracker,
       encounterRenderConfig,
     });
-  }, [sceneBuilderLifecycleKey, cacheManager, eventAudioPlayer, frameSoundTracker, encounterRenderConfig]);
+  }, [sceneBuilderLifecycleKey, cacheManager, encounterRenderConfig]);
 
   const projection3DRef = useRef<Projection3D>(
     createProjection3D(
@@ -3074,7 +3052,6 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                       currentTick={simulationState.currentTick}
                       onClick={onInterfaceClick}
                       presses={interfacePresses}
-                      onSounds={onInterfaceSounds}
                       viewSize={{ width: visibleSceneRect.width, height: visibleSceneRect.height }}
                       clearArea={encounterInterfaceClearArea}
                       models={interfaceModels}
@@ -3511,12 +3488,6 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                         statusBarsEnabled={statusBarsEnabled}
                         statusBarsShowValues={statusBarsShowValues}
                         anyPrayerActive={displayedPrayers.anyLit}
-                        masterVolume={masterVolume}
-                        sfxVolume={sfxVolume}
-                        areaVolume={areaVolume}
-                        onVolumeChange={onVolumeChange}
-                        muteWhenUnfocused={muteWhenUnfocused}
-                        onMuteWhenUnfocusedChange={onMuteWhenUnfocusedChange}
                       />
                     )}
                     {mobileHud && (

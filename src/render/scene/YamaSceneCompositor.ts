@@ -60,7 +60,7 @@ export class YamaSceneCompositor extends SceneCompositor {
 
   constructor() {
     super();
-    // Register Yama's transient render/audio state with the base discontinuity
+    // Register Yama's transient render state with the base discontinuity
     // reset. Registration IS participation: a future encounter that forgets to
     // register a controller is the only way to leave state stale on seek,
     // and it's a one-line, co-located declaration.

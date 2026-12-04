@@ -1,7 +1,4 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { AudioEngine } from '../../../audio/AudioEngine';
-import { osrsSoundVolume } from '../../../audio/attenuation';
-import { FrameSoundTracker } from '../../../audio/FrameSoundTracker';
 import { getArenaAllowUnboundedFallback, getArenaConfig, setArenaConfig } from '../../../core/constants';
 import type { ReplayDisplayFrame } from '../../../core/ReplayRecorder';
 import { SimulationEngine } from '../../../core/SimulationEngine';
@@ -13,7 +10,7 @@ import {
   DUKE_SLAM_CAPTURE,
   REGULAR_DUKE_BOLT_DEFEAT_CAPTURE,
 } from '../../../encounters/duke/__tests__/fixtures/dukeCombatCapture';
-import { BOUNDS, ORB_LANE, SLAM_TILES, START_TILE, WARDEN_TILE } from '../../../encounters/duke/arena';
+import { ORB_LANE, SLAM_TILES, START_TILE, WARDEN_TILE } from '../../../encounters/duke/arena';
 import { DUKE_ORB_NPC_ID, DUKE_SEQS, DUKE_SPOT_ANIMS } from '../../../encounters/duke/constants';
 import { BILE_HP, ENRAGE_HP, VENTS_HP } from '../../../encounters/duke/controls';
 import { DukeEncounter } from '../../../encounters/duke/DukeEncounter';
@@ -700,66 +697,9 @@ describe.skipIf(skipWithoutRealCache('pinned'))('pinned cache', () => {
     }
   });
 
-  it('plays Duke’s cache breathing while asleep and stops when he wakes', async () => {
-    const { cache, info } = pinned;
-    const configs = cache.getIndex(2);
-    const models = new IndexModelLoader(cache.getIndex(7));
-    const npcs = new NpcModelLoader(new ArchiveNpcTypeLoader(info, configs.getArchive(9)), models);
-    const animation = new AnimationSystem();
-    animation.initialize(info, cache.getIndex(0), cache.getIndex(1), configs.getArchive(12), cache.getIndex(22));
-    const play = vi.fn();
-    const scene = new DukeSceneCompositor(() => models, new FrameSoundTracker({ play } as unknown as AudioEngine));
-    const engine = new SimulationEngine({
-      encounter: new DukeEncounter(),
-      mechanics: { infiniteHealth: true },
-    });
-    const viewport = { width: 800, height: 600, dpr: 1 };
-    const projection = new Projection3D(viewport);
-    const draw = () => {
-      scene.build(
-        {
-          simulationState: engine.getState(),
-          events: engine.getLastTickEvents(),
-          options: { ...options, renderMode: '3d' },
-          interaction: { hoveredTile: null, targetTile: null },
-          interpolatedTick: engine.currentTick,
-          speedMultiplier: 1,
-        },
-        projection,
-        viewport,
-      );
-    };
-    try {
-      scene.setEncounterRenderConfig(DUKE_RENDER_CONFIG);
-      await scene.loadNpc(npcs, animation);
-      draw();
-      for (let i = 0; i < 3; i++) {
-        engine.advanceTick([31, 51]);
-        draw();
-      }
-      // Pinned sequence 10174 frames 1, 56 and 57. See 20261126-235612-Duke-Sucellus.jsonl:6184–6218.
-      expect(play.mock.calls.map(([id]) => id)).toEqual([7192, 7237, 7172]);
-      expect(play.mock.calls.every(([, sound]) => sound.channel === 'area')).toBe(true);
-
-      play.mockClear();
-      startAwakeDukeOpening(engine, [31, 51]);
-      draw();
-      for (let i = 0; i < 6; i++) {
-        engine.advanceTick([31, 51]);
-        draw();
-      }
-      expect(engine.getState().npcs[0].npcTypeId).toBe(DUKE_NPC_ID);
-      expect(play).not.toHaveBeenCalled();
-    } finally {
-      scene.dispose();
-      animation.dispose();
-    }
-  });
-
   // Cache 2772: 10186 frame 1 sounds 7212 and 10190 frame 1 sounds 7185, each with a range of 4 tiles.
-  it('wakes and kills the door eyes with Duke from geometry baked at load, sounding from each eye', async () => {
-    const play = vi.fn();
-    const scene = new DukeSceneCompositor(undefined, new FrameSoundTracker({ play } as unknown as AudioEngine));
+  it('wakes and kills the door eyes with Duke from geometry baked at load', async () => {
+    const scene = new DukeSceneCompositor();
     const engine = new SimulationEngine({ encounter: new DukeEncounter() });
     const viewport = { width: 800, height: 600, dpr: 1 };
     const projection = new Projection3D(viewport);
@@ -768,10 +708,6 @@ describe.skipIf(skipWithoutRealCache('pinned'))('pinned cache', () => {
     const eyeLocs = () =>
       Array.from(scene['getSceneObjectRenderer']()?.['objects'].values() ?? []).flatMap(({ spec }) =>
         spec.id.startsWith('duke-door-eye-') ? [[spec.data?.locId, spec.data?.seqId]] : [],
-      );
-    const eyeSounds = () =>
-      scene['frameAudioStates']().flatMap(({ actorId, seqId, position }) =>
-        actorId.startsWith('scene-object:duke-door-eye-') ? [[seqId, position]] : [],
       );
     const draw = (interpolatedTick = engine.currentTick, simulationState = engine.getState()) =>
       scene.build(
@@ -790,16 +726,6 @@ describe.skipIf(skipWithoutRealCache('pinned'))('pinned cache', () => {
       engine.advanceTick(position);
       for (const fraction of [0, 0.25, 0.5, 0.75]) draw(engine.currentTick + fraction);
     };
-    // Each eye's turned 2x3 footprint center, where its model is placed, in world tile coordinates.
-    const centers = [
-      [42, 42.5],
-      [42, 46.5],
-      [42, 50.5],
-      [21, 42.5],
-      [21, 46.5],
-      [21, 50.5],
-    ];
-
     try {
       scene.setEncounterRenderConfig(DUKE_RENDER_CONFIG);
       scene['terrainHeights'] = Array.from({ length: 65 }, () => new Int32Array(65));
@@ -813,7 +739,6 @@ describe.skipIf(skipWithoutRealCache('pinned'))('pinned cache', () => {
       draw();
       const asleep = engine.getState();
       expect(eyeLocs()).toEqual([47544, 47546, 47545, 47545, 47544, 47546].map((locId) => [locId, -1]));
-      expect(eyeSounds()).toEqual([]);
       step(front);
       step(front);
       for (let feed = 0; feed < 3; feed++) {
@@ -823,10 +748,8 @@ describe.skipIf(skipWithoutRealCache('pinned'))('pinned cache', () => {
       step(front);
       expect(engine.getState().encounter).toMatchObject({ visuals: { doorEyes: { wakeTick: engine.currentTick } } });
       expect(eyeLocs()).toEqual([47544, 47546, 47545, 47545, 47544, 47546].map((locId) => [locId, 10186]));
-      expect(eyeSounds()).toEqual(centers.map((center) => [10186, center]));
       step(front);
       expect(eyeLocs()).toEqual([47547, 47549, 47548, 47548, 47547, 47549].map((locId) => [locId, -1]));
-      expect(eyeSounds()).toEqual([]);
 
       engine.setBossHp(1);
       engine.setAttackTarget(WARDEN_ID);
@@ -840,7 +763,6 @@ describe.skipIf(skipWithoutRealCache('pinned'))('pinned cache', () => {
       expect(eyeLocs()).toEqual([47547, 47549, 47548, 47548, 47547, 47549].map((locId) => [locId, -1]));
       step(front);
       expect(eyeLocs()).toEqual([47547, 47549, 47548, 47548, 47547, 47549].map((locId) => [locId, 10190]));
-      expect(eyeSounds()).toEqual(centers.map((center) => [10190, center]));
       // The run ends on K+2, a tick before the dead LOCs; a K+3 frame, which no run reaches, still
       // draws them from the baked geometry.
       step(front);
@@ -853,13 +775,6 @@ describe.skipIf(skipWithoutRealCache('pinned'))('pinned cache', () => {
       draw(asleep.currentTick, asleep);
       expect(eyeLocs()).toEqual([47544, 47546, 47545, 47545, 47544, 47546].map((locId) => [locId, -1]));
       for (const load of loads) expect(load).not.toHaveBeenCalled();
-
-      // Range 4 from each eye's center reaches no tile the player can stand on, so in play neither
-      // sound is heard: here from the front of Duke, and from anywhere in the walk bounds.
-      expect(play.mock.calls.filter(([id]) => id === 7212 || id === 7185)).toEqual([]);
-      for (let x = BOUNDS.minX; x <= BOUNDS.maxX; x++)
-        for (let y = BOUNDS.minY; y <= BOUNDS.maxY; y++)
-          for (const [eyeX, eyeY] of centers) expect(osrsSoundVolume([eyeX, eyeY], [x + 0.5, y + 0.5], 4)).toBe(0);
     } finally {
       scene.dispose();
     }
@@ -1144,7 +1059,11 @@ describe.skipIf(skipWithoutRealCache('pinned'))('pinned cache', () => {
 
       expect(sampleOverlay(30)).toBeUndefined();
       const start = sampleOverlay(31);
-      expect(scene['collectActorFrameStates']()).toContainEqual(expect.objectContaining({ seqId: DUKE_SEQS.gaze }));
+      expect(
+        scene['npcInstanceManager']
+          .getInstanceFrameStates()
+          .map(({ animController }) => animController?.getFrameState()?.seqId),
+      ).toContain(DUKE_SEQS.gaze);
       const brighter = sampleOverlay(34);
       const fading = sampleOverlay(36);
       expect(start?.meshId).toMatch(/^duke-gaze-overlay-/);
@@ -1214,7 +1133,11 @@ describe.skipIf(skipWithoutRealCache('pinned'))('pinned cache', () => {
           projection,
           viewport,
         );
-        return scene['collectActorFrameStates']().find(({ actorId }) => actorId === PRIMARY_NPC_ACTOR_ID);
+        const primary = scene['npcInstanceManager']
+          .getInstanceFrameStates()
+          .find(({ actorId }) => actorId === PRIMARY_NPC_ACTOR_ID);
+        const frame = primary?.animController?.getFrameState();
+        return frame ? { seqId: frame.seqId, currentFrame: frame.currentFrameIndex } : undefined;
       };
 
       expect(draw(6)).toMatchObject({ seqId: DUKE_SEQS.slam, currentFrame: 0 });

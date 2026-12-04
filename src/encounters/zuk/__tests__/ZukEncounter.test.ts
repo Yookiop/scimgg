@@ -1,7 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AudioEngine } from '../../../audio/AudioEngine';
-import { EventAudioPlayer } from '../../../audio/EventAudioPlayer';
-import { zukAudioRules } from '../../../audio/zukAudioRules';
 import type { NpcActor } from '../../../core/actors/NpcActor';
 import { notifyNpcOfPlayerAttack } from '../../../core/combat/retaliation';
 import {
@@ -1367,21 +1364,15 @@ describe('Zuk automatic spark integration', () => {
     expect(zukDirector(encounter)['sparks']['pending']).toEqual([]);
   });
 
-  it('plays one 155 cast and three 156 landings for a single live volley without a second cast sound', () => {
+  it('casts one healer volley for a single live volley, without a second cast event', () => {
     const { engine, tagged, world } = prepareAutomaticSparks();
     for (const npc of world.getNpcs().filter(healerDefinition.isActor))
       if (npc.id !== tagged.id) engine['despawnEncounterNpc'](npc.id);
-    const audio = new AudioEngine();
-    const played = vi.spyOn(audio, 'play').mockImplementation(() => undefined);
-    const audioPlayer = new EventAudioPlayer(audio, zukAudioRules);
     const events = collectTickEvents(engine, 6);
     engine['despawnEncounterNpc'](tagged.id);
     events.push(...collectTickEvents(engine, 9));
 
-    audioPlayer.onEvents(events, [26, 46]);
-
     expect(events.flatMap((event) => (event.type === 'zuk_healer_cast' ? [event] : []))).toHaveLength(1);
-    expect(played.mock.calls.map(([id]) => id)).toEqual([155, 156, 156, 156]);
   });
 
   it('launches three automatic sparks one tick after a real queued player hit and repeats every three ticks', () => {
@@ -1812,19 +1803,14 @@ describe('Zuk seeded healer amounts', () => {
     expect(graphic.lifecycle).toEqual({ kind: 'oneShot', startTick: 8, durationTicks: 1 });
   });
 
-  it('plays the identified melee sound when the live Jad policy actually chooses melee', () => {
+  it('attacks with melee when the live Jad policy actually chooses melee', () => {
     const { engine, player, encounter } = setupLiveJad();
     player.position = [30, 34];
     zukDirector(encounter)['random'] = () => 0.9;
-    const audio = new AudioEngine();
-    const played = vi.spyOn(audio, 'play').mockImplementation(() => undefined);
-    const audioPlayer = new EventAudioPlayer(audio, zukAudioRules);
 
     const events = collectTickEvents(engine, 8);
-    audioPlayer.onEvents(events, player.position);
 
     expect(events.filter(isZukAttackEvent)).toMatchObject([{ attack: 'jad_melee', tick: 8 }]);
-    expect(played).toHaveBeenCalledExactlyOnceWith(408, { channel: 'sfx', volume: 1 }, 'event:zuk_attack');
   });
 
   it('keeps separate parents on the same tick and resets parent graphic ownership with the encounter', () => {
@@ -1878,7 +1864,7 @@ describe('Zuk seeded healer amounts', () => {
     ).toEqual([]);
   });
 
-  it('plays exactly one existing delayed area cast for each tagged and supporting healer action', () => {
+  it('casts once for each tagged and supporting healer action', () => {
     const { engine, world } = setup();
     engine.setMechanicsConfig({ zukAttacks: false, zukSets: false });
     engine.executeEncounterCommand({ encounter: 'zuk', type: 'spawn-healers' });
@@ -1894,12 +1880,7 @@ describe('Zuk seeded healer amounts', () => {
       style: 'range',
       accuracySucceeded: true,
     });
-    const audio = new AudioEngine();
-    const played = vi.spyOn(audio, 'play').mockImplementation(() => undefined);
-    const audioPlayer = new EventAudioPlayer(audio, zukAudioRules);
-
     const events = collectTickEvents(engine, 9);
-    audioPlayer.onEvents(events, [31, 51]);
 
     const casts = events.flatMap((event) =>
       event.type === 'zuk_healer_cast' ? [{ sourceId: event.sourceId, tick: event.tick }] : [],
@@ -1909,14 +1890,6 @@ describe('Zuk seeded healer amounts', () => {
       ...supporting.map((actor) => [actor.id, 7]),
       [tagged.id, 9],
     ]);
-    const castSounds = played.mock.calls.filter(([id]) => id === 155);
-    expect(castSounds).toHaveLength(5);
-    expect(
-      castSounds.every(
-        ([id, options, source]) =>
-          id === 155 && options?.channel === 'area' && options.delayMs === 1020 && source === 'event:zuk_healer_cast',
-      ),
-    ).toBe(true);
   });
 
   it.each([

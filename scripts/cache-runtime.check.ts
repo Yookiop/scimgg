@@ -8,9 +8,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { AudioEngine } from '../src/audio/AudioEngine';
-import { EventAudioPlayer } from '../src/audio/EventAudioPlayer';
-import { FrameSoundTracker } from '../src/audio/FrameSoundTracker';
 import { CacheManager } from '../src/cache/CacheManager';
 import { toCollisionLocInput } from '../src/core/arena/collisionSpec';
 import { isAmmoCompatible, weaponRequiresExternalAmmo } from '../src/core/combat/ammoCompatibility';
@@ -43,7 +40,7 @@ import { DUKE_BILE_POOL_LOC_ID } from '../src/encounters/duke/constants';
 import { ENRAGE_HP } from '../src/encounters/duke/controls';
 import { LOBBY_BOSS_NPCS } from '../src/encounters/lobby/metadata';
 import { encounterControlsForKind, encounterEnablesIntro, resolveEncounterEntry } from '../src/encounters/modules';
-import { encounterDefaultCamera, encounterPresentationModuleForKind } from '../src/encounters/presentationModules';
+import { encounterDefaultCamera } from '../src/encounters/presentationModules';
 import { ALL_ENCOUNTER_KINDS, encounterRegistry } from '../src/encounters/registry';
 import { createSimulationEngineForNewRun } from '../src/encounters/simulationEngineFactory';
 import { COLOSSEUM_SPOTANIMS } from '../src/npcs/colosseum/constants';
@@ -134,30 +131,6 @@ let tracing: ReturnType<typeof installArchiveReadTracing>;
 let virtualNowMs = 1_000;
 let cacheManager: CacheManager;
 let cacheId = 0;
-
-/**
- * Stands in for the app's audio engine behind each scene's frame-sound tracker: each sound played
- * reads its patch from the cache as `cacheSoundBufferLoader` does, so a sound the trim dropped fails
- * the archive report like any other read. Frame sounds are cache data on whatever animation plays,
- * so no list in `src/` names them all.
- */
-const playedSounds = new Map<number, string>();
-const notInCacheSounds = new Map<number, string>();
-const soundReadingEngine = {
-  play(soundId: number, _options?: unknown, trigger = 'unknown') {
-    if (!playedSounds.has(soundId)) playedSounds.set(soundId, trigger);
-    const index = need(cacheManager.getSoundEffectIndex(), 'sound effect index');
-    if (!index.archiveExists(soundId)) {
-      if (!notInCacheSounds.has(soundId)) notInCacheSounds.set(soundId, trigger);
-      return;
-    }
-    try {
-      index.getFile(soundId, 0);
-    } catch {
-      // The app logs and goes silent; the archive report names the read.
-    }
-  },
-} as unknown as AudioEngine;
 
 /** Session seed for `Math.random`, reset before each engine so its encounter seeds are fixed. */
 const DEFAULT_RANDOM_SEED = 1;
@@ -278,7 +251,6 @@ async function openEncounter(
   const scene = createSceneBuilderForKind(kind, {
     cacheManager,
     encounterRenderConfig: renderConfig,
-    frameSoundTracker: new FrameSoundTracker(soundReadingEngine),
   });
   const compositor = compositorOf(scene);
   const animationSystem = need(cacheManager.getAnimationSystem(), 'animation system');
@@ -462,13 +434,6 @@ it('serves every archive the production runtime reads from the trimmed cache', a
       runner.ran(label),
     );
     problems.push(...uncovered.map((entry) => `uncovered encounter kind ${entry}`));
-    // Frame sounds must really play, or the trim's frame-sound coverage goes unchecked.
-    if (![...playedSounds.values()].some((trigger) => trigger.startsWith('frame:'))) {
-      problems.push('no animation frame sound was played');
-    }
-  }
-  for (const [soundId, trigger] of notInCacheSounds) {
-    problems.push(`sound ${soundId} (${trigger}) is not in the trimmed cache`);
   }
   if (archiveProblems.length > 0) {
     problems.push(
@@ -1367,14 +1332,12 @@ async function runEncounterDynamics(): Promise<void> {
   await runSolModifiers();
 }
 
-/** Exercise Duke's Feed interaction, captured sound rules, and the renderable enrage hazards. */
+/** Exercise Duke's Feed interaction and the renderable enrage hazards. */
 async function runDuke(): Promise<void> {
   await runner.run('encounter dynamics', 'duke opening and enrage', async (scenario) => {
     const session = await openArmed(DUKE_KIND);
-    const { engine, scene, compositor } = session;
+    const { engine, scene } = session;
     try {
-      const rules = need(encounterPresentationModuleForKind(session.kind)?.audioRules, 'Duke sound rules');
-      compositor.setEventAudioPlayer(new EventAudioPlayer(soundReadingEngine, rules));
       play(session, 3, () => engine.applyAction({ type: 'npcInteraction', targetId: WARDEN_ID }));
       play(session, 1);
       scenario.require(livingBoss(engine)?.npcTypeId === DUKE_NPC_ID, 'three feeds woke Duke');
@@ -1397,7 +1360,6 @@ async function runDuke(): Promise<void> {
       scenario.require(sawPool, 'bile pool rendered from a cache LOC');
       scenario.require(sawGaze, 'Freezing Gaze interface model and sequences rendered');
       scenario.require(sawOrb, 'an enrage orb crossed the front row');
-      scenario.require(playedSounds.has(5002) && playedSounds.has(1784), 'both flare and bile warnings played');
       engine.setBossHp(0);
       play(session, 20);
       scenario.require(engine.getState().encounterOutcome.phase === 'victory', 'the fight resolved after Duke died');

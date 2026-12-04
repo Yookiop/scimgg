@@ -74,7 +74,6 @@ function noRoots(): CacheRoots {
     identKits: new Map(),
     locs: new Map(),
     sprites: new Map(),
-    soundEffects: new Map(),
     mapSquares: new Map(),
   };
 }
@@ -202,7 +201,7 @@ describe('checkArtifact compression', () => {
 });
 
 /** The app's indices, then sound effects (4): every index the trimmed mirror carries, in its order. */
-const APP_INDEX_IDS = [0, 1, 2, 5, 7, 8, 9, 22, 4];
+const APP_INDEX_IDS = [0, 1, 2, 5, 7, 8, 9, 22];
 /** A stored container holding a reference table that lists no archives. */
 const EMPTY_TABLE = [0, 0, 0, 0, 4, 5, 0, 0, 0];
 
@@ -274,19 +273,6 @@ describe('checkArtifact reference tables', () => {
     expect(report.upstream).toEqual([
       { key: '8:5', reason: 'not in the upstream reference table', chain: 'optional sprite -> sprite 5' },
     ]);
-  });
-
-  it('fails an app sound effect the reference table omits', async () => {
-    const roots = { ...onlySpotAnim(1, 'root'), soundEffects: new Map([[11414, 'ALL_SOUND_IDS']]) };
-
-    const report = await checkArtifact(artifactWithTables(validTables()), roots);
-
-    expect(report.missing).toContainEqual({
-      key: '4:11414',
-      reason: 'mandatory archive is not in the reference table',
-      chain: 'ALL_SOUND_IDS -> sound effect 11414',
-    });
-    expect(keys(report.upstream)).not.toContain('4:11414');
   });
 });
 

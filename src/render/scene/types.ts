@@ -73,13 +73,13 @@ export interface InteractionState {
  * `timelineKey` (a stable identity that changes on live↔replay, engine takeover,
  * and scene load) together with the displayed tick to detect timeline
  * discontinuities and drive a uniform resetTransientState across all
- * render/audio participants. `paused` mirrors replay pause (suppresses clock
- * advancement + sound) and is NOT itself a discontinuity.
+ * render participants. `paused` mirrors replay pause (suppresses clock
+ * advancement) and is NOT itself a discontinuity.
  */
 export interface ReplayTimeline {
   readonly timelineKey: string;
   readonly paused: boolean;
-  /** Delayed audio can outlast the final geometry tick, so this clock is not pose-clamped. */
+  /** Delayed cues can outlast the final geometry tick, so this clock is not pose-clamped. */
   readonly timeMs?: number;
 }
 
@@ -106,7 +106,7 @@ export interface RenderContext {
     readonly frames: readonly ReplayDisplayFrame[];
     readonly throughFrameIndex: number;
   };
-  /** When true, replay is paused — suppress all sound playback (event + frame sounds). */
+  /** When true, replay is paused. */
   replayPaused?: boolean;
   /** The live start-of-fight countdown, passed through to scene-object controllers' frame context. */
   fightStartCountdown?: FightStartCountdownPhase;

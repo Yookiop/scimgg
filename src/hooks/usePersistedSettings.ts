@@ -356,7 +356,6 @@ export interface PersistedSettings {
   showMaxHit: boolean;
   /** Max Hit overlay position. `null` = its default slot. */
   maxHitPosition: UIPosition | null;
-  showSoundDebug: boolean;
   showCameraDebug: boolean;
   showModifierKeys: boolean;
   attackStylePerCategory: Record<string, number>;
@@ -386,10 +385,6 @@ export interface PersistedSettings {
   /** Hover labels on a monster ("Attack TzKal-Zuk  (level-1400)"); off hides the label, not the target. */
   targetTooltipsEnabled: boolean;
   disabledShortcutHints: string[];
-  masterVolume: number;
-  sfxVolume: number;
-  areaVolume: number;
-  muteWhenUnfocused: boolean;
   hideHardwareAccelWarning: boolean;
   /** The mobile start screen's one-time touch notes have been seen (see `useMobileEntry`). */
   hideMobileWarning: boolean;
@@ -541,11 +536,6 @@ export interface PersistedSettings {
    * sweep above belongs to the Prayer plugin, not to this one.
    */
   prayerFlickEnabled: boolean;
-  tickAudioMetronomeEnabled: boolean;
-  /** Alternate a lower tock on odd ticks instead of the same tick every tick. */
-  tickAudioMetronomeTock: boolean;
-  /** Metronome channel volume; the master volume scales it too. */
-  tickAudioMetronomeVolume: number;
   /**
    * Tile Grid plugin: lines along every tile edge on the 3D ground, under the tile
    * markers and outlines.
@@ -824,7 +814,6 @@ export const PERSISTED_SETTINGS_DEFAULTS: PersistedSettings = {
   detailedDpsPosition: DEFAULT_DETAILED_DPS_POSITION,
   showMaxHit: false,
   maxHitPosition: DEFAULT_MAX_HIT_POSITION,
-  showSoundDebug: false,
   showCameraDebug: false,
   showModifierKeys: false,
   attackStylePerCategory: {},
@@ -838,10 +827,6 @@ export const PERSISTED_SETTINGS_DEFAULTS: PersistedSettings = {
   hiddenChrome: [],
   chatFiltersOff: [],
   disabledShortcutHints: [],
-  masterVolume: 0.1,
-  sfxVolume: 0.1,
-  areaVolume: 0.1,
-  muteWhenUnfocused: true,
   hideHardwareAccelWarning: false,
   hideMobileWarning: false,
   renderScaleHardware: 1.0,
@@ -887,9 +872,6 @@ export const PERSISTED_SETTINGS_DEFAULTS: PersistedSettings = {
   prayerFlickOrbEnabled: true,
   prayerFlickAlwaysOn: false,
   prayerFlickEnabled: false,
-  tickAudioMetronomeEnabled: false,
-  tickAudioMetronomeTock: true,
-  tickAudioMetronomeVolume: 1,
   tileGridEnabled: false,
   tileGridColor: DEFAULT_TILE_GRID_COLOR,
   tileGridOpacity: DEFAULT_TILE_GRID_OPACITY,
@@ -1327,7 +1309,6 @@ const PersistedSettingsShape = {
   detailedDpsPosition: z.unknown().transform(parseStoredPosition),
   showMaxHit: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.showMaxHit),
   maxHitPosition: z.unknown().transform(parseStoredPosition),
-  showSoundDebug: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.showSoundDebug),
   showCameraDebug: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.showCameraDebug),
   showModifierKeys: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.showModifierKeys),
   attackStylePerCategory: z.unknown().transform(parseAttackStylePerCategory),
@@ -1341,10 +1322,6 @@ const PersistedSettingsShape = {
   chatFiltersOff: z.unknown().transform(normalizeChatFiltersOff),
   targetTooltipsEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.targetTooltipsEnabled),
   disabledShortcutHints: z.array(z.string()).catch(PERSISTED_SETTINGS_DEFAULTS.disabledShortcutHints),
-  masterVolume: boundedNumber(0, 1, PERSISTED_SETTINGS_DEFAULTS.masterVolume),
-  sfxVolume: boundedNumber(0, 1, PERSISTED_SETTINGS_DEFAULTS.sfxVolume),
-  areaVolume: boundedNumber(0, 1, PERSISTED_SETTINGS_DEFAULTS.areaVolume),
-  muteWhenUnfocused: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.muteWhenUnfocused),
   hideHardwareAccelWarning: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.hideHardwareAccelWarning),
   hideMobileWarning: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.hideMobileWarning),
   renderScaleHardware: boundedNumber(0.25, 1, PERSISTED_SETTINGS_DEFAULTS.renderScaleHardware),
@@ -1428,9 +1405,6 @@ const PersistedSettingsShape = {
   prayerFlickOrbEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.prayerFlickOrbEnabled),
   prayerFlickAlwaysOn: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.prayerFlickAlwaysOn),
   prayerFlickEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.prayerFlickEnabled),
-  tickAudioMetronomeEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.tickAudioMetronomeEnabled),
-  tickAudioMetronomeTock: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.tickAudioMetronomeTock),
-  tickAudioMetronomeVolume: boundedNumber(0, 1, PERSISTED_SETTINGS_DEFAULTS.tickAudioMetronomeVolume),
   tileGridEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.tileGridEnabled),
   tileGridColor: z
     .string()

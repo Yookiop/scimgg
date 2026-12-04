@@ -10,7 +10,7 @@ Each seam is guarded by a leading `import.meta.env.DEV &&` so production folds i
 
 | Seam | Effect |
 |---|---|
-| `useCacheBootstrap({ devHarness })` | Reports "loaded, empty cache" without `CacheManager`, `ensureCache()`, asset preloads, or the audio warm-up. |
+| `useCacheBootstrap({ devHarness })` | Reports "loaded, empty cache" without `CacheManager`, `ensureCache()`, or asset preloads. |
 | `useEncounterManager({ devHarness })` | Skips per-encounter cache round-trips (map locs, arena collision) and any entry intro (`enableIntro`, e.g. Yama's landing). |
 | `rendererType: 'none'` | `Grid` mounts no viewport or GL context; `useSimulationWiring` treats it as scene-ready. |
 | No `<LoadingScreen>` | Nothing loads. |
@@ -196,7 +196,7 @@ App knows nothing about this API: it fills a `DevHarnessSource` ref ([`devHarnes
 | `hint-bar` | live | Alt pressed on the window, as the keyboard does. Held until a real key-up or blur. | |
 | `viewport-size-warning` | live | A locked resolution 200 px larger than the window each way. | Not with `settings` (App hides it while Settings is open). |
 | `dps-overlay`, `max-hit`, `prayer-flick`, `status-bars` | live | The plugin's own setting on. | XP drops and the boss bar are on already. |
-| `fps`, `tick-timing`, `sound-debug`, `modifier-keys` | live | The debug setting on. | `tick-timing` runs the live loop until it has samples, then stops it. |
+| `fps`, `tick-timing`, `modifier-keys` | live | The debug setting on. | `tick-timing` runs the live loop until it has samples, then stops it. |
 | `mobile` | live | Settings' Device choice set to Mobile, which gives the Mobile layout, its tool window and its first-run sheet. | Not with the desktop top chrome (`menu`, `practice`, `actions`, `replay`, `clip`). A modal listed after it takes its sheet form. |
 | `mobile-edit-bar` | live | `mobile`, then Settings' Edit layout. | As `mobile`. |
 

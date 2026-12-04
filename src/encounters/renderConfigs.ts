@@ -104,8 +104,7 @@ export function collectLoadedNpcTypes(
 /**
  * Every spot animation the encounter render configs make the renderer draw — each config's
  * `spotAnimIds` and the primary NPC's death effect — with a label naming where it was declared.
- * Cache trimming roots these, and frame-sound extraction walks their sequences, so an effect added to
- * a render config keeps its model and its frame sounds in a trimmed build.
+ * Cache trimming roots these, so an effect added to a render config keeps its model in a trimmed build.
  */
 export function collectDeclaredSpotAnimIds(
   configs: ReadonlyMap<string, AuthoredEncounterRenderConfig> = DECLARED_RENDER_CONFIGS,
@@ -122,18 +121,15 @@ export function collectDeclaredSpotAnimIds(
 }
 
 /**
- * Every scene-object LOC sequence whose frame sounds an encounter scene plays (`locFrameSoundSeqIds`),
- * with a label naming where it was declared. Frame-sound extraction walks these and cache trimming
- * roots them, so those sounds survive a trimmed build.
+ * Every LOC sequence the encounter render configs animate, with a label naming where it was
+ * declared. Cache trimming roots these, so a scene object's clip survives a trimmed build.
  */
-export function collectDeclaredLocFrameSoundSeqIds(
-  configs: ReadonlyMap<string, AuthoredEncounterRenderConfig> = ENCOUNTER_RENDER_CONFIGS,
+export function collectDeclaredLocSeqIds(
+  configs: ReadonlyMap<string, AuthoredEncounterRenderConfig> = DECLARED_RENDER_CONFIGS,
 ): Map<number, string> {
   const ids = new Map<number, string>();
   for (const [kind, config] of configs) {
-    for (const id of config.locFrameSoundSeqIds ?? []) {
-      if (!ids.has(id)) ids.set(id, `${kind} render config locFrameSoundSeqIds`);
-    }
+    for (const id of config.locSeqIds ?? []) if (!ids.has(id)) ids.set(id, `${kind} render config locSeqIds`);
   }
   return ids;
 }

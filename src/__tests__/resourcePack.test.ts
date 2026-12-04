@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AUDIO_SLIDER,
   collectPackAssetPaths,
   MINIMAP,
   MOBILE,
@@ -21,25 +20,6 @@ describe('resourcePack', () => {
   it('resolves the Zeal sprites', () => {
     expect(PRAYER.icon('zeal')).toBe('/assets/ui/packs/pack-vanilla/prayer/zeal.png');
     expect(PRAYER.iconDisabled('zeal')).toBe('/assets/ui/packs/pack-vanilla/prayer/zeal_disabled.png');
-  });
-
-  it('resolves and preloads the audio slider artwork', () => {
-    const sprites = [
-      ['track', 'empty'],
-      ['leftCap', 'left_caret'],
-      ['firstNotch', 'dot_darker'],
-      ['notch', 'dot_regular'],
-      ['halfLeft', 'half_dot_left'],
-      ['halfRight', 'half_dot_right'],
-      ['rightCap', 'right_caret'],
-      ['thumb', 'dot_green'],
-    ] as const;
-    for (const [key, name] of sprites) {
-      expect(AUDIO_SLIDER[key]).toBe(`/assets/ui/packs/pack-vanilla/options/slider_new_${name}.png`);
-    }
-    expect(collectPackAssetPaths()).toEqual(
-      expect.arrayContaining([...Object.values(AUDIO_SLIDER), ...Object.values(RESET_BUTTON)]),
-    );
   });
 
   describe('packSprite()', () => {

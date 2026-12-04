@@ -1,11 +1,9 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { AudioEngine } from '../../../audio/AudioEngine';
-import { type ActorFrameState, FrameSoundTracker } from '../../../audio/FrameSoundTracker';
 import { CacheSystem } from '../../../rs/cache/CacheSystem';
 import { Bzip2 } from '../../../rs/compression/Bzip2';
 import { NpcType } from '../../../rs/config/npctype/NpcType';
 import { ArchiveNpcTypeLoader, type NpcTypeLoader } from '../../../rs/config/npctype/NpcTypeLoader';
-import { SeqSoundEffect, SeqType } from '../../../rs/config/seqtype/SeqType';
+import { SeqType } from '../../../rs/config/seqtype/SeqType';
 import { ModelData } from '../../../rs/model/ModelData';
 import { IndexModelLoader } from '../../../rs/model/ModelLoader';
 import { modelDataToMesh, type NpcMeshData, type NpcModelData, NpcModelLoader } from '../../../rs/model/NpcModelLoader';
@@ -1414,8 +1412,6 @@ describe('NpcInstanceManager spawn clip', () => {
   const SPAWN_CYCLE = SPAWN_TICK * 30;
   // presentationClip's default lengths: four 2-cycle frames, an 8-cycle clip.
   const SPAWN_CYCLES = 8;
-  const SOUND_FRAME = 2;
-  const SOUND_ID = 10253;
 
   function setup({ withSpawn = true } = {}) {
     const manager = new NpcInstanceManager();
@@ -1427,7 +1423,6 @@ describe('NpcInstanceManager spawn clip', () => {
     model.verticesZ = new Int32Array([0, 0, 64]);
     const idle = presentationClip('idle', IDLE_SEQ);
     const spawn = presentationClip('spawn', SPAWN_SEQ);
-    spawn.seqType.frameSounds = new Map([[SOUND_FRAME, [new SeqSoundEffect(SOUND_ID, 1, 0, 0)]]]);
     manager['typeRegistry'].set(TYPE_ID, {
       ...makeTypeRegistryEntry(TYPE_ID, 2, 32),
       modelData: { ...makeNpcModelData(TYPE_ID, 2, 32), mergedModel: model },
@@ -1513,44 +1508,6 @@ describe('NpcInstanceManager spawn clip', () => {
       seqId: SPAWN_SEQ,
       currentFrameIndex: 1,
     });
-  });
-
-  it('fires the spawn frame sound once in playback and never on a silent seek', () => {
-    const manager = setup();
-    const play = vi.fn();
-    const tracker = new FrameSoundTracker({ play } as unknown as AudioEngine);
-    const states = (): ActorFrameState[] =>
-      manager.getInstanceFrameStates().flatMap(({ actorId, animController, center }) => {
-        const state = animController?.getFrameState();
-        return state
-          ? [
-              {
-                actorId,
-                seqId: state.seqId,
-                currentFrame: state.currentFrameIndex,
-                seqType: state.seqType,
-                position: center,
-              },
-            ]
-          : [];
-      });
-    const playFrom = (from: number, to: number) => {
-      for (let cycle = from; cycle <= to; cycle++) {
-        at(manager, cycle, cycle === SPAWN_CYCLE ? 0 : 1);
-        tracker.update(states(), [10, 10]);
-      }
-    };
-
-    playFrom(SPAWN_CYCLE, SPAWN_CYCLE + SPAWN_CYCLES + 2);
-    expect(play.mock.calls.map(([id]) => id)).toEqual([SOUND_ID]);
-
-    // Seek onto the sound frame the way the compositor does: reset, re-derive, silently sync.
-    manager.resetTransientState();
-    at(manager, SPAWN_CYCLE + 4);
-    tracker.silentSync(states());
-    playFrom(SPAWN_CYCLE + 5, SPAWN_CYCLE + SPAWN_CYCLES + 2);
-
-    expect(play).toHaveBeenCalledOnce();
   });
 });
 

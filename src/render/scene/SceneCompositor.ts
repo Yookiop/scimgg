@@ -1,4 +1,3 @@
-import type { ActorFrameState, EventAudioPlayer, FrameSoundTracker } from '../../audio';
 import type { LocWithType } from '../../cache/CacheManager';
 import { getSpecialAttackDef } from '../../core/combat/player/specialAttacks/registry';
 import { GRID_SIZE, getArenaBounds, getWalkableTiles } from '../../core/constants';
@@ -415,9 +414,7 @@ export class SceneCompositor {
 
   protected speedMultiplier = 1;
   private npcInterpFraction = 0;
-  private lastPlayerVisualCenter: [number, number] | null = null;
   private lastProcessedEventId = -1;
-  private lastPlayedAudioEventId = -1;
   private lastDisplayedTick: number | undefined = undefined;
   private needsDeathReconciliation = true;
   private lastDeathReconciliationTick: number | undefined = undefined;
@@ -446,7 +443,6 @@ export class SceneCompositor {
   // attack intent here and flush it once the controller exists — latest-wins,
   // matching OSRS one-shot attack-anim behavior. (See flushPendingPlayerAttack.)
   private pendingPlayerAttack: PlayerAttackIntent | null = null;
-  private replayPlayerController: PlayerAnimationController | null = null;
 
   private playerModelMatrix = new Float32Array(16);
 
@@ -474,11 +470,6 @@ export class SceneCompositor {
    * it starts or after a reset; see `advanceNpcAnimationClock`.
    */
   private npcAnimationCycle: number | null = null;
-  /**
-   * Whether this frame rebuilt presentation rather than advancing it. Frame audio then syncs silently,
-   * so a seek, restore or late asset load never plays a rebuilt clip's sounds as new.
-   */
-  private reconstructedVisuals = false;
   /** The scene's `encounter_visual` clips, flights and graphics. */
   private readonly cues = new EncounterCuePlayer(this.spotAnimRenderer, (cue) => this.encounterGraphicStyle(cue));
   /** The history the cue player last synced from; undefined live and while a replay waits for assets. */
@@ -499,8 +490,6 @@ export class SceneCompositor {
    * effect. Preloaded with the encounter's assets, and what their readiness waits for.
    */
   private declaredSpotAnimIds: readonly number[] = [];
-  /** The render config's `locFrameSoundSeqIds`. */
-  private locFrameSoundSeqIds: ReadonlySet<number> = new Set();
   private previousEffectCycle: number | undefined;
   private previousEffectFrame: number | undefined;
   private readonly pendingReplaySpotAnims = new Set<number>();
@@ -521,8 +510,6 @@ export class SceneCompositor {
   };
   private uiOverlayRenderer = new UIOverlayRenderer();
   protected spotAnimModelLoader: SpotAnimModelLoader | null = null;
-  private eventAudioPlayer: EventAudioPlayer | null = null;
-  private frameSoundTracker: FrameSoundTracker | null = null;
   private _disposed = false;
   private reusableQueue: RenderQueue | null = null;
 
@@ -539,8 +526,6 @@ export class SceneCompositor {
     // in their constructor (after super()) so they can never forget to reset on
     // a seek — registration IS participation.
     this.registerTransientReset('base-encounter-visuals', (reason) => this.clearEncounterVisuals(reason));
-    this.registerTransientReset('event-audio', () => this.eventAudioPlayer?.reset());
-    this.registerTransientReset('frame-audio', () => this.frameSoundTracker?.reset());
     this.registerTransientReset('encounter-cues', () => {
       this.cues.clear();
       this.cueHistory = undefined;
@@ -669,7 +654,6 @@ export class SceneCompositor {
     this.declaredSpotAnimIds = [
       ...new Set([...(renderConfig?.spotAnimIds ?? []), ...(deathSpotAnimId === undefined ? [] : [deathSpotAnimId])]),
     ];
-    this.locFrameSoundSeqIds = new Set(renderConfig?.locFrameSoundSeqIds);
     this.npcInstanceManager.setPrimaryNpcRenderConfig(renderConfig?.primaryNpc ?? null);
     this.setSceneObjectController(renderConfig?.createSceneObjectController?.() ?? null);
   }
@@ -848,6 +832,16 @@ export class SceneCompositor {
 
   isNpcTypeLoaded(npcTypeId: number): boolean {
     return this.npcInstanceManager.isNpcTypeLoaded(npcTypeId);
+  }
+
+  /** Each on-screen NPC's current sequence and frame, for scene observations in tests and the UI harness. */
+  getNpcAnimationPoses(): Array<{ actorId: string; seqId: number; frame: number }> {
+    const poses: Array<{ actorId: string; seqId: number; frame: number }> = [];
+    for (const { actorId, animController } of this.npcInstanceManager.getInstanceFrameStates()) {
+      const frameState = animController?.getFrameState();
+      if (frameState) poses.push({ actorId, seqId: frameState.seqId, frame: frameState.currentFrameIndex });
+    }
+    return poses;
   }
 
   /** Whether `npcTypeId`'s last load failed and no retry is in flight: settled, with nothing to draw. */
@@ -1058,59 +1052,6 @@ export class SceneCompositor {
     return this.playerAnimationSystem.loadSeqType(seqId) ?? null;
   }
 
-  /**
-   * Every animation on screen that `FrameSoundTracker` should be watching: npcs, the player,
-   * and spotanims. All three carry cache `frameSounds`, and a sound that hangs off a spotanim
-   * (Yama's per-style attack cue, for one) exists ONLY there — it is absent from the packet
-   * stream and from the npc's own clips, so dropping spotanims here silences it outright.
-   */
-  protected collectActorFrameStates(): ActorFrameState[] {
-    const actorFrameStates: ActorFrameState[] = [];
-
-    for (const { actorId, animController, center } of this.npcInstanceManager.getInstanceFrameStates()) {
-      const frameState = animController?.getFrameState();
-      if (!frameState) {
-        continue;
-      }
-      actorFrameStates.push({
-        actorId,
-        seqId: frameState.seqId,
-        currentFrame: frameState.currentFrameIndex,
-        seqType: frameState.seqType,
-        position: center,
-      });
-    }
-
-    const playerFrameState = this.getPlayerAnimationFrameState();
-    if (playerFrameState) {
-      actorFrameStates.push({
-        actorId: 'player',
-        seqId: playerFrameState.seqId,
-        currentFrame: playerFrameState.currentFrameIndex,
-        seqType: this.loadPlayerSeqType(playerFrameState.seqId),
-        position: this.getFrameSoundListenerPosition(),
-      });
-    }
-
-    actorFrameStates.push(...this.spotAnimRenderer.getFrameStates());
-    if (this.sceneObjectRenderer)
-      actorFrameStates.push(...this.sceneObjectRenderer.getFrameStates(this.locFrameSoundSeqIds));
-
-    return actorFrameStates;
-  }
-
-  /**
-   * Tile frame sounds attenuate against: the player's visual center, matching the center
-   * `NpcInstanceManager` resolves for the player so an npc standing on the player reads as
-   * distance 0.
-   *
-   * `build` sets the center before either compositor reaches the frame tracker, so the origin
-   * fallback is unreachable rather than a real default — do not treat it as one.
-   */
-  protected getFrameSoundListenerPosition(): [number, number] {
-    return this.lastPlayerVisualCenter ?? [0, 0];
-  }
-
   private applyPlayerAnimatedMesh(meshPair: PlayerAnimatedMeshPair): void {
     if (this.cachedPlayerMeshes.length === 0) return;
 
@@ -1195,8 +1136,6 @@ export class SceneCompositor {
 
   /**
    * A replay frame shown before the encounter's assets settle holds no cues; readiness retries it.
-   * Such a frame, one that rebuilds the cues and one initializing a restored presentation all
-   * advance nothing, so their frame sounds sync silently.
    */
   private syncEncounterCueSource(events: readonly GameEvent[], ctx: RenderContext): void {
     const history = ctx.replayHistory;
@@ -1208,11 +1147,9 @@ export class SceneCompositor {
       return;
     }
     if (ctx.options.renderMode === '2d') this.historicalCorpsesPending = true;
-    if (ctx.restoredPresentation) this.reconstructedVisuals = true;
     if (this.encounterAssetState() === 'pending') {
       if (this.cueHistory) this.cues.clear();
       this.cueHistory = undefined;
-      this.reconstructedVisuals = true;
       return;
     }
     const rebuild = history.frames !== this.cueHistory || this.lastDiscontinuityReason !== null;
@@ -1220,7 +1157,6 @@ export class SceneCompositor {
     this.cueHistory = history.frames;
     if (!rebuild) return;
     this.historicalCorpsesPending = true;
-    this.reconstructedVisuals = true;
     // Rebuilt actors restart the cycle clock at the destination; skipped history is not replayed.
     this.npcAnimationCycle = null;
   }
@@ -1321,17 +1257,13 @@ export class SceneCompositor {
       }
       const timeline = cuesSynced ? index.cues.primaryTimeline(npc.id) : undefined;
       if (!timeline) continue;
-      if (
-        this.npcInstanceManager.restoreDeferredReplayAnimation(actorId, timeline, {
-          cycle,
-          throughFrameIndex: history.throughFrameIndex,
-          spawnTick: this.presentedFromTick(npc, ctx.simulationState),
-        })
-      )
-        this.reconstructedVisuals = true;
+      this.npcInstanceManager.restoreDeferredReplayAnimation(actorId, timeline, {
+        cycle,
+        throughFrameIndex: history.throughFrameIndex,
+        spawnTick: this.presentedFromTick(npc, ctx.simulationState),
+      });
     }
-    if (this.restoreEncounterTimelines({ cycle, throughFrameIndex: history.throughFrameIndex }))
-      this.reconstructedVisuals = true;
+    this.restoreEncounterTimelines({ cycle, throughFrameIndex: history.throughFrameIndex });
     return true;
   }
 
@@ -1385,7 +1317,6 @@ export class SceneCompositor {
     const controller = this.playerAnimController;
     const system = this.playerAnimationSystem;
     if (!history || !index || !controller || !system) {
-      this.replayPlayerController = null;
       return;
     }
     const metadata = system.loadSeqType(PLAYER_EAT_SEQ_ID) ?? system;
@@ -1404,25 +1335,14 @@ export class SceneCompositor {
       },
     );
     controller.restorePrimaryAt(result.primary);
-    if (result.rebuilt || this.replayPlayerController !== controller) this.reconstructedVisuals = true;
-    this.replayPlayerController = controller;
   }
 
   protected prepareReplaySpotAnim(spotAnimId: number): void {
     if (spotAnimId < 0) return;
     if (this.spotAnimModelLoader) this.spotAnimRenderer.loadById(this.spotAnimModelLoader, spotAnimId);
     if (this.spotAnimRenderer.isLoaded(spotAnimId)) {
-      if (this.pendingReplaySpotAnims.delete(spotAnimId)) this.reconstructedVisuals = true;
+      this.pendingReplaySpotAnims.delete(spotAnimId);
     } else this.pendingReplaySpotAnims.add(spotAnimId);
-  }
-
-  setEventAudioPlayer(player: EventAudioPlayer | null): void {
-    this.eventAudioPlayer = player;
-  }
-
-  /** Plays the sounds embedded in the frames of every drawn clip and spot animation, once per frame. */
-  setFrameSoundTracker(tracker: FrameSoundTracker | null): void {
-    this.frameSoundTracker = tracker;
   }
 
   /** Sync NPC instances for rendering. Default: sync as-is. Override to remap IDs. */
@@ -1786,7 +1706,6 @@ export class SceneCompositor {
     this.needsDeathReconciliation = true;
     this.lastDeathReconciliationTick = undefined;
     this.lastProcessedEventId = -1;
-    this.lastPlayedAudioEventId = -1;
     this._introAnimPlaying = false;
     this._introAnimStarted = false;
     this._introAnimComplete = false;
@@ -1881,14 +1800,11 @@ export class SceneCompositor {
     this.playerAnimController = null;
     this.playerAnimationSystem = null;
     this.spotAnimModelLoader = null;
-    this.eventAudioPlayer = null;
-    this.frameSoundTracker = null;
     this.cues.clear();
     this.cueHistory = undefined;
     this.historicalCorpsesPending = false;
     this.projectileTargetId = null;
     this.lastProcessedEventId = -1;
-    this.lastPlayedAudioEventId = -1;
     this.pendingIntroSeqId = null;
     this.pendingPlayerAttack = null;
     this.npcAnimationCycle = null;
@@ -1920,22 +1836,6 @@ export class SceneCompositor {
       this.lastProcessedEventId = event.eventId;
     }
     return unprocessed;
-  }
-
-  private getUnplayedAudioEvents(events: GameEvent[]): GameEvent[] {
-    if (events.length === 0) {
-      return [];
-    }
-
-    const unplayed: GameEvent[] = [];
-    for (const event of events) {
-      if (event.eventId <= this.lastPlayedAudioEventId) {
-        continue;
-      }
-      unplayed.push(event);
-      this.lastPlayedAudioEventId = event.eventId;
-    }
-    return unplayed;
   }
 
   private buildPlayerMesh3D(mesh: {
@@ -2070,7 +1970,6 @@ export class SceneCompositor {
     this.replayThroughFrameIndex = ctx.replayHistory?.throughFrameIndex;
     try {
       const queue = this.buildScene(ctx, projection, viewport);
-      this.updateFrameAudio(ctx.timeline?.paused ?? ctx.replayPaused ?? false);
       // Decided before recording the restoration, so it is retried until encounter assets settle.
       if (ctx.replayHistory && !this.isEncounterReplayPresentationReady(ctx)) queue.replayPresentationReady = false;
       if (restoration && initializeRestoration) {
@@ -2082,23 +1981,6 @@ export class SceneCompositor {
       this.replayProjectileWork = undefined;
       this.replayThroughFrameIndex = undefined;
     }
-  }
-
-  /** An encounter with explicit sound cues can filter the frames the tracker plays. */
-  protected frameAudioStates(): ActorFrameState[] {
-    return this.collectActorFrameStates();
-  }
-
-  /**
-   * Plays the frame sounds this frame's final poses reached. A paused, discontinuous or rebuilt frame
-   * only syncs the tracker, so a seek, scrub or restore never replays stale frame sounds.
-   */
-  private updateFrameAudio(paused: boolean): void {
-    if (!this.frameSoundTracker || this._disposed) return;
-    const actors = this.frameAudioStates();
-    if (paused || this.lastDiscontinuityReason !== null || this.reconstructedVisuals) {
-      this.frameSoundTracker.silentSync(actors);
-    } else this.frameSoundTracker.update(actors, this.getFrameSoundListenerPosition());
   }
 
   /**
@@ -2161,8 +2043,6 @@ export class SceneCompositor {
       index.extend();
       this.replayEffectIndex = index;
     } else this.replayEffectIndex = undefined;
-    this.reconstructedVisuals =
-      history !== undefined && (discontinuity !== null || this.previousEffectFrame === undefined);
     this.previousEffectCycle = history ? this.effectTick * 30 : undefined;
     this.previousEffectFrame = history?.throughFrameIndex;
     this.lastDisplayedTick = currentTick;
@@ -2269,14 +2149,6 @@ export class SceneCompositor {
     if (!history) this.flushPendingPlayerAttack();
     this.syncEncounterCues(unprocessedEvents, ctx);
     this.onEncounterEvents(unprocessedEvents, ctx);
-    this.eventAudioPlayer?.updateReplayClock(
-      ctx.replayHistory && !ctx.restoredPresentation ? (ctx.timeline?.timeMs ?? interpolatedTick * OSRS_TICK_MS) : null,
-      paused,
-    );
-    if (this.eventAudioPlayer && !paused) {
-      const unplayedAudioEvents = this.getUnplayedAudioEvents(events);
-      if (unplayedAudioEvents.length > 0) this.eventAudioPlayer.onEvents(unplayedAudioEvents, playerPosition);
-    }
     const destination = { cycle: this.effectTick * 30, throughFrameIndex: history?.throughFrameIndex ?? 0 };
     const playerEffects = this.replayEffectIndex
       ? this.replayEffectIndex.playerEffects(destination, this.effectDuration)
@@ -2287,8 +2159,7 @@ export class SceneCompositor {
           if (history) {
             this.prepareReplaySpotAnim(effect.spotAnimId);
           }
-          if (this.playerGraphicController.consumeDescriptor(effect) && history && effect.tick < currentTick)
-            this.reconstructedVisuals = true;
+          this.playerGraphicController.consumeDescriptor(effect);
           break;
         case 'projectile':
         case 'impact':
@@ -2308,15 +2179,10 @@ export class SceneCompositor {
               }
             }
           }
-          if (
-            this.projectileController.consumeDescriptor(
-              effect,
-              this.npcInstanceManager.getNpcTypeOverlayHeights(effect.target.npcTypeId)?.hitsplatHeight ?? 0,
-            ) &&
-            history &&
-            effect.tick < currentTick
-          )
-            this.reconstructedVisuals = true;
+          this.projectileController.consumeDescriptor(
+            effect,
+            this.npcInstanceManager.getNpcTypeOverlayHeights(effect.target.npcTypeId)?.hitsplatHeight ?? 0,
+          );
           break;
         default: {
           const exhaustive: never = effect;
@@ -2398,8 +2264,6 @@ export class SceneCompositor {
       isTurning = simPathActive && stepFacingAngle !== stepTargetAngle;
       locomotionState = null;
     }
-
-    this.lastPlayerVisualCenter = [visualPosition[0] + 0.5, visualPosition[1] + 0.5];
 
     // Every NPC pose and corpse is final before any model is queued: facing on the clock as it stood,
     // then the clock to the destination, then corpses at their absolute age, so a frame never draws

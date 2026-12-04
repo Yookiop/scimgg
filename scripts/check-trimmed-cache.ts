@@ -46,13 +46,7 @@ import { ByteBuffer } from '../src/rs/io/ByteBuffer';
 import { MapLoader } from '../src/rs/map/MapLoader';
 import { SpriteTextureLoader } from '../src/rs/texture/SpriteTextureLoader';
 import { log } from '../src/util/Logger';
-import {
-  APP_CONFIG_ARCHIVES,
-  type CacheRoots,
-  collectCacheRoots,
-  MIRROR_INDICES,
-  SOUND_EFFECT_INDEX,
-} from './cacheRoots';
+import { APP_CONFIG_ARCHIVES, APP_INDICES, type CacheRoots, collectCacheRoots } from './cacheRoots';
 import { discoverCacheUsage, parseMapSquare } from './discoverCacheUsage';
 import { COMPRESSION_NAMES } from './gzipCacheContainers';
 
@@ -323,10 +317,6 @@ export async function checkRoots(
   }
 
   for (const [id, label] of roots.sprites) checker.archive(SPRITES, id, `${label} -> sprite ${id}`);
-  // Every id here is one the app plays (ALL_SOUND_IDS), so a sound the cache lacks fails like trim loss.
-  for (const [id, label] of roots.soundEffects) {
-    checker.archive(SOUND_EFFECT_INDEX, id, `${label} -> sound effect ${id}`, true);
-  }
   if (checker.archive(TEXTURES, 0, 'texture definitions', true)) {
     const textures = SpriteTextureLoader.load(cache.getIndex(TEXTURES), cache.getIndex(SPRITES));
     for (const [textureId, definition] of textures.definitions) {
@@ -414,7 +404,7 @@ export async function readArtifact(dir: string): Promise<Artifact> {
 function checkCompressions(artifact: Artifact, store: MemoryStore): ArtifactProblem[] {
   const problems: ArtifactProblem[] = [];
   const found = new Set<string>();
-  for (const indexId of [...MIRROR_INDICES, META_INDEX_ID]) {
+  for (const indexId of [...APP_INDICES, META_INDEX_ID]) {
     const indexFile = store.getIndexFile(indexId);
     if (!indexFile) continue;
     for (let archiveId = 0; archiveId < indexFile.byteLength / 6; archiveId++) {
@@ -455,7 +445,7 @@ function checkCompressions(artifact: Artifact, store: MemoryStore): ArtifactProb
 function loadAppIndices(store: MemoryStore): { indices: CacheIndexDat2[]; problems: ArtifactProblem[] } {
   const indices: CacheIndexDat2[] = [];
   const problems: ArtifactProblem[] = [];
-  for (const indexId of MIRROR_INDICES) {
+  for (const indexId of APP_INDICES) {
     const fail = (reason: string) =>
       problems.push({ key: `${META_INDEX_ID}:${indexId}`, reason, chain: `app index ${indexId}` });
     if (!store.getIndexFile(indexId)) {
@@ -480,7 +470,7 @@ function loadAppIndices(store: MemoryStore): { indices: CacheIndexDat2[]; proble
  * reference-table problem is not followed further.
  */
 export async function checkArtifact(artifact: Artifact, roots: CacheRoots): Promise<ArtifactReport> {
-  const store = MemoryStore.fromFiles(artifact.files, [...MIRROR_INDICES]);
+  const store = MemoryStore.fromFiles(artifact.files, [...APP_INDICES]);
   const compression = checkCompressions(artifact, store);
   if (compression.length > 0) return { missing: [], compression, upstream: [] };
   const { indices, problems } = loadAppIndices(store);

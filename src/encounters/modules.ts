@@ -8,7 +8,7 @@
  *
  * Everything presentational therefore lives outside it. Register the simulation here. Register its
  * render config by base kind in {@link ./renderConfigs}. Add a {@link ./presentationModules} row
- * only for picker art, camera settings, event-audio rules or a custom scene; that manifest expands
+ * only for picker art, camera settings or a custom scene; that manifest expands
  * its variant kinds from the list here.
  *
  * Identity (kind, parent/variant, slug, availability) lives in {@link ./catalog}, and

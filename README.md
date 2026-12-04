@@ -93,10 +93,8 @@ sources and builds the files the app needs into git-ignored paths:
 | Health bar images | RuneLite's GitHub repository, at a pinned commit | SHA-256 per file |
 
 From the cache, setup generates the interface sprites, the bitmap fonts, the Inferno arena map and
-test fixture, and a trimmed cache that the browser loads. Sound effects are not files at all: an
-independently written synthesizer renders them at runtime from the cache's sound data (see
-[`docs/architecture/audio-synth.md`](./docs/architecture/audio-synth.md)). It sounds close to the
-game, but not identical.
+test fixture, and a trimmed cache that the browser loads. This fork runs the simulator without
+audio: the upstream sound engine, its rules and the sound data in the trimmed cache are removed.
 
 The first run takes a couple of minutes. Useful flags:
 
@@ -146,7 +144,7 @@ If you run your own copy:
   encounter.
 - [AGENTS.md](./AGENTS.md) and [`docs/agent-reference.md`](./docs/agent-reference.md): project rules
   for people and coding agents, including coordinates, testing and UI safeguards.
-- [`docs/architecture/`](./docs/architecture/): actors, combat, events, rendering, audio and
+- [`docs/architecture/`](./docs/architecture/): actors, combat, events, rendering and
   encounters.
 - [`docs/encounters/`](./docs/encounters/): the evidence, open questions and policies behind each
   encounter.

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AudioEngine, EventAudioPlayer, FrameSoundTracker } from '../../../audio';
 import { getArenaAllowUnboundedFallback, getArenaConfig, setArenaConfig } from '../../../core/constants';
 import { isYamaSnapshot } from '../../../core/encounters/snapshot';
 import type { GameEvent } from '../../../core/events/types';
@@ -11,7 +10,7 @@ import { getPlayerBlockAnimations, PLAYER_EAT_SEQ_ID } from '../../../data/weapo
 import { getWeaponCombatVisuals } from '../../../data/weaponCombatVisuals';
 import { LobbyEncounter } from '../../../encounters/lobby/LobbyEncounter';
 import { YamaEncounter } from '../../../encounters/yamaP3/YamaEncounter';
-import { SeqSoundEffect, SeqType } from '../../../rs/config/seqtype/SeqType';
+import { SeqType } from '../../../rs/config/seqtype/SeqType';
 import { SpotAnimID } from '../../../rs/config/spotanimtype/SpotAnimID';
 import { ModelData } from '../../../rs/model/ModelData';
 import type { RestoredPresentation } from '../../../types/restoredPresentation';
@@ -53,7 +52,6 @@ describe('SceneCompositor timeline-discontinuity reset registry', () => {
   it('base participant resets all base-owned transient state, rewind included', () => {
     const compositor = new SceneCompositor();
     (compositor as any).lastProcessedEventId = 42;
-    (compositor as any).lastPlayedAudioEventId = 42;
     (compositor as any)._introAnimPlaying = true;
     (compositor as any)._introAnimStarted = true;
     (compositor as any)._introAnimComplete = true;
@@ -67,7 +65,6 @@ describe('SceneCompositor timeline-discontinuity reset registry', () => {
     // lastProcessedEventId === -1 is the ordering invariant: the next
     // getUnprocessedEvents re-consumes the landed frame's own events after a jump.
     expect((compositor as any).lastProcessedEventId).toBe(-1);
-    expect((compositor as any).lastPlayedAudioEventId).toBe(-1);
     expect((compositor as any)._introAnimPlaying).toBe(false);
     expect((compositor as any)._introAnimStarted).toBe(false);
     expect((compositor as any)._introAnimComplete).toBe(false);
@@ -131,27 +128,23 @@ describe('SceneCompositor timeline-discontinuity reset registry', () => {
   it('resetIntroState routes through the same base reset', () => {
     const compositor = new SceneCompositor();
     (compositor as any).lastProcessedEventId = 7;
-    (compositor as any).lastPlayedAudioEventId = 7;
     (compositor as any).pendingPlayerAttack = { kind: 'weapon', weaponId: 1 };
 
     compositor.resetIntroState();
 
     expect((compositor as any).lastProcessedEventId).toBe(-1);
-    expect((compositor as any).lastPlayedAudioEventId).toBe(-1);
     expect((compositor as any).pendingPlayerAttack).toBeNull();
   });
 });
 
 describe('YamaSceneCompositor registered reset participants', () => {
-  it('clears Yama transient render/audio state on a discontinuity', () => {
+  it('clears Yama transient render state on a discontinuity', () => {
     const yama = new YamaSceneCompositor();
 
     (yama as any)._fadedDamageEntries.add({ tick: 1 });
     (yama as any)._fadedDamageHistoryLen = 3;
     (yama as any).yamaAttackOutlineEndTick = 50;
     (yama as any).yamaAttackOutlineIsMagic = true;
-    const frameSoundReset = vi.fn();
-    (yama as any).frameSoundTracker = { reset: frameSoundReset };
 
     const waveClear = vi.spyOn((yama as any).waveController, 'clearActive');
     const attackClear = vi.spyOn((yama as any).attackController, 'clearActive');
@@ -164,7 +157,6 @@ describe('YamaSceneCompositor registered reset participants', () => {
     expect((yama as any)._fadedDamageHistoryLen).toBe(0);
     expect((yama as any).yamaAttackOutlineEndTick).toBeUndefined();
     expect((yama as any).yamaAttackOutlineIsMagic).toBe(false);
-    expect(frameSoundReset).toHaveBeenCalledTimes(1);
     expect(waveClear).toHaveBeenCalledTimes(1);
     expect(attackClear).toHaveBeenCalledTimes(1);
     expect(fireballClear).toHaveBeenCalledTimes(1);
@@ -389,92 +381,6 @@ describe('NpcVisualTracker.snap', () => {
   });
 });
 
-describe('SceneCompositor honors the timeline.paused contract', () => {
-  // build() suppresses event audio while paused. We drive build() only as far as
-  // that early gate (it runs before any GL/render path); the later full-render
-  // path throws without model/GL setup, which is irrelevant to this assertion.
-  function makeMinimalCtx(opts: { paused?: boolean; useTimeline: boolean }): RenderContext {
-    const simulationState = {
-      currentTick: 10,
-      playerPosition: [30, 30],
-      primaryNpcPosition: [29, 28],
-      mechanicsConfig: {},
-      npcs: [],
-    } as any;
-    const options = {
-      renderMode: '2d',
-      showCoordinates: false,
-      showNpcClickbox: false,
-      showTileMarkers: false,
-      showTileMarkerLabels: false,
-      smoothTerrain: false,
-      brightness: 1,
-      contrast: 1,
-      saturation: 1,
-      encounterDebugFlags: {},
-    } as any;
-    return {
-      simulationState,
-      events: [{ eventId: 1, tick: 10, type: 'noop_event' } as any],
-      options,
-      interaction: { hoveredTile: null, targetTile: null },
-      interpolatedTick: 10,
-      speedMultiplier: 1,
-      ...(opts.useTimeline
-        ? { timeline: { timelineKey: 'k', paused: opts.paused ?? false } }
-        : { replayPaused: opts.paused }),
-    } as unknown as RenderContext;
-  }
-
-  function runToAudioGate(compositor: SceneCompositor, ctx: RenderContext) {
-    const audioPlayer = new EventAudioPlayer(new AudioEngine());
-    const onEvents = vi.spyOn(audioPlayer, 'onEvents');
-    compositor.setEventAudioPlayer(audioPlayer);
-    try {
-      compositor.build(ctx, {} as any, {} as any);
-    } catch {
-      // Full-render path past the audio gate may throw without GL setup.
-    }
-    return onEvents;
-  }
-
-  it('suppresses event audio when timeline.paused is true (replayPaused unset)', () => {
-    const onEvents = runToAudioGate(new SceneCompositor(), makeMinimalCtx({ paused: true, useTimeline: true }));
-    expect(onEvents).not.toHaveBeenCalled();
-  });
-
-  it('plays event audio when timeline.paused is false', () => {
-    const onEvents = runToAudioGate(new SceneCompositor(), makeMinimalCtx({ paused: false, useTimeline: true }));
-    expect(onEvents).toHaveBeenCalledTimes(1);
-  });
-
-  it('honors the replayPaused flag when no timeline is present', () => {
-    const onEvents = runToAudioGate(new SceneCompositor(), makeMinimalCtx({ paused: true, useTimeline: false }));
-    expect(onEvents).not.toHaveBeenCalled();
-  });
-
-  it('does not consume paused replay audio events before the same frame is built unpaused', () => {
-    const compositor = new SceneCompositor();
-    const pausedEvents = runToAudioGate(compositor, makeMinimalCtx({ paused: true, useTimeline: true }));
-
-    expect(pausedEvents).not.toHaveBeenCalled();
-
-    const unpausedEvents = runToAudioGate(compositor, makeMinimalCtx({ paused: false, useTimeline: true }));
-    expect(unpausedEvents).toHaveBeenCalledTimes(1);
-    expect(unpausedEvents.mock.calls[0]?.[0]).toEqual([{ eventId: 1, tick: 10, type: 'noop_event' }]);
-  });
-
-  it('does not replay audio events when the same unpaused frame is built again', () => {
-    const compositor = new SceneCompositor();
-
-    const firstBuildEvents = runToAudioGate(compositor, makeMinimalCtx({ paused: false, useTimeline: true }));
-    const duplicateBuildEvents = runToAudioGate(compositor, makeMinimalCtx({ paused: false, useTimeline: true }));
-
-    expect(firstBuildEvents).toHaveBeenCalledTimes(1);
-    expect(duplicateBuildEvents).not.toHaveBeenCalled();
-  });
-});
-
 describe('SceneCompositor bounded tile geometry', () => {
   let scene: SceneCompositor;
   let heightReads: number;
@@ -637,7 +543,7 @@ describe('SceneCompositor bounded tile geometry', () => {
   });
 });
 
-describe('SceneCompositor replay delayed cues', () => {
+describe('SceneCompositor replay presentation', () => {
   const events: GameEvent[] = [{ type: 'actor_died', eventId: 1, tick: 10, actorId: 'player' }];
   const projection: Projection2D = {
     tileToScreen: (tile) => tile,
@@ -645,17 +551,11 @@ describe('SceneCompositor replay delayed cues', () => {
     screenToTile: () => null,
     tilePolygonScreen: () => [],
   };
-  let engine: AudioEngine;
   let scene: SceneCompositor;
   let context: RenderContext;
 
   beforeEach(() => {
-    engine = new AudioEngine();
-    vi.spyOn(engine, 'play').mockImplementation(() => {});
     scene = new SceneCompositor();
-    scene.setEventAudioPlayer(
-      new EventAudioPlayer(engine, { actor_died: { resolve: { id: 10313, delayCycles: 21 } } }),
-    );
     const state = new SimulationEngine({ encounter: new LobbyEncounter(), combatSeed: 1 }).getState();
     context = {
       simulationState: { ...state, currentTick: 10, npcs: [] },
@@ -684,7 +584,6 @@ describe('SceneCompositor replay delayed cues', () => {
 
   afterEach(() => {
     scene.dispose();
-    engine.dispose();
     vi.restoreAllMocks();
   });
 
@@ -1035,7 +934,6 @@ describe('SceneCompositor replay delayed cues', () => {
       history: { frames, throughFrameIndex: 1 },
     };
     const reset = vi.spyOn(scene['projectileController'], 'dispose');
-    const audio = vi.spyOn(scene['eventAudioPlayer']!, 'onEvents');
     const drawRestored = (tick: number, fraction: number, paused: boolean, events: GameEvent[] = [], delta = 0) =>
       draw((tick + fraction) * 600, {
         simulationState: { ...state, currentTick: tick },
@@ -1057,8 +955,6 @@ describe('SceneCompositor replay delayed cues', () => {
         if (heldMotion === undefined) heldMotion = structuredClone(motion);
         else expect(motion).toEqual(heldMotion);
       }
-      expect(audio).not.toHaveBeenCalled();
-      expect(engine.play).not.toHaveBeenCalled();
     }
     frames.push({ state: { ...state, currentTick: 12 }, events: newEvents });
     const phase = afterGo ? 0.25 : 0;
@@ -1086,12 +982,6 @@ describe('SceneCompositor replay delayed cues', () => {
     // fractional position, not that checkpoint, when its sampler hands off to live motion.
     expect(projectilePosition()).toEqual(renderedPosition);
     expect(scene['playerGraphicController']['activeGraphic']).toBe(graphic);
-    expect(audio).toHaveBeenCalledExactlyOnceWith(newEvents, state.playerPosition);
-    expect(engine.play).toHaveBeenCalledExactlyOnceWith(
-      10313,
-      { channel: 'sfx', volume: 1, delayMs: 420 },
-      'event:actor_died',
-    );
     drawRestored(12, phase + 0.1, false, newEvents, 60);
     expect(reset).toHaveBeenCalledOnce();
     expect(projectilePosition()).not.toEqual(renderedPosition);
@@ -1138,7 +1028,6 @@ describe('SceneCompositor replay delayed cues', () => {
     expect(controller['primaryAnimFrameTick']).toBe(15);
     expect(controller['primaryAnimTickAccumulatorMs']).toBeCloseTo(10);
     expect(lookup.mock.calls.every(([id]) => id === PLAYER_EAT_SEQ_ID)).toBe(true);
-    expect(engine.play).not.toHaveBeenCalled();
   });
 
   it('uses a later replay animation candidate when the preferred sequence is unavailable', () => {
@@ -1214,15 +1103,11 @@ describe('SceneCompositor replay delayed cues', () => {
     expect(controller.getConsumeAnimSnapshot() !== null).toBe(kind === 'consume');
   });
 
-  it('retries held player metadata silently at the original fractional phase and invalidates a cache identity', () => {
+  it('retries held player metadata at the original fractional phase and invalidates a cache identity', () => {
     scene.dispose();
     const yama = new YamaSceneCompositor();
     scene = yama;
     const { controller, lookup, type, types } = installPlayer(yama);
-    const tracker = new FrameSoundTracker(engine);
-    const silent = vi.spyOn(tracker, 'silentSync');
-    const sounded = vi.spyOn(tracker, 'update');
-    yama.setFrameSoundTracker(tracker);
     const frames = [
       { state: context.simulationState, events: [{ type: 'item_consumed', eventId: 2, tick: 10 } satisfies GameEvent] },
     ];
@@ -1233,25 +1118,19 @@ describe('SceneCompositor replay delayed cues', () => {
     };
     lookup.mockImplementation(() => undefined);
     draw(6910, overrides);
-    silent.mockClear();
-    sounded.mockClear();
     lookup.mockImplementation(type);
     draw(6910, overrides);
     expect(controller.getFrameState()).toEqual({ seqId: PLAYER_EAT_SEQ_ID, currentFrameIndex: 1 });
     expect(controller['primaryAnimTickAccumulatorMs']).toBeCloseTo(10);
-    expect(silent).toHaveBeenCalledOnce();
-    expect(sounded).not.toHaveBeenCalled();
     draw(6920, { ...overrides, timeline: { ...overrides.timeline, timeMs: 6920 } });
     expect(controller['primaryAnimFrameTick']).toBe(16);
-    expect(sounded).toHaveBeenCalledOnce();
     types.clear();
     type(PLAYER_EAT_SEQ_ID).frameLengths = [10, 10, 100, 10];
     draw(6920, { ...overrides, timeline: { ...overrides.timeline, timeMs: 6920 } });
     expect(controller.getFrameState()).toEqual({ seqId: PLAYER_EAT_SEQ_ID, currentFrameIndex: 2 });
-    expect(engine.play).not.toHaveBeenCalled();
   });
 
-  it('changes player accepted state on same-tick history replacement without replaying a queued cue', () => {
+  it('changes player accepted state on same-tick history replacement', () => {
     const { controller } = installPlayer();
     const frames = [
       { state: context.simulationState, events: [{ type: 'item_consumed', eventId: 2, tick: 10 } satisfies GameEvent] },
@@ -1266,7 +1145,7 @@ describe('SceneCompositor replay delayed cues', () => {
     expect(controller['signalQueue']).toHaveLength(0);
   });
 
-  it('restores the delayed Yama body and melee secondary through the normal build hook with silent seek/resume', () => {
+  it('restores the delayed Yama body and melee secondary through the normal build hook on seek and resume', () => {
     scene.dispose();
     const yama = new YamaSceneCompositor();
     scene = yama;
@@ -1301,10 +1180,6 @@ describe('SceneCompositor replay delayed cues', () => {
     });
     instance.animController = controller;
     typeData.animationSet = animationSet;
-    const tracker = new FrameSoundTracker(engine);
-    const silent = vi.spyOn(tracker, 'silentSync');
-    const sounded = vi.spyOn(tracker, 'update');
-    yama.setFrameSoundTracker(tracker);
     const frames: ReplayDisplayFrame[] = [
       {
         state: {
@@ -1333,15 +1208,10 @@ describe('SceneCompositor replay delayed cues', () => {
     expect(controller.getFrameState()).toMatchObject({ seqId: 101, currentFrameIndex: 1 });
     at(329.5);
     expect(controller.getFrameState()?.seqId).toBe(100);
-    silent.mockClear();
-    sounded.mockClear();
     at(330);
     expect(controller.getFrameState()).toMatchObject({ seqId: 101, currentFrameIndex: 0 });
-    expect(sounded).toHaveBeenCalledOnce();
     at(475, 1);
     expect(controller.getFrameState()).toMatchObject({ seqId: 102, currentFrameIndex: 1 });
-    expect(silent).toHaveBeenCalledOnce();
-    expect(engine.play).not.toHaveBeenCalled();
   });
 
   /**
@@ -1356,7 +1226,6 @@ describe('SceneCompositor replay delayed cues', () => {
     scene.dispose();
     const yama = new YamaSceneCompositor();
     scene = yama;
-    yama.setFrameSoundTracker(new FrameSoundTracker(engine));
     yama.setEncounterRenderConfig({
       primaryNpc: { actorId: 'boss', npcTypeId: 1, basePosition: [0, 0], size: 1, deathSeqId: -1 },
     });
@@ -1404,8 +1273,7 @@ describe('SceneCompositor replay delayed cues', () => {
       const instance = manager['instanceRegistry'].get('flare') ?? manager['dyingInstances'].get('flare')?.instance;
       return instance?.animController?.getFrameState();
     };
-    const plays = (soundId: number) => vi.mocked(engine.play).mock.calls.filter(([id]) => id === soundId).length;
-    return { manager, flareType, at, plays };
+    return { manager, flareType, at };
   }
 
   const flareState = (tick: number, overrides: Partial<NpcState> = {}): ReplayDisplayFrame => ({
@@ -1434,18 +1302,11 @@ describe('SceneCompositor replay delayed cues', () => {
     events: [],
   });
 
-  const withSound = (clipRef: FrameClipRef, sounds: Array<[frame: number, soundId: number]>) => {
-    clipRef.seqType.frameSounds = new Map(
-      sounds.map(([frame, soundId]) => [frame, [new SeqSoundEffect(soundId, 1, 0, 0)]]),
-    );
-    return clipRef;
-  };
-
-  it('plays an npc spawn clip from its spawn tick and fires its frame sound only when playback crosses it', () => {
-    const { at, plays } = flareReplayScene(
+  it('plays an npc spawn clip from its spawn tick and returns to idle once it has played', () => {
+    const { at } = flareReplayScene(
       (clip) => ({
         idle: clip('idle', 12133, [4, 4]),
-        spawn: withSound(clip('spawn', 12135, [2, 2, 2, 2]), [[2, 10253]]),
+        spawn: clip('spawn', 12135, [2, 2, 2, 2]),
       }),
       [flareState(10)],
     );
@@ -1453,32 +1314,18 @@ describe('SceneCompositor replay delayed cues', () => {
     expect(at(300)).toMatchObject({ seqId: 12135, currentFrameIndex: 0 });
     for (let cycle = 301; cycle <= 310; cycle++) at(cycle);
     expect(at(311)?.seqId).toBe(12133);
-    expect(plays(10253)).toBe(1);
 
-    // Seeking back onto the sound frame lands on the same phase silently, and nothing replays it.
+    // Seeking back inside the clip lands on the same phase.
     expect(at(305)).toMatchObject({ seqId: 12135, currentFrameIndex: 2 });
-    for (let cycle = 306; cycle <= 310; cycle++) at(cycle);
-    expect(plays(10253)).toBe(1);
-
-    // Seeking back before it and playing forward crosses it again, as the client would.
     expect(at(303)).toMatchObject({ seqId: 12135, currentFrameIndex: 1 });
-    expect(plays(10253)).toBe(1);
-    at(304);
-    expect(plays(10253)).toBe(2);
   });
 
   describe('npc death clips selected by death cause', () => {
-    // Explode: 30 cycles, sounds on frames 1 and 2 (cycles 10, 20); retained 2 ticks. Death: 90
-    // cycles, sound on frame 1 (cycle 30); retained for its own length, 3 ticks.
+    // Explode: 30 cycles, retained 2 ticks. Death: 90 cycles, retained for its own length, 3 ticks.
     const animations = (clip: (id: string, seqId: number, frameLengths: number[]) => FrameClipRef) => ({
       idle: clip('idle', 12133, [4, 4]),
-      death: withSound(clip('death', 12134, [30, 30, 30]), [[1, 10239]]),
-      deathClips: {
-        detonated: withSound(clip('death:detonated', 12136, [10, 10, 10]), [
-          [1, 10249],
-          [2, 10217],
-        ]),
-      },
+      death: clip('death', 12134, [30, 30, 30]),
+      deathClips: { detonated: clip('death:detonated', 12136, [10, 10, 10]) },
     });
     const DEATH_TICK = 11;
     const DEATH_CYCLE = DEATH_TICK * 30;
@@ -1492,35 +1339,28 @@ describe('SceneCompositor replay delayed cues', () => {
       return scene;
     }
 
-    it('plays the explode clip for a detonation, sounds each frame once, and removes it 2 ticks later', () => {
-      const { at, plays } = deathScene('detonated');
+    it('plays the explode clip for a detonation and removes it 2 ticks later', () => {
+      const { at } = deathScene('detonated');
       for (let cycle = 320; cycle < DEATH_CYCLE; cycle++) at(cycle);
 
       expect(at(DEATH_CYCLE)).toMatchObject({ seqId: 12136, currentFrameIndex: 0 });
       for (let cycle = DEATH_CYCLE + 1; cycle <= DEATH_CYCLE + 40; cycle++) at(cycle);
-      expect([plays(10249), plays(10217), plays(10239)]).toEqual([1, 1, 0]);
 
-      // A seek past both sound frames rebuilds the corpse at its age, silently.
+      // A seek past both later frames rebuilds the corpse at its age.
       expect(at(DEATH_CYCLE + 25)).toMatchObject({ seqId: 12136, currentFrameIndex: 2 });
-      for (let cycle = DEATH_CYCLE + 26; cycle <= DEATH_CYCLE + 50; cycle++) at(cycle);
-      expect([plays(10249), plays(10217)]).toEqual([1, 1]);
-
-      // Back between the two: only the later frame is crossed again.
       expect(at(DEATH_CYCLE + 15)).toMatchObject({ seqId: 12136, currentFrameIndex: 1 });
       for (let cycle = DEATH_CYCLE + 16; cycle <= DEATH_CYCLE + 57; cycle++) at(cycle);
-      expect([plays(10249), plays(10217)]).toEqual([1, 2]);
       // The corpse timer also takes the arriving frame's delta, so it clears within a frame of +60.
       expect(at(DEATH_CYCLE + 58)?.seqId).toBe(12136);
       expect(at(DEATH_CYCLE + 60)).toBeUndefined();
     });
 
     it('plays the default death clip for a kill and removes it after the clip, 3 ticks later', () => {
-      const { at, plays } = deathScene();
+      const { at } = deathScene();
       for (let cycle = 320; cycle < DEATH_CYCLE; cycle++) at(cycle);
 
       expect(at(DEATH_CYCLE)).toMatchObject({ seqId: 12134, currentFrameIndex: 0 });
       for (let cycle = DEATH_CYCLE + 1; cycle <= DEATH_CYCLE + 87; cycle++) at(cycle);
-      expect([plays(10239), plays(10249), plays(10217)]).toEqual([1, 0, 0]);
       expect(at(DEATH_CYCLE + 88)?.seqId).toBe(12134);
       expect(at(DEATH_CYCLE + 90)).toBeUndefined();
     });
@@ -1536,7 +1376,6 @@ describe('SceneCompositor replay delayed cues', () => {
     draw(7200, { events: [], replayHistory: { frames, throughFrameIndex: 1 } });
 
     expect(scene['playerGraphicController']['activeGraphic']).toMatchObject({ spotAnimId: 123, startTime: 10 });
-    expect(engine.play).not.toHaveBeenCalled();
   });
 
   it('replaces generic effects when history changes at the same displayed tick', () => {
@@ -1615,14 +1454,10 @@ describe('SceneCompositor replay delayed cues', () => {
     expect(scene['playerGraphicController']['activeGraphic']).toBeNull();
   });
 
-  it('materializes a cache-ready Yama cast silently at its original phase on a held destination', () => {
+  it('materializes a cache-ready Yama cast at its original phase on a held destination', () => {
     scene.dispose();
     const yama = new YamaSceneCompositor();
     scene = yama;
-    const tracker = new FrameSoundTracker(engine);
-    const silent = vi.spyOn(tracker, 'silentSync');
-    const sounded = vi.spyOn(tracker, 'update');
-    yama.setFrameSoundTracker(tracker);
     const frames = [
       {
         state: context.simulationState,
@@ -1642,8 +1477,6 @@ describe('SceneCompositor replay delayed cues', () => {
     ];
     const overrides = { events: [], replayHistory: { frames, throughFrameIndex: 1 } };
     draw(7200, overrides);
-    silent.mockClear();
-    sounded.mockClear();
     yama['spotAnimRenderer']['meshCache'].set(SpotAnimID.VFX_NPC_YAMA_MAGIC_FIRE_SPOTANIM01, {
       static: [],
       frames: [],
@@ -1655,9 +1488,6 @@ describe('SceneCompositor replay delayed cues', () => {
     draw(7200, overrides);
 
     expect(yama['attackController']['activeNpcCastEffect']).toMatchObject({ startCycle: 330 });
-    expect(silent).toHaveBeenCalledOnce();
-    expect(sounded).not.toHaveBeenCalled();
-    expect(engine.play).not.toHaveBeenCalled();
   });
 
   it('restores Yama graphics and charging flare bars from older events and destination snapshots', () => {
@@ -1716,88 +1546,5 @@ describe('SceneCompositor replay delayed cues', () => {
     expect(yama['attackController']['activePlayerImpactEffect']).toMatchObject({ startCycle: 300 });
     // The charging flare is drawn straight from the destination snapshot: its bar background and fill.
     expect(queue.commands.filter((command) => command.kind === 'poly2d' && command.zIndex === 36)).toHaveLength(2);
-  });
-
-  it('keeps future replay cues out of the audio engine when an event first renders', () => {
-    draw(6000);
-
-    expect(engine.play).not.toHaveBeenCalled();
-  });
-
-  it('uses unclamped replay time for an audio cue beyond the final clamped pose', () => {
-    scene.setEventAudioPlayer(
-      new EventAudioPlayer(engine, { actor_died: { resolve: { id: 10313, delayCycles: 60 } } }),
-    );
-    draw(6000);
-
-    draw(6600, {
-      simulationState: context.simulationState,
-      events: [],
-      timeline: { timelineKey: 'replay', paused: false, timeMs: 7200 },
-    });
-
-    expect(engine.play).toHaveBeenCalledExactlyOnceWith(10313, { channel: 'sfx', volume: 1 }, 'event:actor_died');
-  });
-
-  it.each([0.5, 1, 2])('drains due cues without new events using game-tick time at %sx', (speedMultiplier) => {
-    draw(6000, { speedMultiplier });
-
-    draw(6000 + (420 / speedMultiplier) * speedMultiplier, { events: [], speedMultiplier });
-
-    expect(engine.play).toHaveBeenCalledExactlyOnceWith(10313, { channel: 'sfx', volume: 1 }, 'event:actor_died');
-  });
-
-  it('retains a pending cue across paused renders and the same-frame resume', () => {
-    draw(6000);
-    engine.stopAll();
-    draw(6100, { timeline: { timelineKey: 'replay', paused: true } });
-    draw(6100, { timeline: { timelineKey: 'replay', paused: false } });
-
-    draw(6420);
-
-    expect(engine.play).toHaveBeenCalledExactlyOnceWith(10313, { channel: 'sfx', volume: 1 }, 'event:actor_died');
-  });
-
-  it('holds due cues while paused even if a final clock update reached their boundary', () => {
-    draw(6000);
-
-    draw(6420, { timeline: { timelineKey: 'replay', paused: true } });
-
-    expect(engine.play).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    { reason: 'rewind', nextTimeMs: 5400, timelineKey: 'replay' },
-    { reason: 'forward jump', nextTimeMs: 7200, timelineKey: 'replay' },
-    { reason: 'timeline replacement', nextTimeMs: 6000, timelineKey: 'replacement' },
-  ])('cancels pending cues on $reason before publishing the new clock', ({ nextTimeMs, timelineKey }) => {
-    draw(6000);
-    draw(nextTimeMs, { events: [], timeline: { timelineKey, paused: false } });
-
-    draw(Math.max(nextTimeMs, 6420), { events: [], timeline: { timelineKey, paused: false } });
-
-    expect(engine.play).not.toHaveBeenCalled();
-  });
-
-  it('cancels pending cues when scene reset happens without a tick change', () => {
-    draw(6000);
-    scene.resetIntroState();
-
-    draw(6420, { events: [] });
-
-    expect(engine.play).not.toHaveBeenCalled();
-  });
-
-  it('retains the existing live wall-delay path when replay history is absent', () => {
-    const { replayHistory: _history, ...liveContext } = context;
-    context = liveContext;
-
-    draw(6000);
-
-    expect(engine.play).toHaveBeenCalledExactlyOnceWith(
-      10313,
-      { channel: 'sfx', volume: 1, delayMs: 420 },
-      'event:actor_died',
-    );
   });
 });

@@ -166,33 +166,6 @@ export const FILTER_TOGGLE = {
   },
 };
 
-export const AUDIO_SLIDER = {
-  get track() {
-    return packSprite('options/slider_new_empty.png');
-  },
-  get leftCap() {
-    return packSprite('options/slider_new_left_caret.png');
-  },
-  get firstNotch() {
-    return packSprite('options/slider_new_dot_darker.png');
-  },
-  get notch() {
-    return packSprite('options/slider_new_dot_regular.png');
-  },
-  get halfLeft() {
-    return packSprite('options/slider_new_half_dot_left.png');
-  },
-  get halfRight() {
-    return packSprite('options/slider_new_half_dot_right.png');
-  },
-  get rightCap() {
-    return packSprite('options/slider_new_right_caret.png');
-  },
-  get thumb() {
-    return packSprite('options/slider_new_dot_green.png');
-  },
-};
-
 export const RESET_BUTTON = {
   get enabled() {
     return packSprite('other/reset_killcount_button_hovered.png');
@@ -822,7 +795,6 @@ export function collectPackAssetPaths(): string[] {
     CHATBOX,
     OPTIONS,
     FILTER_TOGGLE,
-    AUDIO_SLIDER,
     RESET_BUTTON,
     WINDOW,
     MINIMAP,

@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AudioEngine, EventAudioPlayer, FrameSoundTracker } from '../../audio';
 import { getArenaAllowUnboundedFallback, getArenaConfig, setArenaConfig } from '../../core/constants';
 import type { ReplayChapterSet } from '../../core/replayTimeline';
 import { SimulationEngine } from '../../core/SimulationEngine';
@@ -1584,7 +1583,6 @@ describe('ReplayControls', () => {
 describe('ReplayControls pending scrub with real simulation wiring', () => {
   let now: number;
   let frames: Map<number, FrameRequestCallback>;
-  let audio: AudioEngine;
   let arena: ReturnType<typeof getArenaConfig>;
   let unbounded: boolean;
   const storageKeys = ['osrs-unified-keybinds'];
@@ -1596,7 +1594,6 @@ describe('ReplayControls pending scrub with real simulation wiring', () => {
     savedStorage = storageKeys.map((key) => localStorage.getItem(key));
     now = 0;
     frames = new Map();
-    audio = new AudioEngine();
     let id = 0;
     vi.spyOn(performance, 'now').mockImplementation(() => now);
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
@@ -1613,7 +1610,6 @@ describe('ReplayControls pending scrub with real simulation wiring', () => {
 
   afterEach(() => {
     cleanup();
-    audio.dispose();
     prayerFlickTimeline.reset();
     __resetKeyStateForTest();
     animationFrames.setSuspended(false);
@@ -1646,9 +1642,6 @@ describe('ReplayControls pending scrub with real simulation wiring', () => {
       pauseWhenUnfocused: false,
       modalPaused: false,
       fightStartCountdownTicks: countdown ? 3 : null,
-      audioEngine: audio,
-      eventAudioPlayerRef: { current: new EventAudioPlayer(audio) },
-      frameSoundTrackerRef: { current: new FrameSoundTracker(audio) },
       getEncounterEquipment: () => ({}),
       getEncounterInventory: createEmptyInventory,
       getEncounterSupplies: createEmptyCombatSupplies,

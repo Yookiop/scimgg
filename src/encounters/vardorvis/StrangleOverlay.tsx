@@ -1,25 +1,12 @@
 import type React from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { InterfacePress } from '../../core/encounters/types';
 import { placeInterfaceContent } from '../../layout/interfaceClearArea';
 import { CLIENT_CYCLES_PER_TICK } from '../../render/core/animation';
 import { WidgetModelCanvas } from '../../render/widgetModel/WidgetModelCanvas';
 import type { EncounterInterfaceOverlayProps } from '../presentationModules';
-import { vardorvisAudioEvent } from './audioCues';
-import {
-  SPORE_FADE_CYCLES,
-  SPORE_SIZE,
-  STRANGLE_INTERFACE_ID,
-  STRANGLE_PANEL,
-  STRANGLE_RECORDED_VIEW,
-} from './strangle';
-import {
-  type SporeDestroy,
-  sporeDestroys,
-  sporeFadeProgress,
-  sporePressCycle,
-  strangleModelLayers,
-} from './strangleInterface';
+import { SPORE_SIZE, STRANGLE_INTERFACE_ID, STRANGLE_PANEL, STRANGLE_RECORDED_VIEW } from './strangle';
+import { sporeDestroys, sporeFadeProgress, sporePressCycle, strangleModelLayers } from './strangleInterface';
 
 // Drawn only while the cache models cannot be (no cache yet, as in the UI harness, or no WebGL2): a disc in blood reds in each spore's box. It is scene art, not app chrome, so it takes no DESIGN.md tokens.
 const SPORE_FILL = 'radial-gradient(circle at 38% 34%, #d0503e 0%, #8e1c17 46%, #4a0a08 100%)';
@@ -30,7 +17,7 @@ const SPORE_RIM = '#2a0604';
  *
  * The frame frames the whole view and takes no press itself. The game view behind it is blocked while the interface is open (`interfaceBlocksGameView`), so a press that falls through it does nothing. The spores' panel keeps its interface size (240×144, 48×48 spores) on any view, times the game interface scale the slot applies, centred on the view: a larger client shows more of the frame, not larger spores. Where the chrome covers the centre (a portrait phone with the Mobile side panel open) the panel moves to the nearest place `clearArea` leaves clear, and where no clear place holds it whole it shrinks to fit one (`placeInterfaceContent`), so every spore can be pressed. Each spore's hit area is its full recorded 48×48 box at its recorded place, so neighbouring boxes overlap as they do in the client (open question 38). Later spores are stacked over earlier ones, as the client draws a layer's children in component order, and a press on an overlap goes to the top one only.
  *
- * A press is answered as the client answers it, from `presses` rather than the snapshot: the spore's destroy and fade start on the next cycle and its sound plays on the press ({@link sporeDestroys}), while the click reaches the server through the input lag. A pressed spore keeps catching presses until its fade ends, as the client's did (A1 clicked a fading spore again at cycle 18942), but they do nothing. On the open tick the spores catch nothing, and a press there falls to the blocked game view and does nothing ({@link sporePressCycle}).
+ * A press is answered as the client answers it, from `presses` rather than the snapshot: the spore's destroy and fade start on the next cycle ({@link sporeDestroys}), while the click reaches the server through the input lag. A pressed spore keeps catching presses until its fade ends, as the client's did (A1 clicked a fading spore again at cycle 18942), but they do nothing. On the open tick the spores catch nothing, and a press there falls to the blocked game view and does nothing ({@link sporePressCycle}).
  */
 export function StrangleOverlay({
   snapshot,
@@ -41,12 +28,10 @@ export function StrangleOverlay({
   models,
   presses = NO_PRESSES,
   onClick,
-  onSounds,
 }: EncounterInterfaceOverlayProps) {
   const [modelsDrawn, setModelsDrawn] = useState(false);
   const strangle = snapshot.kind === 'vardorvis' ? snapshot.state.strangle : null;
   const destroys = strangle ? sporeDestroys(strangle, presses) : [];
-  useSporeSounds(strangle?.openTick ?? null, destroys, cycle, onSounds);
   const view = viewSize ?? STRANGLE_RECORDED_VIEW;
   const panel = useMemo(
     () => placeInterfaceContent(STRANGLE_PANEL, { width: view.width, height: view.height }, clearArea ?? null),
@@ -141,33 +126,3 @@ export function StrangleOverlay({
 }
 
 const NO_PRESSES: readonly InterfacePress[] = [];
-
-/**
- * Plays the spore sound (7104) as the shown cycle reaches each spore's press, as the client plays it on the click (every recorded press on a standing spore, `SPORE_PRESSES`). Each press sounds once while the cycle stays at or past it; a seek back before it lets it sound again, and a seek past the end of its fade, or a press already shown when the overlay mounts, plays nothing. A destroy the server made with no press is silent here: a recording made before presses were kept carries that sound in its own events.
- */
-function useSporeSounds(
-  openTick: number | null,
-  destroys: readonly (SporeDestroy | null)[],
-  cycle: number,
-  onSounds: EncounterInterfaceOverlayProps['onSounds'],
-): void {
-  const heard = useRef<Set<string> | null>(null);
-  useEffect(() => {
-    const mounting = heard.current === null;
-    const keys = heard.current ?? new Set<string>();
-    heard.current = keys;
-    let due = 0;
-    destroys.forEach((destroy, index) => {
-      if (destroy?.pressCycle == null) return;
-      const key = `${openTick}:${index}:${destroy.pressCycle}`;
-      if (cycle < destroy.pressCycle) {
-        keys.delete(key);
-        return;
-      }
-      if (keys.has(key)) return;
-      keys.add(key);
-      if (!mounting && cycle - destroy.pressCycle < SPORE_FADE_CYCLES) due += 1;
-    });
-    if (due > 0) onSounds?.(Array.from({ length: due }, () => vardorvisAudioEvent('sporeDestroyed')));
-  });
-}

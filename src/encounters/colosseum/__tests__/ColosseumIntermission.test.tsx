@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PlayInterfaceSound } from '../../../audio/interfaceSounds';
 import type { EncounterCommand } from '../../../core/encounters/commands';
 import type { EncounterSnapshot } from '../../../core/encounters/snapshot';
 import { EncounterRunPrompt } from '../../practiceChrome';
@@ -50,7 +49,6 @@ function renderPanel(
   execute = vi.fn<(command: EncounterCommand) => boolean>(() => true),
   mobileLayout = false,
 ) {
-  const playSound = vi.fn<PlayInterfaceSound>();
   const view = render(
     <EncounterRunPrompt
       snapshot={snapshot(run)}
@@ -58,10 +56,9 @@ function renderPanel(
       currentTick={0}
       execute={execute}
       mobileLayout={mobileLayout}
-      playSound={playSound}
     />,
   );
-  return { ...view, execute, playSound };
+  return { ...view, execute };
 }
 
 const option = (name: RegExp) =>
@@ -86,7 +83,7 @@ describe('ColosseumIntermission', () => {
   });
 
   it('describes the option a mouse is on, else the chosen one, and what an upgrade raises', () => {
-    const { playSound } = renderPanel();
+    renderPanel();
     fireEvent.pointerOver(option(/^Doom II/), { pointerType: 'mouse' });
     expect(detail()).toBe('Doom II Doom kills at 10 stacks. Up from Doom I.');
     fireEvent.pointerOut(option(/^Doom II/), { pointerType: 'mouse' });
@@ -95,15 +92,13 @@ describe('ColosseumIntermission', () => {
     // A touch never points: the line keeps following the choice.
     fireEvent.pointerOver(option(/^Quartet/), { pointerType: 'touch' });
     expect(detail()).toBe('Bees! I 1 bee swarm');
-    expect(playSound.mock.calls).toEqual([['colosseumOptionHover'], ['select']]);
   });
 
   it('describes an owned modifier while the mouse is on it, as information only', () => {
-    const { execute, playSound } = renderPanel();
+    const { execute } = renderPanel();
     fireEvent.click(option(/^Bees! I/));
-    playSound.mockClear();
     const totemic = ownedEntries()[1];
-    // Not a control: no button, no pressed state, no sound and no pointer cursor (CSS, below).
+    // Not a control: no button, no pressed state and no pointer cursor (CSS, below).
     expect(within(screen.getByRole('list', { name: 'Owned modifiers' })).queryAllByRole('button')).toEqual([]);
     expect(totemic.hasAttribute('aria-pressed')).toBe(false);
     fireEvent.pointerOver(totemic, { pointerType: 'mouse' });
@@ -117,7 +112,6 @@ describe('ColosseumIntermission', () => {
     expect(detail()).toBe('Bees! I 1 bee swarm');
     expect(totemic.classList.contains('is-described')).toBe(false);
     expect(option(/^Bees! I/).getAttribute('aria-pressed')).toBe('true');
-    expect(playSound).not.toHaveBeenCalled();
     expect(execute).not.toHaveBeenCalled();
   });
 
@@ -190,21 +184,6 @@ describe('ColosseumIntermission', () => {
     fireEvent.click(option(/^Bees! I/));
     expect(option(/^Bees! I/).getAttribute('aria-pressed')).toBe('false');
     expect(continueButton().disabled).toBe(true);
-  });
-
-  it("plays the client's select sound on every option click and its hover sound for a mouse only", () => {
-    const { playSound } = renderPanel();
-    fireEvent.click(option(/^Bees! I/));
-    fireEvent.click(option(/^Bees! I/));
-    expect(playSound.mock.calls).toEqual([['select'], ['select']]);
-    playSound.mockClear();
-    fireEvent.pointerOver(option(/^Doom II/), { pointerType: 'mouse' });
-    fireEvent.pointerOver(option(/^Quartet/), { pointerType: 'touch' });
-    expect(playSound.mock.calls).toEqual([['colosseumOptionHover']]);
-    // Continue plays nothing here: the run's own sound marks the tick the choice is taken.
-    playSound.mockClear();
-    fireEvent.click(continueButton());
-    expect(playSound).not.toHaveBeenCalled();
   });
 
   it('sends exactly one confirm-modifier for the offer on Continue', () => {
@@ -461,14 +440,12 @@ describe('ColosseumIntermission', () => {
       expect(within(screen.getByRole('group', { name: 'Modifiers on offer' })).getAllByRole('button')).toHaveLength(3);
     });
 
-    it('selects one in place of the three, with the same sounds, and Continue sends it', () => {
-      const { execute, playSound } = renderPanel(WIDE);
+    it('selects one in place of the three, and Continue sends it', () => {
+      const { execute } = renderPanel(WIDE);
       fireEvent.click(option(/^Bees! I/));
       fireEvent.click(toggle());
-      playSound.mockClear();
       fireEvent.pointerOver(other(/^Blasphemy II/), { pointerType: 'mouse' });
       fireEvent.click(other(/^Blasphemy II/));
-      expect(playSound.mock.calls).toEqual([['colosseumOptionHover'], ['select']]);
       expect(other(/^Blasphemy II/).getAttribute('aria-pressed')).toBe('true');
       expect(option(/^Bees! I/).getAttribute('aria-pressed')).toBe('false');
       expect(detail()).toBe(
@@ -704,16 +681,6 @@ describe('ColosseumIntermission on Mobile', () => {
       fireEvent.mouseUp(element);
       fireEvent.click(element);
     };
-
-    it('plays the click sound once per tap and never the hover sound', () => {
-      const { playSound } = renderPanel(MANY, undefined, true);
-      tap(more());
-      expect(playSound).not.toHaveBeenCalled();
-      tap(chip('Red Flag'));
-      expect(playSound.mock.calls).toEqual([['select']]);
-      tap(chip('Red Flag'));
-      expect(playSound.mock.calls).toEqual([['select'], ['select']]);
-    });
 
     it('selects and clears with the list open, then sends the tapped pick', () => {
       const { execute } = renderPanel(MANY, undefined, true);

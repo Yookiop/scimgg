@@ -741,7 +741,6 @@ describe('SpotAnimRenderer shared baked geometry', () => {
     const invisible = { ...visible, alphas: new Float32Array(visible.alphas.length) };
     const frameLengths = [2, 3, 4];
     sequence.frameLengths = frameLengths;
-    sequence.frameSounds = new Map([[2, [{ id: 10263, loops: 0, location: 0, retain: 0 }]]]);
     loader.clearCache();
     vi.spyOn(loader, 'loadAnimatedSpotAnim').mockReturnValue({
       spotAnimId: 9004,
@@ -1590,7 +1589,7 @@ describe('SpotAnimRenderer default duration', () => {
   });
 });
 
-describe('SpotAnimRenderer frame sounds', () => {
+describe('SpotAnimRenderer frame state', () => {
   const ANIMATED_SPOTANIM_ID = 9003;
   const SEQ_ID = 12099;
 
@@ -1604,7 +1603,6 @@ describe('SpotAnimRenderer frame sounds', () => {
       heightOffset: 0,
       seqType: {
         id: SEQ_ID,
-        frameSounds: new Map([[1, [{ id: 10263, loops: 0, location: 0, retain: 0 }]]]),
         isLooping: () => false,
       } as never,
     });
@@ -1644,13 +1642,6 @@ describe('SpotAnimRenderer frame sounds', () => {
 
     expect(renderer.getFrameStates()[0].actorId).toBe('spotanim:attack-player-impact');
   });
-
-  it('reports nothing for a spotanim whose sequence carries no frame sounds', () => {
-    const renderer = createRenderer();
-    spawnTestSpotAnim(renderer, OPAQUE_SPOTANIM_ID, false);
-
-    expect(renderer.getFrameStates()).toEqual([]);
-  });
 });
 
 describe('SpotAnimRenderer view rejection', () => {
@@ -1674,7 +1665,6 @@ describe('SpotAnimRenderer view rejection', () => {
       bounds: withBounds ? positionBounds(part.positions) : null,
       seqType: {
         id: 12100,
-        frameSounds: new Map([[1, [{ id: 10263, loops: 0, location: 0, retain: 0 }]]]),
         isLooping: () => false,
       } as never,
     });
@@ -1722,7 +1712,7 @@ describe('SpotAnimRenderer view rejection', () => {
       [-1, -1],
       [10, 0],
     ]);
-    // The left-out instance keeps its timeline, frame sounds and render center.
+    // The left-out instance keeps its timeline, frame state and render center.
     expect(renderer.getActiveInstanceCount()).toBe(3);
     expect(states()).toEqual(unculled);
     expect(states()).toContainEqual(['spotanim:outside', 1, [10, 0]]);

@@ -1,6 +1,5 @@
 import type React from 'react';
 import { useId, useState } from 'react';
-import type { PlayInterfaceSound } from '../../audio/interfaceSounds';
 import { PixelSprite } from '../../components/PixelSprite';
 import { OsrsButton } from '../../components/ui/OsrsButton';
 import type { EncounterCommand } from '../../core/encounters/commands';
@@ -49,8 +48,6 @@ export interface ColosseumIntermissionProps {
   readonly sheetPlacement?: IntermissionSheetPlacement;
   /** A desktop's panel along the top of the visible scene (`intermissionScenePlacement`); else the window. */
   readonly scenePlacement?: IntermissionScenePlacement;
-  /** The client's own interface sounds: a click on an option, and a mouse entering one. */
-  readonly playSound?: PlayInterfaceSound;
 }
 
 /** The name in the row's ink and the tier beside it in accent ink, as the configurer lists modifiers. */
@@ -155,7 +152,6 @@ export const ColosseumIntermission: React.FC<ColosseumIntermissionProps> = ({
   mobileLayout = false,
   sheetPlacement,
   scenePlacement,
-  playSound,
 }) => {
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [pointed, setPointed] = useState<Pointed | null>(null);
@@ -289,15 +285,13 @@ export const ColosseumIntermission: React.FC<ColosseumIntermissionProps> = ({
 
   const choose = (id: ColosseumModifierId) => {
     if (pending) return;
-    playSound?.('select');
     update({ inspected: null, choice: selected === id ? null : id });
   };
   // A mouse resting on a pick or an owned entry names it in the detail line; touch has no hover, so
   // a tap (which chooses a pick) is what the line follows there.
-  const point = (target: Pointed, sound: boolean) => (event: React.PointerEvent) => {
+  const point = (target: Pointed, _sound: boolean) => (event: React.PointerEvent) => {
     if (event.pointerType !== 'mouse') return;
     setPointed(target);
-    if (sound && !pending) playSound?.('colosseumOptionHover');
   };
   const unpoint = () => setPointed(null);
   // An owned entry is information, not a control: a mouse describes it while resting on it, and a

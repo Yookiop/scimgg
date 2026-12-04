@@ -15,8 +15,6 @@ import type {
   EncounterEngineRules,
   EncounterInput,
   EncounterNpcDefeat,
-  EncounterPlayerAttackContext,
-  EncounterPlayerAttackInfo,
   EncounterPracticeRestart,
   EncounterRestartContext,
   EncounterRunStartContext,
@@ -33,7 +31,6 @@ import { crystalDefinition } from '../../npcs/colosseum/crystal';
 import { manticoreDefinition, manticoreHeldOrbs } from '../../npcs/colosseum/manticore';
 import { solDefinition } from '../../npcs/colosseum/sol';
 import { isInsideArena } from '../../npcs/colosseum/solAttacks';
-import { COLOSSEUM_NPC_HIT_EVENT, emitColosseumNpcSound } from '../../npcs/colosseum/soundEvents';
 import { warbanderDefinition } from '../../npcs/colosseum/warband';
 import type { Coordinate, MechanicsConfig } from '../../types/simulation';
 import { beesDefinition } from '../colosseum/modifiers/bees';
@@ -147,9 +144,6 @@ export class SolHereditEncounter implements Encounter {
   private director: SolWaveDirector | null = null;
   /** Set once `createNpcs` has put the opening in the world; a start-wave change after it is an edit. */
   private openingInstalled = false;
-  /** The tick `hitSoundTargets` belongs to: NPCs whose first splat this tick already chose the hit sound. */
-  private hitSoundTick = -1;
-  private readonly hitSoundTargets = new Set<string>();
   /** The arena the engine installed, before Sol's fence; wave 12 encloses it at C. */
   private arenaBase: ArenaConfig | null = null;
 
@@ -249,8 +243,6 @@ export class SolHereditEncounter implements Encounter {
     ).encounterSeed;
     this.random = mulberry32(this.encounterSeed);
     this.openingInstalled = false;
-    this.hitSoundTick = -1;
-    this.hitSoundTargets.clear();
     // The same start wave without its Retry until the run setup is configured again.
     this.openRun(planColosseumOpening({ [COLOSSEUM_START_WAVE_KEY]: String(this.opening.wave) }, this.setSource));
   }
@@ -417,23 +409,6 @@ export class SolHereditEncounter implements Encounter {
   }
   onNpcDefeated(defeat: EncounterNpcDefeat, ctx: EncounterContext, ownership: EncounterCompletionOwnership): void {
     this.director?.onNpcDefeated(defeat, ctx, ownership);
-  }
-
-  /**
-   * The hit sound's cue, once per NPC per tick, decided by the tick's first splat on it: one that deals
-   * damage sounds (1,199/1,206 NPC-ticks over A/B/C, the Scythe's three splats sharing one sound), and
-   * a tick that opens on a 0 is left silent (only 119/315 of those sound; A:869 opens 0, 16, 2 and is
-   * silent). Which sound, if any, is the audio rules' choice by NPC type.
-   */
-  onPlayerAttackResolved(info: EncounterPlayerAttackInfo, { world, tickEvents }: EncounterPlayerAttackContext): void {
-    if (this.hitSoundTick !== info.tick) {
-      this.hitSoundTick = info.tick;
-      this.hitSoundTargets.clear();
-    }
-    if (this.hitSoundTargets.has(info.targetId)) return;
-    this.hitSoundTargets.add(info.targetId);
-    const npc = world.getNpcs().find((candidate) => candidate.id === info.targetId);
-    if (npc && info.effectiveDamage > 0) emitColosseumNpcSound(tickEvents, COLOSSEUM_NPC_HIT_EVENT, npc);
   }
 
   getSnapshot(ctx: EncounterSnapshotContext): SolHereditSnapshot {

@@ -1,5 +1,10 @@
 # Sound-effect synthesizer
 
+> **Removed in this fork.** Boss Simulator runs without audio, so nothing in this document is
+> implemented any more. It is kept as the sound-id research record that encounter notes and
+> `src/data/equipmentVerification.ts` cite as evidence.
+
+
 [`src/audio/synth/`](../../src/audio/synth/) turns a cache sound effect into PCM in the browser, so
 the app plays sounds straight from the game cache and ships no rendered audio. It is pure
 TypeScript with no Node or DOM dependency.

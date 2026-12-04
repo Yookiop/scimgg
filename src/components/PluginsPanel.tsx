@@ -183,8 +183,6 @@ interface PluginsPanelProps {
   onDpsOverlayShowDetailsToggle: () => void;
   showMaxHit: boolean;
   onShowMaxHitToggle: () => void;
-  showSoundDebug: boolean;
-  onShowSoundDebugToggle: () => void;
   showCameraDebug: boolean;
   onShowCameraDebugToggle: () => void;
   showModifierKeys: boolean;
@@ -343,12 +341,6 @@ interface PluginsPanelProps {
   onPrayerFlickAlwaysOnToggle: () => void;
   prayerFlickEnabled: boolean;
   onPrayerFlickToggle: () => void;
-  tickAudioMetronomeEnabled: boolean;
-  onTickAudioMetronomeToggle: () => void;
-  tickAudioMetronomeTock: boolean;
-  onTickAudioMetronomeTockToggle: () => void;
-  tickAudioMetronomeVolume: number;
-  onTickAudioMetronomeVolumeChange: (volume: number) => void;
   tileGridEnabled: boolean;
   onTileGridToggle: () => void;
   tileGridColor: string;
@@ -887,8 +879,6 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
   onDpsOverlayShowDetailsToggle,
   showMaxHit,
   onShowMaxHitToggle,
-  showSoundDebug,
-  onShowSoundDebugToggle,
   showCameraDebug,
   onShowCameraDebugToggle,
   showModifierKeys,
@@ -1030,12 +1020,6 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
   onPrayerFlickAlwaysOnToggle,
   prayerFlickEnabled,
   onPrayerFlickToggle,
-  tickAudioMetronomeEnabled,
-  onTickAudioMetronomeToggle,
-  tickAudioMetronomeTock,
-  onTickAudioMetronomeTockToggle,
-  tickAudioMetronomeVolume,
-  onTickAudioMetronomeVolumeChange,
   tileGridEnabled,
   onTileGridToggle,
   tileGridColor,
@@ -2465,53 +2449,6 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
             </PluginRow>
 
             <PluginRow
-              label="Tick Audio Metronome"
-              pluginKey="tickAudioMetronome"
-              isOn={tickAudioMetronomeEnabled}
-              onToggle={onTickAudioMetronomeToggle}
-              hasSettings={true}
-              expanded={expandedPlugins.tickAudioMetronome}
-              onToggleExpand={() => toggleExpand('tickAudioMetronome')}
-            >
-              <SettingRow
-                isModified={tickAudioMetronomeTock !== D.tickAudioMetronomeTock}
-                onReset={() => {
-                  if (tickAudioMetronomeTock !== D.tickAudioMetronomeTock) onTickAudioMetronomeTockToggle();
-                }}
-                searchId={pluginSearchId('tickAudioMetronome', 'Alternate tick and tock')}
-              >
-                <OsrsCheckbox
-                  label="Alternate tick and tock"
-                  checked={tickAudioMetronomeTock}
-                  onChange={() => onTickAudioMetronomeTockToggle()}
-                />
-              </SettingRow>
-
-              <SettingRow
-                isModified={tickAudioMetronomeVolume !== D.tickAudioMetronomeVolume}
-                onReset={() => onTickAudioMetronomeVolumeChange(D.tickAudioMetronomeVolume)}
-                searchId={pluginSearchId('tickAudioMetronome', 'Volume')}
-              >
-                <div className="plugin-setting-row">
-                  <span className="plugin-setting-label">Volume (%):</span>
-                  <OsrsNumberInput
-                    min={0}
-                    max={100}
-                    value={Math.round(tickAudioMetronomeVolume * 100)}
-                    onMouseDown={blockNonLeftClick}
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value, 10);
-                      if (!Number.isNaN(val) && val >= 0 && val <= 100) {
-                        onTickAudioMetronomeVolumeChange(val / 100);
-                      }
-                    }}
-                  />
-                </div>
-              </SettingRow>
-              <p className="tick-metronome-hint">Also scaled by Master Volume in the game panel's Audio settings.</p>
-            </PluginRow>
-
-            <PluginRow
               label="Tick Counter"
               pluginKey="tickCounter"
               isOn={showTickCounter}
@@ -3193,15 +3130,6 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
                 <OsrsCheckbox label="Tick Timing" checked={showTickTiming} onChange={() => onShowTickTimingToggle()} />
               </SettingRow>
 
-              <SettingRow
-                isModified={showSoundDebug !== D.showSoundDebug}
-                onReset={() => {
-                  if (showSoundDebug !== D.showSoundDebug) onShowSoundDebugToggle();
-                }}
-                searchId={pluginSearchId('debugOverlays', 'Sound Debug')}
-              >
-                <OsrsCheckbox label="Sound Debug" checked={showSoundDebug} onChange={() => onShowSoundDebugToggle()} />
-              </SettingRow>
               <SettingRow
                 isModified={showCameraDebug !== D.showCameraDebug}
                 onReset={() => {

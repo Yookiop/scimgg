@@ -210,7 +210,6 @@ const MALFORMED_SETTINGS = {
   detailedDpsPosition: { x: 'left', y: 0 },
   showMaxHit: 'false',
   maxHitPosition: { x: 'left', y: 0 },
-  showSoundDebug: 'false',
   showCameraDebug: 'false',
   showModifierKeys: 'false',
   attackStylePerCategory: [],
@@ -224,10 +223,6 @@ const MALFORMED_SETTINGS = {
   chatFiltersOff: 'Public',
   targetTooltipsEnabled: 'false',
   disabledShortcutHints: 'zoom',
-  masterVolume: null,
-  sfxVolume: null,
-  areaVolume: null,
-  muteWhenUnfocused: 'false',
   hideHardwareAccelWarning: 'false',
   hideMobileWarning: 'false',
   renderScaleHardware: '1',
@@ -272,9 +267,6 @@ const MALFORMED_SETTINGS = {
   prayerFlickOrbEnabled: 'false',
   prayerFlickAlwaysOn: 'false',
   prayerFlickEnabled: 'false',
-  tickAudioMetronomeEnabled: 'true',
-  tickAudioMetronomeTock: 'true',
-  tickAudioMetronomeVolume: 3,
   tileGridEnabled: 'true',
   tileGridColor: 'white',
   tileGridOpacity: '0.3',
@@ -730,41 +722,6 @@ describe('usePersistedSettings starting hitpoints normalization', () => {
   });
 });
 
-describe('usePersistedSettings muteWhenUnfocused default', () => {
-  beforeEach(() => {
-    localStorage.clear();
-    vi.restoreAllMocks();
-  });
-
-  it('defaults muteWhenUnfocused to true on a fresh install', () => {
-    const { result } = renderHook(() => usePersistedSettings());
-
-    expect(result.current[0].muteWhenUnfocused).toBe(true);
-  });
-
-  it('defaults muteWhenUnfocused to true for stored settings missing the field', () => {
-    writeSettings({
-      masterVolume: 0.3,
-      sfxVolume: 0.5,
-      areaVolume: 0.2,
-    });
-
-    const { result } = renderHook(() => usePersistedSettings());
-
-    expect(result.current[0].muteWhenUnfocused).toBe(true);
-    expect(result.current[0].masterVolume).toBe(0.3);
-    expect(result.current[0].sfxVolume).toBe(0.5);
-  });
-
-  it('preserves an explicit false value from stored settings', () => {
-    writeSettings({ muteWhenUnfocused: false });
-
-    const { result } = renderHook(() => usePersistedSettings());
-
-    expect(result.current[0].muteWhenUnfocused).toBe(false);
-  });
-});
-
 describe('usePersistedSettings pauseWhenUnfocused', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => localStorage.clear());
@@ -775,10 +732,9 @@ describe('usePersistedSettings pauseWhenUnfocused', () => {
   });
 
   it('enables focus pausing for existing settings without the field', () => {
-    writeSettings({ speedMultiplier: 0.5, muteWhenUnfocused: false });
+    writeSettings({ speedMultiplier: 0.5 });
     const { result } = renderHook(() => usePersistedSettings());
     expect(result.current[0].pauseWhenUnfocused).toBe(true);
-    expect(result.current[0].muteWhenUnfocused).toBe(false);
   });
 
   it.each([true, false])('retains the explicit choice %s across reloads', (enabled) => {
@@ -896,14 +852,13 @@ describe('usePersistedSettings Prayer plugin default', () => {
   it('leaves the Prayer plugin off for stored blobs without the key', () => {
     // A stored blob can carry no prayerEnabled at all. The Prayer plugin is one of
     // the ones a fresh install keeps off.
-    writeSettings({ prayerFlickEnabled: true, masterVolume: 0.3 });
+    writeSettings({ prayerFlickEnabled: true, speedMultiplier: 0.5 });
 
     const { result } = renderHook(() => usePersistedSettings());
 
     expect(result.current[0].prayerEnabled).toBe(false);
     expect(result.current[0].prayerFlickOrbEnabled).toBe(true);
     expect(result.current[0].prayerFlickEnabled).toBe(true);
-    expect(result.current[0].masterVolume).toBe(0.3);
   });
 
   it('preserves an explicit false value from stored settings', () => {
@@ -1297,10 +1252,10 @@ describe('applyMobileOverrides (pure merge)', () => {
   it('returns the input unchanged when there are no overrides and no mobile defaults match', () => {
     const base: PersistedSettings = {
       ...PERSISTED_SETTINGS_DEFAULTS,
-      masterVolume: 0.42,
+      speedMultiplier: 0.5,
     };
     const merged = applyMobileOverrides(base);
-    expect(merged.masterVolume).toBe(0.42);
+    expect(merged.speedMultiplier).toBe(0.5);
     // Placement is the layout's, not the device's: no device override touches it.
     expect(merged.gamePanelPosition).toEqual(base.gamePanelPosition);
     expect(merged.uiScale).toBe(MOBILE_PLATFORM_DEFAULTS.uiScale);
@@ -1385,8 +1340,8 @@ describe('applyUpdate (write routing)', () => {
   });
 
   it('writes shared keys to the base on mobile', () => {
-    const next = applyUpdate(PERSISTED_SETTINGS_DEFAULTS, 'masterVolume', 0.5, true);
-    expect(next.masterVolume).toBe(0.5);
+    const next = applyUpdate(PERSISTED_SETTINGS_DEFAULTS, 'speedMultiplier', 0.5, true);
+    expect(next.speedMultiplier).toBe(0.5);
     expect(next.mobileOverrides).toBeUndefined();
   });
 
@@ -1672,12 +1627,12 @@ describe('usePersistedSettings mobile overrides (integration)', () => {
     const { result } = renderHook(() => usePersistedSettings());
 
     act(() => {
-      result.current[1]('masterVolume', 0.42);
+      result.current[1]('speedMultiplier', 0.5);
     });
 
-    expect(result.current[0].masterVolume).toBe(0.42);
+    expect(result.current[0].speedMultiplier).toBe(0.5);
     const persisted = readPersistedSettings();
-    expect(persisted.masterVolume).toBe(0.42);
+    expect(persisted.speedMultiplier).toBe(0.5);
     expect(persisted.mobileOverrides).toBeUndefined();
   });
 
@@ -1685,13 +1640,13 @@ describe('usePersistedSettings mobile overrides (integration)', () => {
     mockMobileDevice(false);
     writeSettings({
       gamePanelPosition: { x: 200, y: 100, anchorX: 'right', anchorY: 'bottom' },
-      masterVolume: 0.33,
+      speedMultiplier: 0.5,
     });
 
     const { result } = renderHook(() => usePersistedSettings());
 
     expect(result.current[0].gamePanelPosition).toEqual({ x: 200, y: 100, anchorX: 'right', anchorY: 'bottom' });
-    expect(result.current[0].masterVolume).toBe(0.33);
+    expect(result.current[0].speedMultiplier).toBe(0.5);
     const persisted = readPersistedSettings();
     expect(persisted.mobileOverrides).toBeUndefined();
   });
@@ -1717,7 +1672,7 @@ describe('normalizeMobileOverrides (untrusted input parsing)', () => {
     // Keys that aren't in PLATFORM_OVERRIDE_KEYS are dropped, leaving an empty
     // result which should collapse to undefined so callers can treat "missing"
     // and "empty" identically.
-    expect(normalizeMobileOverrides({ masterVolume: 0.5, speedMultiplier: 2 })).toBeUndefined();
+    expect(normalizeMobileOverrides({ notASetting: 1, speedMultiplier: 2 })).toBeUndefined();
   });
 
   it('preserves valid platform-override keys', () => {
@@ -1740,11 +1695,9 @@ describe('normalizeMobileOverrides (untrusted input parsing)', () => {
   it('drops keys that are not in PLATFORM_OVERRIDE_KEYS', () => {
     const result = normalizeMobileOverrides({
       uiScale: 1.5, // allowed
-      masterVolume: 0.5, // NOT allowed — shared setting
       speedMultiplier: 2, // NOT allowed — shared setting
     });
     expect(result).toEqual({ uiScale: 1.5 });
-    expect(result).not.toHaveProperty('masterVolume');
     expect(result).not.toHaveProperty('speedMultiplier');
   });
 
@@ -1780,7 +1733,7 @@ describe('normalizeMobileOverrides (untrusted input parsing)', () => {
       cameraVerticalCamera: false,
       showShortcutHints: false,
       // Shared key that should be dropped:
-      masterVolume: 0.42,
+      speedMultiplier: 2,
       // Typo / removed key that should be dropped:
       thisKeyDoesNotExist: 'junk',
     };

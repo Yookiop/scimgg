@@ -23,8 +23,6 @@ export interface OverheadTextSegment {
  */
 export type GameMessageKind = 'game' | 'spam' | 'public';
 
-export type EquipSoundKind = 'helmet' | 'legs' | 'metal_body' | 'hands' | 'staff' | 'fun';
-
 export interface BaseGameEvent {
   eventId: number;
   tick: number;
@@ -178,7 +176,6 @@ export type CoreGameEvent =
       type: 'item_equipped';
       slot: 'head' | 'cape' | 'amulet' | 'weapon' | 'body' | 'shield' | 'legs' | 'hands' | 'boots' | 'ring';
       itemId: number;
-      equipSound: EquipSoundKind;
     } & BaseGameEvent)
   | ({
       type: 'overhead_text';

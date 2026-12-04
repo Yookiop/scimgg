@@ -53,9 +53,8 @@ export const DUKE_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
     { npcTypeId: DUKE_ORB_NPC_ID },
   ],
   spotAnimIds: Object.values(DUKE_SPOT_ANIMS),
+  // The door eyes' own wake and death clips, played by the scene objects.
+  locSeqIds: [DUKE_DOOR_EYE_SEQS.wake, DUKE_DOOR_EYE_SEQS.death],
   animatedModels: [DUKE_GAZE_OVERLAY],
-  // The door eyes' wake and death carry frame sounds 7212 and 7185 (cache 2772). The sleeping idle's
-  // (10184: 7220 and 7209) stay silent, as they were while the static scene drew the eyes.
-  locFrameSoundSeqIds: [DUKE_DOOR_EYE_SEQS.wake, DUKE_DOOR_EYE_SEQS.death],
   createSceneObjectController: () => new DukeSceneObjectController(),
 };

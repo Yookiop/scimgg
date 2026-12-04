@@ -10,7 +10,6 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { INTERFACE_SOUNDS, type PlayInterfaceSound } from './audio/interfaceSounds';
 import './App.css';
 import './components/LoadingScreen.css';
 import { CacheManager } from './cache/CacheManager';
@@ -40,7 +39,6 @@ import { type EncounterSelection, QuickSearch } from './components/QuickSearch';
 import { RendererErrorBoundary } from './components/RendererErrorBoundary';
 import { SettingsSidebar } from './components/SettingsSidebar';
 import { closeDrawerForNavigation, searchLayoutOf } from './components/SidebarSearch';
-import { SoundDebugOverlay } from './components/SoundDebugOverlay';
 import {
   drawersConflict,
   drawersCoveringGamePanel,
@@ -91,7 +89,6 @@ import { encounterRegistry } from './encounters/registry';
 import { composeRouteQuery, encounterRouteMechanics, hasEncounterRouteQuery } from './encounters/routeQuery';
 import type { DevHarnessBoot, DevHarnessSource } from './harness/devHarnessTypes';
 import { useAntiDrag } from './hooks/useAntiDrag';
-import { useAudioManager, useEventAudioScope } from './hooks/useAudioManager';
 import { useAutoOverlayScales } from './hooks/useAutoOverlayScale';
 import { useBossHealthBarSettings } from './hooks/useBossHealthBarSettings';
 import { useCacheBootstrap } from './hooks/useCacheBootstrap';
@@ -264,10 +261,6 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
   const encounterBindingsRef = useRef<EncounterManagerBindings | null>(null);
   const [settings, updateSetting] = usePersistedSettings();
   const {
-    masterVolume,
-    sfxVolume,
-    areaVolume,
-    muteWhenUnfocused,
     pauseWhenUnfocused,
     speedMultiplier,
     autoAdvance,
@@ -310,7 +303,6 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
     dpsOverlayShowDetails,
     showMaxHit,
     maxHitPosition,
-    showSoundDebug,
     showCameraDebug,
     showModifierKeys,
     attackStylePerCategory,
@@ -356,9 +348,6 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
     prayerFlickAlwaysOn,
     prayerFlickEnabled,
     prayerFlickPosition,
-    tickAudioMetronomeEnabled,
-    tickAudioMetronomeTock,
-    tickAudioMetronomeVolume,
     tileGridEnabled,
     tileGridColor,
     tileGridOpacity,
@@ -462,21 +451,6 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
     window.dispatchEvent(new CustomEvent(visible ? 'tutorial:settings-opened' : 'tutorial:settings-closed'));
   }, []);
   const [pluginsVisible, setPluginsVisible] = useState(false);
-  const { audioEngine, eventAudioPlayerRef, frameSoundTrackerRef } = useAudioManager({
-    areaVolume,
-    masterVolume,
-    sfxVolume,
-    muteWhenUnfocused,
-    tickAudioMetronomeEnabled,
-    tickAudioMetronomeTock,
-    tickAudioMetronomeVolume,
-    soundEffectCache: cacheManagerRef.current,
-  });
-  // The client's own interface sounds (a press or hover on an interface), on the SFX channel.
-  const playInterfaceSound = useCallback<PlayInterfaceSound>(
-    (sound) => audioEngine.play(INTERFACE_SOUNDS[sound], undefined, `interface:${sound}`),
-    [audioEngine],
-  );
   const {
     bootstrapState: { cacheDownloadState, isFullyLoaded },
     loaders,
@@ -484,7 +458,6 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
   } = useCacheBootstrap({
     bindingsRef: encounterBindingsRef,
     cacheManagerRef,
-    eventAudioPlayerRef,
     devHarness: harnessMode,
   });
   const {
@@ -609,8 +582,6 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
     updateStartingHpPerEncounter,
     devHarness: harnessMode,
   });
-  // The scene Grid builds, so its sounds come from the same encounter and end with it.
-  useEventAudioScope(eventAudioPlayerRef, audioEngine, activeEncounterKind, sceneLoadId);
   const settledEncounterKind =
     sceneState.kind === 'encounter' ? sceneState.encounterKind : sceneState.kind === 'lobby' ? 'lobby' : null;
   const activeTzhaarHpTracker = encounterPluginOptions(
@@ -764,18 +735,6 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
   const uiScale = liveUiScale.value;
   const handleUiScaleChange = liveUiScale.change;
   const handleUiScaleSettingChange = liveUiScale.commit;
-  const handleVolumeChange = useCallback(
-    (key: 'masterVolume' | 'sfxVolume' | 'areaVolume', value: number) => {
-      updateSetting(key, Number(value));
-    },
-    [updateSetting],
-  );
-  const handleMuteWhenUnfocusedChange = useCallback(
-    (value: boolean) => {
-      updateSetting('muteWhenUnfocused', value);
-    },
-    [updateSetting],
-  );
 
   const isNarrowViewport = useIsMobile();
   const isMobileDevice = useIsMobileDevice();
@@ -1206,7 +1165,6 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
     handleEquipmentSlotClick,
     handleInterfaceClick,
     interfacePresses,
-    handleInterfaceSounds,
     handleIntroComplete,
     fightStartCountdown,
     fightStartCountdownActive,
@@ -1281,9 +1239,6 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
         ? fightStartCountdownTicks
         : null,
     getIntroAnimationRemainingMs,
-    audioEngine,
-    eventAudioPlayerRef,
-    frameSoundTrackerRef,
     getEncounterEquipment: getActiveSetupEquipment,
     getEncounterInventory: getActiveSetupInventory,
     getEncounterSupplies: getActiveSetupSupplies,
@@ -2754,7 +2709,6 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
         <TickTimingOverlay monitor={tickTimingRef.current} visible={showTickTiming} />
         {/* The desktop readout is the top chrome's, placed beside Plugins (launcher/TopChrome.tsx). */}
         {isMobileLayout && <FpsOverlay visible={showFps} />}
-        <SoundDebugOverlay audioEngine={audioEngine} visible={showSoundDebug} controlsVisible={controlsVisible} />
         {showModifierKeys && (
           <ModifierKeysOverlay
             isReplaying={replay.replayMode}
@@ -2868,8 +2822,6 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
           modelLoader={modelLoader}
           animationSystem={animationSystem}
           textureLoader={textureLoader}
-          soundEffectCache={cacheManagerRef.current}
-          masterVolume={masterVolume}
         />
 
         <QuickSearch
@@ -3157,8 +3109,6 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                             encounterDescriptor,
                             encounterMechanicsToggles,
                             engine: engineRef.current,
-                            eventAudioPlayer: eventAudioPlayerRef.current,
-                            frameSoundTracker: frameSoundTrackerRef.current,
                             fightStartCountdownPhase,
                             focusPaused,
                             handleAttackStyleChange,
@@ -3170,7 +3120,6 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                             handleEquipmentSlotClick,
                             handleInterfaceClick,
                             interfacePresses,
-                            handleInterfaceSounds,
                             handleIntroComplete,
                             handleMarkOfDarknessCast,
                             handleDeathChargeCast,
@@ -3241,26 +3190,20 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                             activeRenderScale,
                             antialias,
                             fpsCap,
-                            areaVolume,
                             brightness,
                             contrast,
                             gamePanelPosition: effectiveGamePanelPosition,
-                            masterVolume,
                             minimapPosition: effectiveMinimapPosition,
                             compactOrbsPosition: effectiveCompactOrbsPosition,
                             infoboxPosition: effectiveInfoboxPosition,
                             infoboxPinTarget: effectiveInfoboxPinTarget,
-                            muteWhenUnfocused,
                             onGamePanelPositionChange: handleGamePanelPositionChange,
                             onMinimapPositionChange: handleMinimapPositionChange,
                             onCompactOrbsPositionChange: handleCompactOrbsPositionChange,
                             onInfoboxPositionChange: handleInfoboxPositionChange,
-                            onMuteWhenUnfocusedChange: handleMuteWhenUnfocusedChange,
                             onUiScaleChange: handleUiScaleChange,
-                            onVolumeChange: handleVolumeChange,
                             rendererType: effectiveRendererType,
                             saturation,
-                            sfxVolume,
                             showCoordinates: effectiveShowCoordinates,
                             tileGrid,
                             showTickCounter,
@@ -3487,7 +3430,6 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                     mobileFrame={mobileMenuFrame}
                     mobileMinimapHidden={mobileMinimapHidden}
                     sceneRect={visibleSceneRect}
-                    playSound={playInterfaceSound}
                   />
                 )}
                 {victoryDescriptor && (
@@ -3579,8 +3521,6 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
             onDpsOverlayShowDetailsToggle={() => updateSetting('dpsOverlayShowDetails', !dpsOverlayShowDetails)}
             showMaxHit={showMaxHit}
             onShowMaxHitToggle={() => updateSetting('showMaxHit', !showMaxHit)}
-            showSoundDebug={showSoundDebug}
-            onShowSoundDebugToggle={() => updateSetting('showSoundDebug', !showSoundDebug)}
             showCameraDebug={showCameraDebug}
             onShowCameraDebugToggle={() => updateSetting('showCameraDebug', !showCameraDebug)}
             showModifierKeys={showModifierKeys}
@@ -3727,12 +3667,6 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
             onPrayerFlickAlwaysOnToggle={() => updateSetting('prayerFlickAlwaysOn', !prayerFlickAlwaysOn)}
             prayerFlickEnabled={prayerFlickEnabled}
             onPrayerFlickToggle={() => updateSetting('prayerFlickEnabled', !prayerFlickEnabled)}
-            tickAudioMetronomeEnabled={tickAudioMetronomeEnabled}
-            onTickAudioMetronomeToggle={() => updateSetting('tickAudioMetronomeEnabled', !tickAudioMetronomeEnabled)}
-            tickAudioMetronomeTock={tickAudioMetronomeTock}
-            onTickAudioMetronomeTockToggle={() => updateSetting('tickAudioMetronomeTock', !tickAudioMetronomeTock)}
-            tickAudioMetronomeVolume={tickAudioMetronomeVolume}
-            onTickAudioMetronomeVolumeChange={(volume) => updateSetting('tickAudioMetronomeVolume', volume)}
             tileGridEnabled={tileGridEnabled}
             onTileGridToggle={() => updateSetting('tileGridEnabled', !tileGridEnabled)}
             tileGridColor={tileGridColor}

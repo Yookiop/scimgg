@@ -18,7 +18,6 @@ import { actorVisualTarget, npcProjectileSource } from '../projectileCue';
 import { COLOSSUS_ATTACK_RANGE, hasColossusReach, moveColossus } from './colossusReach';
 import { COLOSSEUM_SPOTANIMS, type ColosseumRelentlessRank } from './constants';
 import { applyRelentless } from './relentless';
-import { COLOSSEUM_NPC_DEATH_EVENT, emitColosseumNpcSound } from './soundEvents';
 import type { ColosseumHeldOrb } from './visualEvents';
 
 /**
@@ -316,8 +315,6 @@ export const manticoreDefinition = createNpcDefinition<ManticoreState, undefined
    * tick later in 3 (the queued rule's processing tick; promotion and the last-step floor are engine-owned).
    */
   deathPolicy: 'queued',
-  // `synth_sound 599`, no delay, on the death sequence's tick: 26/26 deaths (A:1218, A:1723), never elsewhere.
-  onDeathAnimation: ({ actor, context }) => emitColosseumNpcSound(context.tickEvents, COLOSSEUM_NPC_DEATH_EVENT, actor),
   // VERIFIED (27/27 Manticores, as for the colossi): one approach step on the first turn after the add even
   // with reach (A:1128, C:1799), then the standard step until it has reach.
   move: ({ actor, context }) => moveColossus(actor, context),

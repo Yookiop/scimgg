@@ -1,4 +1,3 @@
-import type { ActorFrameState } from '../../audio/FrameSoundTracker';
 import type { SeqType } from '../../rs/config/seqtype/SeqType';
 import type { AnimatedSpotAnimData, SpotAnimMeshData, SpotAnimModelLoader } from '../../rs/model/SpotAnimModelLoader';
 import { log } from '../../util/Logger';
@@ -868,17 +867,27 @@ export class SpotAnimRenderer {
   }
 
   /**
-   * Per-instance frame state for `FrameSoundTracker`, so the sounds a spotanim's sequence
-   * carries play the way the real client plays them: off the animation, not off a rule.
-   *
-   * Namespaced because instance ids are controller-chosen (`'attack-player-impact'`) and would
-   * otherwise be free to collide with an npc's actor id.
+   * Which sequence frame every live instance is drawing, and where it is. Namespaced because
+   * instance ids are controller-chosen (`'attack-player-impact'`) and would otherwise be free to
+   * collide with an npc's actor id.
    */
-  getFrameStates(): ActorFrameState[] {
-    const states: ActorFrameState[] = [];
+  getFrameStates(): Array<{
+    actorId: string;
+    seqId: number;
+    currentFrame: number;
+    seqType: SeqType;
+    position: [number, number] | null;
+  }> {
+    const states: Array<{
+      actorId: string;
+      seqId: number;
+      currentFrame: number;
+      seqType: SeqType;
+      position: [number, number] | null;
+    }> = [];
     this.activeInstances.forEach((instance, instanceId) => {
       const cacheEntry = this.entry(instance.spotAnimId);
-      if (!cacheEntry?.seqType?.frameSounds?.size) return;
+      if (!cacheEntry?.seqType) return;
       const frameProgress = this.resolveFrameProgress(instance, cacheEntry.frameLengths);
       states.push({
         actorId: `spotanim:${instanceId}`,
@@ -893,11 +902,7 @@ export class SpotAnimRenderer {
     return states;
   }
 
-  /**
-   * Where an instance that `render` has not reached yet sounds from. A dynamic transform needs
-   * tick arguments this method does not have, so it reports no position at all and the tracker
-   * plays it unattenuated rather than dropping it — one frame later `renderCenter` takes over.
-   */
+  /** Where an instance that `render` has not reached yet sits; a dynamic transform reports none. */
   private staticCenterOf(instance: ActiveSpotAnimInstance): [number, number] | null {
     return instance.transform.kind === 'static'
       ? [instance.transform.value.position[0], instance.transform.value.position[1]]

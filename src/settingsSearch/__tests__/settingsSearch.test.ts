@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SETTINGS_SEARCH_ENTRIES } from '../entries';
 import {
-  GAMEPANEL_AUDIO_ID,
-  GAMEPANEL_AUDIO_IDS,
   GAMEPANEL_KEYBINDS_CAMERA_ID,
   GAMEPANEL_KEYBINDS_ID,
   GAMEPANEL_KEYBINDS_PLUGINS_ID,
@@ -77,7 +75,7 @@ describe('search over the sidebar index', () => {
   // query → ids that must all appear in the top 3.
   const cases: [string, string[]][] = [
     // Typos
-    ['metronme', ['plugins.tickAudioMetronome', 'plugins.attackTimerMetronome']],
+    ['metronme', ['plugins.attackTimerMetronome']],
     ['brightnes', ['settings.graphics-performance.brightness']],
     ['stretchd', ['plugins.stretchedMode']],
     ['grond markers', ['plugins.tileMarkers']],
@@ -110,10 +108,6 @@ describe('search over the sidebar index', () => {
     ['invert camera', ['plugins.camera.invert-yaw', 'plugins.camera.invert-pitch']],
     ['camera speed', ['plugins.camera.keyboard-speed', 'plugins.camera.mouse-speed']],
     ['zoom limit', ['plugins.camera.inner-limit', 'plugins.camera.outer-limit']],
-    ['volume', [GAMEPANEL_AUDIO_IDS.masterVolume, GAMEPANEL_AUDIO_IDS.sfxVolume, GAMEPANEL_AUDIO_IDS.areaVolume]],
-    ['sound', [GAMEPANEL_AUDIO_IDS.sfxVolume, GAMEPANEL_AUDIO_IDS.areaVolume, GAMEPANEL_AUDIO_ID]],
-    ['metronome volume', ['plugins.tickAudioMetronome.volume']],
-    ['tick sound', ['plugins.tickAudioMetronome']],
     ['dps', ['plugins.dpsOverlay']],
     ['damage', ['plugins.dpsOverlay']],
     ['prayer flick', ['plugins.prayerFlickHelper', 'plugins.prayer.pray-flick-on-prayer-orb']],
@@ -411,7 +405,7 @@ describe('suggest', () => {
       suggest('metrnm', E, { limit: 2 })
         .map((r) => r.entry.id)
         .sort(),
-    ).toEqual(['plugins.attackTimerMetronome', 'plugins.tickAudioMetronome']);
+    ).toEqual(['plugins.attackTimerMetronome', 'settings.mobile.menu-row-height']);
   });
 });
 
@@ -421,18 +415,11 @@ describe('title highlights (titleSpans)', () => {
     ['a one-letter last word completes', 'b', 'settings.graphics-performance.brightness', ['Brightness']],
     ['a short typo keeps its first letter', 'tule markers presets', 'plugins.tileMarkers', ['Tile', 'Markers']],
     ['a short typo with a new first letter is no match', 'bile markers presets', 'plugins.tileMarkers', ['Markers']],
-    ['a synonym-only match picks out nothing', 'sfx', GAMEPANEL_AUDIO_ID, []],
     [
       'a synonym in a qualified title picks out nothing',
       'colour',
       settingsSearchId('Interface', 'Infobox appearance', 'Outline color'),
       [],
-    ],
-    [
-      "a qualified title's added words, matched through other fields",
-      'metronome volume',
-      pluginSearchId('tickAudioMetronome', 'Volume'),
-      ['Metronome', 'volume'],
     ],
   ])('%s', (_case, query, id, words) => {
     const result = search(query, E).find((r) => r.entry.id === id);
@@ -569,54 +556,6 @@ describe('index', () => {
     }
   });
 
-  describe('the game panel Audio page', () => {
-    const audioIds = [GAMEPANEL_AUDIO_ID, ...Object.values(GAMEPANEL_AUDIO_IDS)];
-    const rank = (query: string, id: string) => search(query, E).findIndex((result) => result.entry.id === id);
-    const metronomeVolume = pluginSearchId('tickAudioMetronome', 'Volume');
-
-    it('lists the page and each of its controls under the game panel, usable without a keyboard', () => {
-      for (const id of audioIds) {
-        const entry = E.find((e) => e.id === id);
-        expect(entry?.panel, id).toBe('gamepanel');
-        expect(entry?.needsKeyboard, id).toBeUndefined();
-      }
-    });
-
-    it('finds its volumes for "volume" ahead of the Tick Audio Metronome\'s own', () => {
-      const metronome = rank('volume', metronomeVolume);
-      expect(metronome).toBeGreaterThan(-1);
-      for (const id of [
-        GAMEPANEL_AUDIO_IDS.masterVolume,
-        GAMEPANEL_AUDIO_IDS.sfxVolume,
-        GAMEPANEL_AUDIO_IDS.areaVolume,
-      ]) {
-        expect(rank('volume', id), id).toBeGreaterThan(-1);
-        expect(rank('volume', id), id).toBeLessThan(metronome);
-      }
-      expect(topIds('volume', 1)).toEqual([GAMEPANEL_AUDIO_IDS.masterVolume]);
-    });
-
-    it.each([
-      ['audio', GAMEPANEL_AUDIO_ID],
-      ['music', GAMEPANEL_AUDIO_ID],
-      ['sfx', GAMEPANEL_AUDIO_IDS.sfxVolume],
-      ['sound effects', GAMEPANEL_AUDIO_IDS.sfxVolume],
-      ['area sounds', GAMEPANEL_AUDIO_IDS.areaVolume],
-      ['area sound', GAMEPANEL_AUDIO_IDS.areaVolume],
-      ['ambient', GAMEPANEL_AUDIO_IDS.areaVolume],
-      ['master volume', GAMEPANEL_AUDIO_IDS.masterVolume],
-      ['mute', GAMEPANEL_AUDIO_IDS.muteWhenUnfocused],
-    ])('"%s" leads with %s', (query, id) => {
-      expect(topIds(query, 1)).toEqual([id]);
-    });
-
-    it.each(['sound', 'mute', 'quiet', 'loud'])('"%s" ranks the Audio page above the metronome volume', (query) => {
-      expect(rank(query, GAMEPANEL_AUDIO_ID)).toBeGreaterThan(-1);
-      const metronome = rank(query, metronomeVolume);
-      if (metronome !== -1) expect(rank(query, GAMEPANEL_AUDIO_ID)).toBeLessThan(metronome);
-    });
-  });
-
   it('marks the keybind rows as needing a keyboard', () => {
     for (const id of [GAMEPANEL_KEYBINDS_ID, GAMEPANEL_KEYBINDS_CAMERA_ID, GAMEPANEL_KEYBINDS_PLUGINS_ID]) {
       expect(E.find((e) => e.id === id)?.needsKeyboard, id).toBe(true);
@@ -624,9 +563,6 @@ describe('index', () => {
   });
 
   it('qualifies bare labels for the results without changing their ids', () => {
-    const volume = E.find((e) => e.id === pluginSearchId('tickAudioMetronome', 'Volume'));
-    expect(volume?.title).toBe('Volume');
-    expect(volume?.resultTitle).toBe('Metronome volume');
     expect(E.find((e) => e.id === pluginSearchId('bossHealthBar', 'Show percentage'))?.resultTitle).toBe(
       'Show hitpoint percentage',
     );

@@ -13,8 +13,6 @@ import type {
   EncounterEngineRules,
   EncounterInput,
   EncounterNpcDefeat,
-  EncounterPlayerAttackContext,
-  EncounterPlayerAttackInfo,
   EncounterRunStartContext,
   EncounterTickResult,
   EnvironmentalDamage,
@@ -89,7 +87,6 @@ import { type Coordinate, type MechanicsConfig, PrayerType } from '../../types/s
 import { VARDORVIS_SEED_KEY, VARDORVIS_START_PHASE_KEY } from '../../types/vardorvis';
 import { VARDORVIS_KIND } from '../catalog';
 import { BESIDE_BOSS_TILE, BOSS_SPAWN_TILE, buildArena, HEAD_AREA, RUN_START_TILE } from './arena';
-import { emitVardorvisAudio } from './audioCues';
 import { VARDORVIS_CONTROLS, vardorvisStartHp } from './controls';
 import type { VardorvisState } from './snapshot';
 import {
@@ -318,7 +315,6 @@ export class VardorvisEncounter implements Encounter {
   private spikeHeals: number[] = [];
   private spikeHealsDue: number[] = [];
   /** The last tick a player hit on him resolved: only the first splat of a tick decides his hit sound. */
-  private lastBossHitTick: number | null = null;
 
   constructor(private encounterSeed = newEncounterSeed()) {
     this.random = mulberry32(encounterSeed);
@@ -400,7 +396,6 @@ export class VardorvisEncounter implements Encounter {
     this.spikes = [];
     this.spikeHeals = [];
     this.spikeHealsDue = [];
-    this.lastBossHitTick = null;
   }
 
   refineArenaConfig(base: ArenaConfig): ArenaConfig {
@@ -467,14 +462,6 @@ export class VardorvisEncounter implements Encounter {
 
   getOutcome(): EncounterOutcome {
     return this.outcome;
-  }
-
-  /** His hit sound plays once on a tick whose first splat on him is damage, on his south-west tile, and not at all when the first is a zero, however many damage splats follow (`VARDORVIS_BOSS_HIT_SOUND_MIXED_TICKS`). */
-  onPlayerAttackResolved(info: EncounterPlayerAttackInfo, { world, tickEvents }: EncounterPlayerAttackContext): void {
-    if (info.targetId !== VARDORVIS_ID || this.lastBossHitTick === info.tick) return;
-    this.lastBossHitTick = info.tick;
-    const boss = world.getNpc(VARDORVIS_ID);
-    if (info.effectiveDamage > 0 && boss) emitVardorvisAudio(tickEvents, 'bossHit', boss.position);
   }
 
   onNpcDefeated(defeat: EncounterNpcDefeat, ctx: EncounterContext, ownership: EncounterCompletionOwnership): void {
@@ -675,7 +662,6 @@ export class VardorvisEncounter implements Encounter {
           : [];
     this.takeSlotFor(boss, ctx, 1, DASH_CLIP, tiles);
     // Only a dash that leaps across the player sounds its cracks: no dash in place did (A1 148, A2 66, 92, 248, 275).
-    if (landing && tiles.length > 0) emitVardorvisAudio(ctx.tickEvents, 'spikeWarning', player);
     // In place beside the player he hops a tile along the wall, facing the hop, and back on the next dart (`inPlaceHop`).
     const hop = !landing && inReach ? inPlaceHop(from, boss.size, player) : null;
     if (hop) this.hop = { from: [...from], player: [...player] };
@@ -743,9 +729,6 @@ export class VardorvisEncounter implements Encounter {
   /** The spikes due this tick, against the player's tile from the end of the last one; one hit per dash however many of its tiles the player is on. */
   private landSpikes(ctx: EncounterContext, damages: EnvironmentalDamage[]): void {
     const player = ctx.world.getPlayer();
-    // One landing sound a tick, however many cracks land on it (A1 176, A2 278), on the first one's first tile.
-    const first = this.spikes.find((crack) => crack.landTick === ctx.tick);
-    if (first) emitVardorvisAudio(ctx.tickEvents, 'spikeLand', first.tiles[0].tile);
     for (const crack of this.spikes) {
       if (crack.landTick !== ctx.tick) continue;
       emitEncounterVisual(ctx.tickEvents, {
@@ -777,7 +760,6 @@ export class VardorvisEncounter implements Encounter {
     if (ctx.tick === this.wallFallTick) {
       this.wallBlocking = false;
       emitEncounterVisual(ctx.tickEvents, tendrilWallFall());
-      emitVardorvisAudio(ctx.tickEvents, 'wallFall');
       this.installArena();
     }
     // Before the axes: a hit this tick restarts the bleed, and the hit already due still lands (policy).
@@ -841,7 +823,6 @@ export class VardorvisEncounter implements Encounter {
     this.wallRaisedTick = ctx.tick;
     this.wallBlocking = true;
     emitEncounterVisual(ctx.tickEvents, tendrilWallRise());
-    emitVardorvisAudio(ctx.tickEvents, 'wallRise');
     this.installArena();
   }
 
@@ -901,7 +882,6 @@ export class VardorvisEncounter implements Encounter {
       resolvedTick: null,
     };
     this.nextWaveTick = ctx.tick + AXES_RESUME_AFTER_STRANGLE_TICKS;
-    emitVardorvisAudio(ctx.tickEvents, 'strangleStart');
     // Held on his tile with no swing clip until the interface would close at the latest; resolving shortens it.
     poseVardorvisUntil(boss, openTick + STRANGLE_WINDOW_TICKS + STRANGLE_CLOSE_AFTER_RESOLVE_TICKS);
   }
@@ -919,7 +899,6 @@ export class VardorvisEncounter implements Encounter {
       // Bound for the whole window; resolving releases it from the next tick.
       ctx.bindPlayerMovementUntil(strangle.openTick + STRANGLE_WINDOW_TICKS + 1);
       this.message(ctx, STRANGLE_MESSAGES.start, CHAT_HIGHLIGHT_COLORS.red);
-      emitVardorvisAudio(ctx.tickEvents, 'strangleOpen');
       this.strangleVisual(ctx, STRANGLE_CLIPS.hold, player ? STRANGLE_PLAYER_SPOTANIMS.entangle : null);
       return;
     }
@@ -941,7 +920,6 @@ export class VardorvisEncounter implements Encounter {
     if (boss) poseVardorvisUntil(boss, ctx.tick + STRANGLE_CLOSE_AFTER_RESOLVE_TICKS);
     if (cleared) this.message(ctx, STRANGLE_MESSAGES.escape, CHAT_HIGHLIGHT_COLORS.green, 'spam');
     else this.message(ctx, STRANGLE_MESSAGES.fail);
-    emitVardorvisAudio(ctx.tickEvents, cleared ? 'strangleEscape' : 'strangleFail');
     this.strangleVisual(ctx, STRANGLE_CLIPS.end, player ? STRANGLE_PLAYER_SPOTANIMS.release : null);
     if (!cleared && player?.alive) damages.push({ ...STRANGLE_DAMAGE });
   }
@@ -1006,7 +984,6 @@ export class VardorvisEncounter implements Encounter {
       player ? exactBearing(player.position[0] - tile[0], player.position[1] - tile[1]) : 0,
     );
     ctx.spawnNpc(head);
-    emitVardorvisAudio(ctx.tickEvents, style === 'magic' ? 'magicHeadLaunch' : 'rangedHeadLaunch');
     const landTick = ctx.tick + HEAD_FLIGHT_TICKS;
     this.heads.push({
       id: head.id,
@@ -1047,7 +1024,6 @@ export class VardorvisEncounter implements Encounter {
       if (head.despawnTick === ctx.tick) ctx.despawnNpc(head.id);
       if (head.landTick !== ctx.tick) continue;
       // The same impact sound whether the prayer blocks it or not (A1 115 and A2 246 were unblocked).
-      emitVardorvisAudio(ctx.tickEvents, 'headImpact');
       if (!player?.alive || player.activePrayer === HEAD_PROTECTION[head.style]) continue;
       damages.push({ ...HEAD_DAMAGE, attackType: head.style === 'magic' ? 'magic' : 'range' });
     }
@@ -1067,11 +1043,9 @@ export class VardorvisEncounter implements Encounter {
         ctx.spawnNpc(tendril);
         wave.tendrilIds.push(tendril.id);
       }
-      emitVardorvisAudio(ctx.tickEvents, 'tendrilSpawn');
       // Appearing on the player deals damage without a bleed (Wiki, Awakened).
       if (wave.routes.some((route) => tendrilHits(route, ctx.playerPos))) {
         this.axeHitsDue.push(this.axeHit(ctx));
-        emitVardorvisAudio(ctx.tickEvents, 'axeSpawnHit');
       }
       return;
     }
@@ -1111,7 +1085,6 @@ export class VardorvisEncounter implements Encounter {
       this.bleed = bleedTicks(ctx.tick);
       this.bleedHitTick = ctx.tick;
       this.message(ctx, BLEED_START_MESSAGE, CHAT_HIGHLIGHT_COLORS.red);
-      emitVardorvisAudio(ctx.tickEvents, 'axeHit');
     }
   }
 

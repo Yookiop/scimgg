@@ -1,7 +1,5 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import {
-  GAMEPANEL_AUDIO_ID,
-  GAMEPANEL_AUDIO_IDS,
   GAMEPANEL_KEYBINDS_CAMERA_ID,
   GAMEPANEL_KEYBINDS_ID,
   GAMEPANEL_KEYBINDS_PLUGINS_ID,
@@ -22,8 +20,6 @@ import './settingsReveal.css';
  *   `pluginKey` is also the row's expand key;
  * - `gamepanel.keybinds` and its `.camera` / `.plugins` ids are the game panel's keybind editor
  *   (wrench tab → Keybindings, General, Camera or Plugins group);
- * - `gamepanel.audio` and `gamepanel.audio.<control>` are its Audio page and the controls on it
- *   (`GAMEPANEL_AUDIO_IDS` in settingsSearch/ids.ts);
  * - an id registered with {@link useRevealAction} is an action its owner performs instead, such as
  *   opening the Keyboard Shortcuts reference: no drawer opens, and nothing is scrolled or marked.
  *
@@ -58,8 +54,6 @@ export const REVEAL_NOT_SHOWN_REASON = 'Not available right now.';
 export const REVEAL_NO_GAME_PANEL_REASON = 'The game panel is not showing right now.';
 /** A replay drives the game panel's tabs, so the editor cannot be opened over it. */
 export const REVEAL_REPLAY_REASON = 'Keybind editing is unavailable while a replay controls the game panel.';
-/** The same for the Audio page, unless the replay is already showing it (then it can be reached). */
-export const REVEAL_REPLAY_AUDIO_REASON = 'Audio settings are unavailable while a replay controls the game panel.';
 
 /** How long the target must hold still (position, size, viewport) before it is marked. */
 const SETTLE_STABLE_MS = 150;
@@ -74,8 +68,6 @@ const GAMEPANEL_IDS: ReadonlySet<string> = new Set([
   GAMEPANEL_KEYBINDS_ID,
   GAMEPANEL_KEYBINDS_CAMERA_ID,
   GAMEPANEL_KEYBINDS_PLUGINS_ID,
-  GAMEPANEL_AUDIO_ID,
-  ...Object.values(GAMEPANEL_AUDIO_IDS),
 ]);
 
 export function revealSurfaceOf(id: string): RevealSurface | null {

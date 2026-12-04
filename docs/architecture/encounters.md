@@ -96,10 +96,10 @@ Every other declaration is a checked projection of the catalog:
 - [`modules.ts`](../../src/encounters/modules.ts): node-safe runtime manifest (factory, descriptor,
   `variantFactories`, controls, intro). It must stay free of render/UI imports: its node consumers
   would otherwise pull picogl, which needs a browser global.
-- [`presentationModules.ts`](../../src/encounters/presentationModules.ts): an optional row per base kind, for picker art, an opening camera, audio rules, or a scene builder of its own. It can also declare an on-screen interface drawn from the snapshot (`interfaceOverlay`), whether that interface blocks the game view behind it while open (`interfaceBlocksGameView`: no scene click, menu, long press or hover, while the side panels, orbs, camera and an already open menu stay usable), and NPC highlights its own display options call for (`npcHighlights`, drawn beside the player's NPC Highlights entries without being stored).
+- [`presentationModules.ts`](../../src/encounters/presentationModules.ts): an optional row per base kind, for picker art, an opening camera, or a scene builder of its own. It can also declare an on-screen interface drawn from the snapshot (`interfaceOverlay`), whether that interface blocks the game view behind it while open (`interfaceBlocksGameView`: no scene click, menu, long press or hover, while the side panels, orbs, camera and an already open menu stay usable), and NPC highlights its own display options call for (`npcHighlights`, drawn beside the player's NPC Highlights entries without being stored).
 - `ENCOUNTER_RENDER_CONFIGS` ([`renderConfigs.ts`](../../src/encounters/renderConfigs.ts)):
   the one registration of each encounter's render config, keyed by its base kind. It is node-safe,
-  so cache trimming and frame-sound extraction read the same map. `getEncounterRenderConfig`
+  so cache trimming reads the same map. `getEncounterRenderConfig`
   resolves a registered kind, a variant through its base kind, and adds the descriptor's map squares.
 - `createSceneBuilderForKind` ([`sceneBuilderFactory.ts`](../../src/render/scene/sceneBuilderFactory.ts))
   makes every encounter scene. It rejects a kind the registry does not run (unknown, withheld or
@@ -305,7 +305,7 @@ spawn command (reset instead); reviving before the defeat is adjudicated is supp
 5. Add only the projections needed: mechanics keys in
    [`types/simulation.ts`](../../src/types/simulation.ts), commands in
    [`core/encounters/commands.ts`](../../src/core/encounters/commands.ts).
-6. Add an entry to `modules.ts` and register its render config in `ENCOUNTER_RENDER_CONFIGS`. Add a `presentationModules.ts` row only for picker art, an opening camera, audio rules, a scene of its own, an on-screen interface (`interfaceOverlay`, with `interfaceBlocksGameView` if it blocks the game view) or encounter-declared NPC highlights (`npcHighlights`). Then add lobby access and tutorials where applicable. The descriptor's optional `credits` (authors, and people thanked) appear below the encounter title in the picker and configurer, with an overlaid roster for larger teams; see [Crediting your work](../../CONTRIBUTING.md#crediting-your-work).
+6. Add an entry to `modules.ts` and register its render config in `ENCOUNTER_RENDER_CONFIGS`. Add a `presentationModules.ts` row only for picker art, an opening camera, a scene of its own, an on-screen interface (`interfaceOverlay`, with `interfaceBlocksGameView` if it blocks the game view) or encounter-declared NPC highlights (`npcHighlights`). Then add lobby access and tutorials where applicable. The descriptor's optional `credits` (authors, and people thanked) appear below the encounter title in the picker and configurer, with an overlaid roster for larger teams; see [Crediting your work](../../CONTRIBUTING.md#crediting-your-work).
 7. Test source-backed behavior, full-engine tick timing, NPC stage enrollment, reset/seed
    determinism, snapshot cloneability and manifest agreement. Give each new kind, variants included,
    a scenario in `ENCOUNTER_DYNAMIC_COVERAGE` in
@@ -320,10 +320,8 @@ The protocol is in [Visual batches](events.md#visual-batches).
    Don't also translate a semantic event into the same effect.
 2. **Declare** the NPC types, keyed `attackClips` and `spotAnimIds` in the encounter's
    `renderConfig.ts`. Register it once under the base kind in `ENCOUNTER_RENDER_CONFIGS`; the
-   descriptor supplies the map squares. Rerun `npx tsx scripts/extract-frame-sounds.ts` for new clips
-   or spot animations. Add newly playable sound ids to `ALL_SOUND_IDS` in
-   [`soundNames.ts`](../../src/audio/soundNames.ts); `SOUND_NAMES` is only for display.
-3. **Stop here for an ordinary encounter.** The default scene plays and seeks those cues. If needed, add a base-kind presentation row for picker art, `defaultCamera`/`setupCameras`, explicit `audioRules`, an `interfaceOverlay` (with `interfaceBlocksGameView` when it blocks the scene behind it) or `npcHighlights`. None of these needs a scene subclass, and variants inherit the row.
+   descriptor supplies the map squares.
+3. **Stop here for an ordinary encounter.** The default scene plays and seeks those cues. If needed, add a base-kind presentation row for picker art, `defaultCamera`/`setupCameras`, an `interfaceOverlay` (with `interfaceBlocksGameView` when it blocks the scene behind it) or `npcHighlights`. None of these needs a scene subclass, and variants inherit the row.
 4. **Use `sceneBuilder`** only for custom drawing or a scripted cutscene, and pass the supplied
    options to `configureEncounterScene`. Persistent LOCs are [scene objects](scene-objects.md); for
    behavior replayed from the snapshot rather than from batches, see

@@ -8,7 +8,6 @@ import { interfaceClearArea } from '../../../layout/interfaceClearArea';
 import { osmChromeScale } from '../../../layout/osmClientLayout';
 import { osmFrame } from '../../../layout/osmFrame';
 import type { Rect } from '../../../layout/osrsClientLayout';
-import { VARDORVIS_AUDIO_EVENT } from '../../../types/vardorvis';
 import { encounterPresentationModuleForKind } from '../../presentationModules';
 import { StrangleOverlay } from '../StrangleOverlay';
 import type { VardorvisState } from '../snapshot';
@@ -272,71 +271,10 @@ describe('StrangleOverlay', () => {
     expect(spores()).toHaveLength(LAYOUT.length - 1);
   });
 
-  it('plays the spore sound as the shown cycle reaches each press, once, and again after a seek back before it', () => {
-    const pressedAt = OPEN_CYCLE + 40;
-    const onSounds = vi.fn();
-    const view = (cycle: number, presses = [pressOn(1, pressedAt)]) => (
-      <StrangleOverlay
-        snapshot={snapshotWith(strangleWith())}
-        cycle={cycle}
-        presses={presses}
-        onClick={() => true}
-        onSounds={onSounds}
-      />
-    );
-    const { rerender } = render(view(pressedAt - 3));
-    rerender(view(pressedAt - 0.2));
-    expect(onSounds).not.toHaveBeenCalled();
-    rerender(view(pressedAt + 0.4));
-    expect(onSounds).toHaveBeenCalledTimes(1);
-    expect(onSounds).toHaveBeenLastCalledWith([{ type: VARDORVIS_AUDIO_EVENT, cue: 'sporeDestroyed' }]);
-    rerender(view(pressedAt + 5));
-    rerender(view(pressedAt + 5, [pressOn(1, pressedAt), pressOn(1, pressedAt + 4)]));
-    expect(onSounds).toHaveBeenCalledTimes(1);
-    // A replay seek back before the press, then playing through it again.
-    rerender(view(pressedAt - 10));
-    rerender(view(pressedAt + 1));
-    expect(onSounds).toHaveBeenCalledTimes(2);
-    // A seek far past it plays nothing.
-    rerender(view(pressedAt - 10));
-    rerender(view(pressedAt + 60));
-    expect(onSounds).toHaveBeenCalledTimes(2);
-  });
-
-  it('plays no sound for presses already shown when it mounts, nor for a destroy the server made with no press', () => {
-    const onSounds = vi.fn();
-    const { rerender } = render(
-      <StrangleOverlay
-        snapshot={snapshotWith(strangleWith([OPEN_CYCLE + 60]))}
-        cycle={OPEN_CYCLE + 45}
-        presses={[pressOn(2, OPEN_CYCLE + 44)]}
-        onClick={() => true}
-        onSounds={onSounds}
-      />,
-    );
-    rerender(
-      <StrangleOverlay
-        snapshot={snapshotWith(strangleWith([OPEN_CYCLE + 60]))}
-        cycle={OPEN_CYCLE + 61}
-        presses={[pressOn(2, OPEN_CYCLE + 44)]}
-        onClick={() => true}
-        onSounds={onSounds}
-      />,
-    );
-    expect(onSounds).not.toHaveBeenCalled();
-  });
-
   it('on a failure keeps a standing spore whole until the interface closes, and answers a press then as the client did', () => {
     const resolved = OPEN_TICK + 3;
-    const onSounds = vi.fn();
     const view = (cycle: number, presses: ReturnType<typeof pressOn>[] = [], strangle = strangleWith([], resolved)) => (
-      <StrangleOverlay
-        snapshot={snapshotWith(strangle)}
-        cycle={cycle}
-        presses={presses}
-        onClick={() => false}
-        onSounds={onSounds}
-      />
+      <StrangleOverlay snapshot={snapshotWith(strangle)} cycle={cycle} presses={presses} onClick={() => false} />
     );
     // A1 18889: the standing spore stayed on 10374, opaque, through the frame's close until its late press at +105.
     const { rerender } = render(view(resolved * 30 + 10));
@@ -348,7 +286,6 @@ describe('StrangleOverlay', () => {
       0.5,
       5,
     );
-    expect(onSounds).toHaveBeenCalledTimes(1);
     // The spores go with the frame when the interface closes, a tick after the failure.
     rerender(view((resolved + 1) * 30, [pressOn(0, late)], null as never));
     expect(screen.queryByTestId('strangle-interface')).toBeNull();

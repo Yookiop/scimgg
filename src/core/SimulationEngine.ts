@@ -184,7 +184,7 @@ import {
 } from './engineRunConfig';
 import { emitEncounterVisual } from './events/encounterVisual';
 import { type EmittableGameEvent, TickEvents } from './events/TickEvents';
-import type { EquipSoundKind, GameEvent, OverheadTextSegment } from './events/types';
+import type { GameEvent, OverheadTextSegment } from './events/types';
 import {
   buildPendingPrayerProjection,
   type PendingInputOp,
@@ -316,29 +316,6 @@ interface PendingNpcDefeat {
   readonly actor: NpcActor;
   readonly defeat: EncounterNpcDefeat;
 }
-
-const METAL_BODY_NAME_FRAGMENTS = [
-  'platebody',
-  'chainbody',
-  'hauberk',
-  'cuirass',
-  'chestplate',
-  'platemail',
-  'armour',
-  'armor',
-];
-
-const NON_METAL_BODY_NAME_FRAGMENTS = [
-  'robe',
-  'robetop',
-  'tunic',
-  'shirt',
-  'jacket',
-  'vest',
-  'leather',
-  'hide',
-  "d'hide",
-];
 
 export interface SimulationEngineOptions {
   replayTakeoverWork?: ReplayTakeoverWork;
@@ -3542,7 +3519,6 @@ export class SimulationEngine {
         type: 'item_equipped',
         slot: action.slot,
         itemId: action.itemId,
-        equipSound: this.getEquipSoundKind(action.slot, action.itemId),
       });
     }
 
@@ -3568,32 +3544,6 @@ export class SimulationEngine {
       return preferredIndex;
     }
     return inventory.findIndex((slot) => slot?.id === itemId);
-  }
-
-  private getEquipSoundKind(slot: keyof PlayerEquipment, itemId: number): EquipSoundKind {
-    if (slot === 'head') return 'helmet';
-    if (slot === 'legs') return 'legs';
-    if (slot === 'hands') return 'hands';
-    if (slot === 'body') return this.isMetalBodyItem(itemId) ? 'metal_body' : 'fun';
-    if (slot === 'weapon') {
-      const category = getWeaponCategoryKey(itemId);
-      return category === 'staff' || category === 'powered_staff' ? 'staff' : 'fun';
-    }
-    return 'fun';
-  }
-
-  private isMetalBodyItem(itemId: number): boolean {
-    if (!this.objTypeLoader) return false;
-
-    try {
-      const name = this.objTypeLoader.load(itemId).name.toLowerCase();
-      if (NON_METAL_BODY_NAME_FRAGMENTS.some((fragment) => name.includes(fragment))) {
-        return false;
-      }
-      return METAL_BODY_NAME_FRAGMENTS.some((fragment) => name.includes(fragment));
-    } catch {
-      return false;
-    }
   }
 
   private getItemActionState(tick: number): ItemActionState {

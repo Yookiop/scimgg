@@ -134,9 +134,8 @@ const round = (value: number) => Math.round(value * 1e4) / 1e4 + 0;
 
 export function observeScene(scene: SceneCompositor, queue: RenderQueue): SceneObservation {
   const poses: Record<string, ScenePose> = {};
-  for (const state of scene['collectActorFrameStates']()) {
-    if (state.actorId === 'player' || state.actorId.startsWith('spotanim:')) continue;
-    poses[state.actorId] = { seqId: state.seqId, frame: state.currentFrame };
+  for (const pose of scene.getNpcAnimationPoses()) {
+    poses[pose.actorId] = { seqId: pose.seqId, frame: pose.frame };
   }
   const effects: SceneEffect[] = [];
   const drawnNpcs = new Set<string>();

@@ -16,6 +16,7 @@ import { BOOK_OF_THE_DEAD_ITEM_ID } from '../../core/thralls/thrallData';
 import { ARDER_MUSCA_POISON_ITEM_ID } from '../../data/itemIds';
 import { RUNE } from '../../data/spellRunes';
 import { DUKE_NPC_ID, WARDEN_ID } from '../../npcs/duke/duke';
+import { HEAD_FLIGHT_TICKS } from '../../npcs/vardorvis/head';
 import { VARDORVIS_ID } from '../../npcs/vardorvis/vardorvis';
 import type { PlayerEquipment } from '../../rs/model/PlayerModelLoader';
 import { DUKE_START_PHASE_KEY } from '../../types/duke';
@@ -30,7 +31,7 @@ import {
   type SimulationState,
 } from '../../types/simulation';
 import { DEFAULT_SPELLBOOK, type SpellbookType } from '../../types/spellbook';
-import { VARDORVIS_AUDIO_EVENT, VARDORVIS_SEED_KEY, VARDORVIS_START_PHASE_KEY } from '../../types/vardorvis';
+import { VARDORVIS_SEED_KEY, VARDORVIS_START_PHASE_KEY } from '../../types/vardorvis';
 import { baseEncounterKind, ENCOUNTER_CATALOG, encounterReplayVersion, REGISTERED_CATALOG_KINDS } from '../catalog';
 import {
   createSimulationEngineForNewRun,
@@ -480,21 +481,28 @@ function yamaScenario(
   };
 }
 
-/** Per landing tick, how many of Vardorvis' heads landed (their impact sound, one per head) and how many of them hit (a blocked head leaves no hit). */
+/** Per landing tick, how many of Vardorvis' heads landed and how many of them hit (a blocked head leaves no hit). */
 function vardorvisHeadLandings(
   run: ScenarioRun,
 ): { tick: number; landed: number; hit: number; prayer: PrayerType | null }[] {
-  const landings = [];
-  for (let index = 1; index < run.states.length; index++) {
-    const landed = run.events[index].filter(
-      (event) => event.type === VARDORVIS_AUDIO_EVENT && (event as { cue?: unknown }).cue === 'headImpact',
-    ).length;
-    if (landed === 0) continue;
-    const tick = run.states[index].currentTick;
-    const hit = run.hits.filter((entry) => entry.tick === tick && entry.source === HEAD_DAMAGE_SOURCE).length;
-    landings.push({ tick, landed, hit, prayer: run.states[index].activePrayer });
+  const seen = new Set<string>();
+  const perTick = new Map<number, number>();
+  for (const state of run.states) {
+    for (const npc of state.npcs) {
+      if (npc.npcTypeId !== VARDORVIS_NPC_IDS.head || seen.has(npc.id)) continue;
+      seen.add(npc.id);
+      const landTick = state.currentTick + HEAD_FLIGHT_TICKS;
+      perTick.set(landTick, (perTick.get(landTick) ?? 0) + 1);
+    }
   }
-  return landings;
+  return [...perTick.entries()]
+    .sort(([left], [right]) => left - right)
+    .map(([tick, landed]) => ({
+      tick,
+      landed,
+      hit: run.hits.filter((entry) => entry.tick === tick && entry.source === HEAD_DAMAGE_SOURCE).length,
+      prayer: run.states.find((state) => state.currentTick === tick)?.activePrayer ?? null,
+    }));
 }
 
 /** The fight's core interactions, in any Vardorvis run: his melee, an axe hit and its bleed, a dash's cracks and a Strangle. */

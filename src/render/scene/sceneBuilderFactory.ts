@@ -1,4 +1,3 @@
-import type { EventAudioPlayer, FrameSoundTracker } from '../../audio';
 import type { CacheManager } from '../../cache/CacheManager';
 import { encounterPresentationModuleForKind } from '../../encounters/presentationModules';
 import { encounterRegistry } from '../../encounters/registry';
@@ -9,8 +8,6 @@ import type { SceneBuilderLike } from './types';
 
 export interface SceneBuilderOptions {
   cacheManager: CacheManager;
-  eventAudioPlayer?: EventAudioPlayer;
-  frameSoundTracker?: FrameSoundTracker;
   encounterRenderConfig?: EncounterRenderConfig;
 }
 

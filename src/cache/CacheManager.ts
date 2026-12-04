@@ -8,7 +8,6 @@ import JSZip from 'jszip';
 import type { ArenaConfig } from '../core/arena/ArenaConfig';
 import { setDefaultArenaConfig } from '../core/constants';
 import { type AnimationSystem, createAnimationSystem } from '../render/backends/picogl/AnimationSystem';
-import type { CacheIndex } from '../rs/cache/CacheIndex';
 import type { CacheInfo as RsCacheInfo } from '../rs/cache/CacheInfo';
 import { CacheSystem } from '../rs/cache/CacheSystem';
 import {
@@ -86,8 +85,6 @@ export function isStoredCacheStale(meta: CacheMeta | null, deployedHash: string 
 const FRAMES_INDEX = 0;
 const BASES_INDEX = 1;
 const CONFIG_INDEX = 2;
-/** Sound-effect synth patches, one group per sound id; rendered by `src/audio/synth`. */
-const SOUND_EFFECT_INDEX = 4;
 const MAP_INDEX = 5;
 const MODEL_INDEX = 7;
 const SPRITES_INDEX = 8;
@@ -98,7 +95,6 @@ const LOADED_INDICES = [
   FRAMES_INDEX,
   BASES_INDEX,
   CONFIG_INDEX,
-  SOUND_EFFECT_INDEX,
   MAP_INDEX,
   MODEL_INDEX,
   SPRITES_INDEX,
@@ -857,12 +853,6 @@ export class CacheManager {
 
   getMapLoader(): MapLoader | null {
     return this.mapLoader;
-  }
-
-  /** The sound-effect index (one group per sound id), or `null` until the cache is loaded. */
-  getSoundEffectIndex(): CacheIndex | null {
-    const system = this.cacheSystem;
-    return system?.indexExists(SOUND_EFFECT_INDEX) ? system.getIndex(SOUND_EFFECT_INDEX) : null;
   }
 
   getUnderlayLoader(): UnderlayTypeLoader | null {

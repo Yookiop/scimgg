@@ -10,7 +10,7 @@ import { YAMA_CONTRACTS } from '../../encounters/yamaP3/contracts';
 import { useAppHotkeys } from '../../hooks/useAppHotkeys';
 import { encounterSearchEntries } from '../../settingsSearch/encounters';
 import { SETTINGS_SEARCH_ENTRIES } from '../../settingsSearch/entries';
-import { GAMEPANEL_AUDIO_IDS, GAMEPANEL_KEYBINDS_ID, settingsSearchId } from '../../settingsSearch/ids';
+import { GAMEPANEL_KEYBINDS_CAMERA_ID, GAMEPANEL_KEYBINDS_ID, settingsSearchId } from '../../settingsSearch/ids';
 import { TUTORIAL_QUICK_SEARCH_OPENED_EVENT } from '../../tutorial/events';
 import {
   encounterSearchSources,
@@ -129,7 +129,6 @@ describe('rankQuickSearch', () => {
   it('still finds settings, plugins and keybinds as the sidebars do', () => {
     expect(top('fps cap')).toBe('settings.graphics-performance.fps-cap');
     expect(top('keybinds')).toBe(GAMEPANEL_KEYBINDS_ID);
-    expect(top('volume')).toBe(GAMEPANEL_AUDIO_IDS.masterVolume);
     expect(top('ground markers')).toMatch(/^plugins\./);
   });
 
@@ -157,7 +156,7 @@ describe('rankQuickSearch', () => {
     expect(type('settings.graphics-performance.fps-cap')).toBe('Setting');
     expect(type('plugins.setTimer')).toBe('Plugin');
     expect(type(GAMEPANEL_KEYBINDS_ID)).toBe('Keybind');
-    expect(type(GAMEPANEL_AUDIO_IDS.masterVolume)).toBe('Setting');
+    expect(type(GAMEPANEL_KEYBINDS_CAMERA_ID)).toBe('Keybind');
   });
 });
 
@@ -293,25 +292,6 @@ describe('QuickSearch', () => {
     expect(screen.getByText('Available elsewhere')).toBeTruthy();
     const row = screen.getByText('The game panel is not showing right now.').closest('[role="option"]') as HTMLElement;
     expect(row.classList.contains('is-unavailable')).toBe(true);
-    fireEvent.click(row);
-    expect(revealSetting).not.toHaveBeenCalled();
-    expect(props.onClose).not.toHaveBeenCalled();
-  });
-
-  it("lists the Audio page with the replay's reason while a replay holds the game panel", () => {
-    const reason = 'Audio settings are unavailable while a replay controls the game panel.';
-    vi.mocked(getRevealAvailability).mockImplementation((id: string) =>
-      id.startsWith('gamepanel.audio') ? { ok: false, reason } : { ok: true },
-    );
-    const { props } = renderSearch();
-    type('volume');
-    const row = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
-      (option) => option.querySelector('.drawer-search-result__title')?.textContent === 'Master Volume',
-    ) as HTMLElement;
-    expect(row.classList.contains('is-unavailable')).toBe(true);
-    expect(row.querySelector('.drawer-search-result__reason')?.textContent).toBe(reason);
-    // The usable metronome volume leads; the blocked Audio rows wait under Available elsewhere.
-    expect(selectedTitle()).toBe('Metronome volume');
     fireEvent.click(row);
     expect(revealSetting).not.toHaveBeenCalled();
     expect(props.onClose).not.toHaveBeenCalled();

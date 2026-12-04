@@ -11,15 +11,7 @@ import { TooltipProvider } from '../Tooltip';
 
 const seenCycles: number[] = [];
 
-function TestOverlay({
-  snapshot,
-  cycle,
-  viewSize,
-  clearArea,
-  presses,
-  onClick,
-  onSounds,
-}: EncounterInterfaceOverlayProps) {
+function TestOverlay({ snapshot, cycle, viewSize, clearArea, presses, onClick }: EncounterInterfaceOverlayProps) {
   seenCycles.push(cycle);
   return (
     <button
@@ -33,7 +25,6 @@ function TestOverlay({
       style={{ pointerEvents: 'auto' }}
       onClick={() => {
         onClick('test', 0);
-        onSounds?.([{ type: 'test_sound' } as never]);
       }}
     >
       Spore
@@ -87,21 +78,17 @@ describe('EncounterInterfaceOverlaySlot', () => {
     expect(onClick).toHaveBeenCalledWith('test', 0, 314);
   });
 
-  it('hands the overlay the presses and the sound player it is given', async () => {
+  it('hands the overlay the presses it is given', () => {
     const presses = [{ interfaceId: 'test', component: 1, cycle: 77 }];
-    const onSounds = vi.fn();
     render(
       <EncounterInterfaceOverlaySlot
         snapshot={snapshotOf('duke')}
         currentTick={0}
         presses={presses}
         onClick={() => true}
-        onSounds={onSounds}
       />,
     );
     expect(JSON.parse(screen.getByTestId('test-overlay-button').dataset.presses ?? '')).toEqual(presses);
-    await userEvent.click(screen.getByTestId('test-overlay-button'));
-    expect(onSounds).toHaveBeenCalledWith([{ type: 'test_sound' }]);
   });
 
   it('gives its buttons no tab stop and keeps focus off them after a click', async () => {

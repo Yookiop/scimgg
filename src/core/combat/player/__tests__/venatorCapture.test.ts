@@ -1,5 +1,4 @@
 import { expect, it } from 'vitest';
-import { coreAudioRules } from '../../../../audio/coreAudioRules';
 import { getWeaponCombatVisuals } from '../../../../data/weaponCombatVisuals';
 import type { ReplayEffectSourceFrame } from '../../../../render/core/replayEffectContext';
 import { describePlayerEffects } from '../../../../render/effects/playerEffectDescriptors';
@@ -124,10 +123,6 @@ it('fires every captured Venator shot with the production visuals, timing, ricoc
       ammoId: 11212,
       ...(ricochets.length === 0 ? {} : { ricochets }),
     } satisfies GameEvent;
-    const rule = coreAudioRules.attack_started?.resolve;
-    const sound = typeof rule === 'function' ? rule(event) : undefined;
-    expect(sound?.kind === 'play' ? [sound.sound].flat().sort() : sound).toEqual(shot.sounds);
-
     // The renderer draws the same hops the capture sent, from the event alone.
     const frame = {
       state: { playerPosition: primary.source, primaryNpcPosition: primary.target, primaryNpcSize: 1, npcs: [] },

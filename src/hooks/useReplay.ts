@@ -152,7 +152,7 @@ export interface UseReplayParams {
   readonly onRetryFight?: () => void;
   /**
    * Hold playback without changing whether it is playing (focus suspension, a covering modal): the
-   * playhead and audio stop, and both carry on from there once released. A pause or play made while
+   * playhead stops, and carries on from there once released. A pause or play made while
    * held is kept.
    */
   readonly playbackHeld?: boolean;
@@ -188,7 +188,7 @@ export interface UseReplayParams {
   onEnterReplay?: () => void;
   onExitReplay?: () => void;
   onSeek?: (frameIndex: number) => void;
-  /** Stop audio when replay playback is paused (delayed/long sounds keep playing otherwise). */
+  /** Called when replay playback pauses. */
   onPause?: () => void;
   onResume?: () => void;
   onPlaybackEnd?: () => void;
@@ -874,7 +874,7 @@ export function useReplay({
         setReplayPlaying(false);
         if (clipPreview !== null) {
           // A bounded end is a pause back into the clip editor, not the recording's
-          // natural completion: stop delayed audio and release the preview so the
+          // natural completion: release the preview so the
           // dialog reopens on the exact end frame.
           setClipPreview(null);
           onPauseRef.current?.();
@@ -958,7 +958,7 @@ export function useReplay({
   }, [onExitReplay, setReplayPlaying, setClipPreview, speedMultiplier, startRun, engineRef, setTrimRange]);
 
   // Single chokepoint for every scrub control (step/jump/seek). It always runs
-  // the onSeek reset path, so audio + frame-sound + event trackers are reset on
+  // the onSeek reset path, so the event trackers are reset on
   // ANY scrub — not only slider drags.
   const seekTo = useCallback(
     (frameIndex: number) => {
@@ -1056,7 +1056,7 @@ export function useReplay({
       if (replayFrameStoreRef.current.getRenderFailure()) return;
       if (!playbackHeld) onResume?.();
     } else {
-      // Pausing must stop already-playing/delayed audio.
+      // Pausing stops playback.
       onPause?.();
       playLoopActiveRef.current = false;
       // The play loop advanced the playhead/camera via the store + ref only (no
@@ -1078,7 +1078,7 @@ export function useReplay({
 
   /**
    * Play a bounded clip through the existing transport: parks on the clip's first tick
-   * through the normal seek path (render progress, audio and event trackers reset exactly
+   * through the normal seek path (render progress and event trackers reset exactly
    * as a manual scrub), then plays to the inclusive end frame and pauses there.
    * The trim selection survives completion; only its playback bound is released.
    */

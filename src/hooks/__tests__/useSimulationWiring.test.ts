@@ -3,7 +3,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { type SetStateAction, StrictMode, useRef, useState } from 'react';
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AudioEngine, EventAudioPlayer, FrameSoundTracker } from '../../audio';
 import { CacheManager } from '../../cache/CacheManager';
 import { visibleInPractice } from '../../components/MechanicsSettings';
 import { runModifierSelection } from '../../components/ModifiersModal';
@@ -51,7 +50,6 @@ import { DEFAULT_PLAYER_CONFIG, type PlayerConfig } from '../../types/player';
 import { type Coordinate, DEFAULT_MECHANICS_CONFIG, type MechanicsConfig, PrayerType } from '../../types/simulation';
 import { cloneInventory, type WornLoadout } from '../../util/loadoutUtils';
 import { resetPageActivityForTests } from '../pageActivity';
-import { type UseAudioManagerReturn, useAudioManager } from '../useAudioManager';
 import { type EncounterManagerBindings, useEncounterManager } from '../useEncounterManager';
 import { committedPrayerPresentation, type SceneState, useSimulationWiring } from '../useSimulationWiring';
 import { useViewportInteraction } from '../useViewportInteraction';
@@ -62,7 +60,6 @@ const itWithArena = it.skipIf(skipWithoutSetup('infernoArena'));
 type WiringParams = Parameters<typeof useSimulationWiring>[0];
 
 function createParams(overrides: Partial<WiringParams> = {}): WiringParams {
-  const audioEngine = new AudioEngine();
   return {
     activeMechanicsConfig: DEFAULT_MECHANICS_CONFIG,
     attackStylePerCategory: {},
@@ -70,9 +67,6 @@ function createParams(overrides: Partial<WiringParams> = {}): WiringParams {
     pauseWhenUnfocused: false,
     modalPaused: false,
     fightStartCountdownTicks: null,
-    audioEngine,
-    eventAudioPlayerRef: { current: new EventAudioPlayer(audioEngine) },
-    frameSoundTrackerRef: { current: new FrameSoundTracker(audioEngine) },
     getEncounterEquipment: () => ({}),
     getEncounterInventory: createEmptyInventory,
     getEncounterSupplies: createEmptyCombatSupplies,
@@ -139,7 +133,6 @@ describe('useSimulationWiring recorded attack style ownership', () => {
   const bowCategory = getWeaponCategoryKey(bow);
   const openingStyles = { [weaponCategory]: 0, [bowCategory]: 0 };
   const savedStyles = { [weaponCategory]: 1, [bowCategory]: 2 };
-  const audio: AudioEngine[] = [];
   let arena: ReturnType<typeof getArenaConfig>;
   let allowUnbounded: boolean;
 
@@ -148,8 +141,6 @@ describe('useSimulationWiring recorded attack style ownership', () => {
     allowUnbounded = getArenaAllowUnboundedFallback();
   });
   afterEach(() => {
-    for (const engine of audio) engine.dispose();
-    audio.length = 0;
     setArenaConfig(arena, allowUnbounded);
   });
 
@@ -168,7 +159,6 @@ describe('useSimulationWiring recorded attack style ownership', () => {
       getEncounterEquipment: () => ({ weapon }),
       getEncounterInventory: () => inventory,
     });
-    audio.push(params.audioEngine);
     const persist = vi.fn();
     const view = renderHook(() => {
       const [styles, setStyles] = useState<Record<string, number>>({ ...openingStyles });
@@ -293,158 +283,6 @@ describe('useSimulationWiring recorded attack style ownership', () => {
   });
 });
 
-describe('useSimulationWiring replay delayed cues', () => {
-  let params: WiringParams;
-
-  beforeEach(() => {
-    params = createParams();
-    params.eventAudioPlayerRef.current = new EventAudioPlayer(params.audioEngine, {
-      actor_died: { resolve: { id: 10313, delayCycles: 21 } },
-    });
-    vi.spyOn(params.audioEngine, 'play').mockImplementation(() => {});
-  });
-
-  afterEach(() => params.audioEngine.dispose());
-
-  function queueCue(): void {
-    params.eventAudioPlayerRef.current.updateReplayClock(0);
-    params.eventAudioPlayerRef.current.onEvents(
-      [{ type: 'actor_died', eventId: 1, tick: 0, actorId: 'player' }],
-      [31, 37],
-    );
-  }
-
-  it('clears pending cues when entering replay', () => {
-    const { result } = renderHook(() => useSimulationWiring(params));
-    act(() => result.current.fastForwardTicks(2));
-    queueCue();
-    const stopAll = vi.spyOn(params.audioEngine, 'stopAll');
-
-    act(() => result.current.replay.controlProps.onEnterReplay());
-    params.eventAudioPlayerRef.current.updateReplayClock(420);
-
-    expect(params.audioEngine.play).not.toHaveBeenCalled();
-    expect(stopAll).toHaveBeenCalledOnce();
-  });
-
-  it('clears pending cues when another recording replaces the current replay', () => {
-    const { result } = renderHook(() => useSimulationWiring(params));
-    act(() => result.current.fastForwardTicks(2));
-    const data = result.current.replay.exportReplayData();
-    act(() => result.current.replay.controlProps.onEnterReplay());
-    queueCue();
-    const stopAll = vi.spyOn(params.audioEngine, 'stopAll');
-
-    act(() => result.current.replay.loadExternalReplay(data));
-    params.eventAudioPlayerRef.current.updateReplayClock(420);
-
-    expect(params.audioEngine.play).not.toHaveBeenCalled();
-    expect(stopAll).toHaveBeenCalledOnce();
-  });
-
-  it('retains future cue onsets when the pause control stops active audio', () => {
-    const { result } = renderHook(() => useSimulationWiring(params));
-    act(() => result.current.fastForwardTicks(2));
-    act(() => result.current.replay.controlProps.onEnterReplay());
-    act(() => result.current.replay.controlProps.onPlayPause());
-    queueCue();
-    const stopAll = vi.spyOn(params.audioEngine, 'stopAll');
-    const pausePlayback = vi.spyOn(params.audioEngine, 'pausePlayback');
-    const resumePlayback = vi.spyOn(params.audioEngine, 'resumePlayback');
-
-    act(() => result.current.replay.controlProps.onPlayPause());
-    params.eventAudioPlayerRef.current.updateReplayClock(100, true);
-    act(() => result.current.replay.controlProps.onPlayPause());
-    params.eventAudioPlayerRef.current.updateReplayClock(420);
-
-    expect(stopAll).not.toHaveBeenCalled();
-    expect(pausePlayback).toHaveBeenCalledOnce();
-    expect(resumePlayback).toHaveBeenCalledOnce();
-    expect(params.audioEngine.play).toHaveBeenCalledExactlyOnceWith(
-      10313,
-      { channel: 'sfx', volume: 1 },
-      'event:actor_died',
-    );
-  });
-
-  it.each([0.5, 1, 2])('hands off pending final-frame cues when playback completes at %sx', (speedMultiplier) => {
-    const callbacks: FrameRequestCallback[] = [];
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
-      callbacks.push(callback);
-      return callbacks.length;
-    });
-    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
-    vi.spyOn(performance, 'now').mockReturnValue(1000);
-    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
-    const { result } = renderHook(() => useSimulationWiring({ ...params, speedMultiplier }));
-    act(() => result.current.fastForwardTicks(2));
-    act(() => result.current.replay.controlProps.onEnterReplay());
-    act(() => result.current.replay.controlProps.onPlayPause());
-    const advance = (timeMs: number): void => {
-      const callback = callbacks.at(-1);
-      if (!callback) expect.fail('Expected a scheduled replay frame');
-      act(() => callback(timeMs));
-    };
-    advance(1000 + 600 / speedMultiplier);
-    params.eventAudioPlayerRef.current.updateReplayClock(1200);
-    params.eventAudioPlayerRef.current.onEvents(
-      [{ type: 'actor_died', eventId: 1, tick: 2, actorId: 'player' }],
-      [31, 37],
-    );
-    const stopAll = vi.spyOn(params.audioEngine, 'stopAll');
-
-    advance(1000 + 1200 / speedMultiplier);
-
-    expect(result.current.replay.controlProps.isPlaying).toBe(false);
-    expect(params.audioEngine.play).toHaveBeenCalledExactlyOnceWith(
-      10313,
-      { channel: 'sfx', volume: 1, delayMs: 420 / speedMultiplier },
-      'event:actor_died',
-    );
-    expect(stopAll).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    {
-      name: 'seek',
-      apply: (replay: ReturnType<typeof useSimulationWiring>['replay']) => replay.controlProps.onSeek(1),
-    },
-    {
-      name: 'exit',
-      apply: (replay: ReturnType<typeof useSimulationWiring>['replay']) => replay.controlProps.onExitReplay(),
-    },
-  ])('clears pending cues when the replay control performs $name', ({ apply }) => {
-    const { result } = renderHook(() => useSimulationWiring(params));
-    act(() => result.current.fastForwardTicks(2));
-    act(() => result.current.replay.controlProps.onEnterReplay());
-    queueCue();
-    const stopAll = vi.spyOn(params.audioEngine, 'stopAll');
-
-    act(() => apply(result.current.replay));
-    params.eventAudioPlayerRef.current.updateReplayClock(420);
-
-    expect(params.audioEngine.play).not.toHaveBeenCalled();
-    expect(stopAll).toHaveBeenCalledOnce();
-  });
-
-  it('clears audio continuation and pending cues when resetting a paused replay', () => {
-    const { result } = renderHook(() => useSimulationWiring(params));
-    act(() => result.current.fastForwardTicks(2));
-    act(() => result.current.replay.controlProps.onEnterReplay());
-    act(() => result.current.replay.controlProps.onPlayPause());
-    act(() => result.current.replay.controlProps.onPlayPause());
-    queueCue();
-    const stopAll = vi.spyOn(params.audioEngine, 'stopAll');
-
-    act(() => result.current.handleReset());
-    params.eventAudioPlayerRef.current.updateReplayClock(420);
-
-    expect(stopAll).toHaveBeenCalledOnce();
-    expect(params.audioEngine.play).not.toHaveBeenCalled();
-    expect(result.current.replay.replayMode).toBe(false);
-  });
-});
-
 describe('useSimulationWiring grapple input lag', () => {
   let nowMs: number;
   let frames: Map<number, FrameRequestCallback>;
@@ -468,8 +306,6 @@ describe('useSimulationWiring grapple input lag', () => {
       activeMechanicsConfig: { ...DEFAULT_MECHANICS_CONFIG, infiniteHealth: true, solHereditAttacks: false },
     });
   });
-
-  afterEach(() => params.audioEngine.dispose());
 
   function advanceFrame(timeMs: number): void {
     nowMs = timeMs;
@@ -590,8 +426,6 @@ describe('useSimulationWiring interface click input', () => {
       activeMechanicsConfig: { ...DEFAULT_MECHANICS_CONFIG, infiniteHealth: true },
     });
   });
-
-  afterEach(() => params.audioEngine.dispose());
 
   function advanceFrame(timeMs: number): void {
     nowMs = timeMs;
@@ -722,18 +556,6 @@ describe('useSimulationWiring interface click input', () => {
     expect(result.current.interfacePresses).toEqual([{ interfaceId: 'test', component: 1, cycle: 65 }]);
   });
 
-  it('plays an overlay’s sounds through the event audio at the shown tick', () => {
-    const { result } = mount();
-    for (let tick = 1; tick <= 2; tick++) advanceFrame(tick * 600);
-    const onEvents = vi.spyOn(params.eventAudioPlayerRef.current, 'onEvents');
-    act(() => result.current.handleInterfaceSounds([{ type: 'test_sound' } as never]));
-    expect(onEvents).toHaveBeenCalledOnce();
-    const [events] = onEvents.mock.calls[0];
-    expect(events).toEqual([
-      expect.objectContaining({ type: 'test_sound', tick: result.current.simulationState.currentTick }),
-    ]);
-  });
-
   it('refuses clicks in replay mode', () => {
     const { result, engine } = mount();
     for (let tick = 1; tick <= 2; tick++) advanceFrame(tick * 600);
@@ -774,8 +596,6 @@ describe('useSimulationWiring focus suspension', () => {
     params = createParams({ autoAdvance: true, isFullyLoaded: true, pauseWhenUnfocused: true });
   });
 
-  afterEach(() => params.audioEngine.dispose());
-
   function advanceFrame(timeMs: number): void {
     nowMs = timeMs;
     const queued = [...frames.values()];
@@ -790,10 +610,7 @@ describe('useSimulationWiring focus suspension', () => {
     act(() => window.dispatchEvent(new Event(value ? 'focus' : 'blur')));
   }
 
-  it('suspends actual live ticks and audio while blurred and preserves the remaining tick time', () => {
-    const pause = vi.spyOn(params.audioEngine, 'pausePlayback');
-    const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
-    const mute = vi.spyOn(params.audioEngine, 'setFocusSuspended');
+  it('suspends actual live ticks while blurred and preserves the remaining tick time', () => {
     const { result } = renderHook(() => useSimulationWiring(params));
     advanceFrame(600);
     expect(result.current.simulationState.currentTick).toBe(1);
@@ -809,15 +626,12 @@ describe('useSimulationWiring focus suspension', () => {
     expect(result.current.focusPaused).toBe(true);
     expect(result.current.simulationState.currentTick).toBe(1);
     expect(frames.size).toBe(0);
-    expect(pause).toHaveBeenCalledOnce();
     changeFocus(true);
     advanceFrame(10149);
     expect(result.current.simulationState.currentTick).toBe(1);
     advanceFrame(10150);
     expect(result.current.simulationState.currentTick).toBe(2);
     expect(result.current.focusPaused).toBe(false);
-    expect(resume).toHaveBeenCalledOnce();
-    expect(mute).not.toHaveBeenCalled();
   });
 
   it.each(
@@ -1112,8 +926,7 @@ describe('useSimulationWiring focus suspension', () => {
     expect(result.current.focusPaused).toBe(true);
   });
 
-  it('preserves a manual pause made during focus suspension, including paused audio', () => {
-    const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
+  it('preserves a manual pause made during focus suspension', () => {
     const { result, rerender } = renderHook(useSimulationWiring, { initialProps: params });
     advanceFrame(600);
     changeFocus(false);
@@ -1123,15 +936,12 @@ describe('useSimulationWiring focus suspension', () => {
     advanceFrame(10000);
 
     expect(result.current.simulationState.currentTick).toBe(1);
-    expect(resume).not.toHaveBeenCalled();
     rerender(params);
     advanceFrame(10600);
     expect(result.current.simulationState.currentTick).toBe(2);
-    expect(resume).toHaveBeenCalledOnce();
   });
 
   it('preserves tutorial pause when focus returns', () => {
-    const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
     const { result } = renderHook(() => useSimulationWiring(params));
     changeFocus(false);
     result.current.engine.setTutorialPaused(true);
@@ -1141,26 +951,9 @@ describe('useSimulationWiring focus suspension', () => {
 
     expect(result.current.engine.isTutorialPaused()).toBe(true);
     expect(result.current.simulationState.currentTick).toBe(0);
-    expect(resume).not.toHaveBeenCalled();
     result.current.engine.setTutorialPaused(false);
     advanceFrame(1200);
     expect(result.current.simulationState.currentTick).toBe(1);
-    expect(resume).toHaveBeenCalledOnce();
-  });
-
-  it('does not touch manually paused live audio on blur and focus', () => {
-    params = { ...params, autoAdvance: false };
-    const pause = vi.spyOn(params.audioEngine, 'pausePlayback');
-    const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
-    const { result } = renderHook(() => useSimulationWiring(params));
-
-    changeFocus(false);
-    changeFocus(true);
-    advanceFrame(600);
-
-    expect(result.current.simulationState.currentTick).toBe(0);
-    expect(pause).not.toHaveBeenCalled();
-    expect(resume).not.toHaveBeenCalled();
   });
 
   it.each([false, true])('wires the focus policy into replay playback when enabled=%s', (pauseWhenUnfocused) => {
@@ -1170,24 +963,19 @@ describe('useSimulationWiring focus suspension', () => {
     act(() => result.current.replay.controlProps.onEnterReplay());
     act(() => result.current.replay.controlProps.onPlayPause());
     advanceFrame(300);
-    const pause = vi.spyOn(params.audioEngine, 'pausePlayback');
-    const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
 
     changeFocus(false);
     advanceFrame(600);
 
     expect(result.current.replay.replayFrameStore.getSnapshot().playheadMs).toBe(pauseWhenUnfocused ? 300 : 600);
     expect(result.current.replay.controlProps.isPlaying).toBe(true);
-    expect(pause).toHaveBeenCalledTimes(pauseWhenUnfocused ? 1 : 0);
     changeFocus(true);
     advanceFrame(900);
     expect(result.current.replay.replayFrameStore.getSnapshot().playheadMs).toBe(pauseWhenUnfocused ? 600 : 900);
-    expect(resume).toHaveBeenCalledTimes(pauseWhenUnfocused ? 1 : 0);
   });
 
   it('continues visible background ticks when opted out', () => {
     params = { ...params, pauseWhenUnfocused: false };
-    const pause = vi.spyOn(params.audioEngine, 'pausePlayback');
     const { result } = renderHook(() => useSimulationWiring(params));
 
     changeFocus(false);
@@ -1195,7 +983,6 @@ describe('useSimulationWiring focus suspension', () => {
 
     expect(result.current.simulationState.currentTick).toBe(1);
     expect(result.current.focusPaused).toBe(false);
-    expect(pause).not.toHaveBeenCalled();
   });
 
   it('does not treat focus changes between input elements as window blur', () => {
@@ -1302,7 +1089,6 @@ describe('useSimulationWiring modal hold', () => {
   });
 
   afterEach(() => {
-    params.audioEngine.dispose();
     resetPageActivityForTests();
   });
 
@@ -1446,84 +1232,12 @@ describe('useSimulationWiring modal hold', () => {
     expect(recording(result).frames[2]?.actions.map((action) => action.type)).toEqual(['protectionPrayer']);
   });
 
-  it('pauses live audio for the modal and resumes it once when the modal closes', () => {
-    const pause = vi.spyOn(params.audioEngine, 'pausePlayback');
-    const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
-    const { rerender } = renderHook(useSimulationWiring, { initialProps: params });
-    advanceFrame(600);
-
-    rerender({ ...params, modalPaused: true });
-    rerender({ ...params, modalPaused: true });
-    expect(pause).toHaveBeenCalledOnce();
-    expect(resume).not.toHaveBeenCalled();
-    rerender(params);
-    expect(resume).toHaveBeenCalledOnce();
-    advanceFrame(1200);
-    expect(pause).toHaveBeenCalledOnce();
-    expect(resume).toHaveBeenCalledOnce();
-  });
-
-  it.each([
-    { order: 'focus returns first', releaseFocusFirst: true },
-    { order: 'the modal closes first', releaseFocusFirst: false },
-  ])('resumes audio held by both the modal and focus suspension only once neither holds, when $order', ({
-    releaseFocusFirst,
-  }) => {
-    const pause = vi.spyOn(params.audioEngine, 'pausePlayback');
-    const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
-    const { result, rerender } = renderHook(useSimulationWiring, { initialProps: params });
-    advanceFrame(600);
-    rerender({ ...params, modalPaused: true });
-    changeFocus(false);
-
-    if (releaseFocusFirst) changeFocus(true);
-    else rerender(params);
-    expect(resume).not.toHaveBeenCalled();
-    advanceFrame(5000);
-    expect(result.current.simulationState.currentTick).toBe(1);
-
-    if (releaseFocusFirst) rerender(params);
-    else changeFocus(true);
-    expect(pause).toHaveBeenCalledOnce();
-    expect(resume).toHaveBeenCalledOnce();
-  });
-
-  it('leaves the audio of a manually paused fight alone', () => {
-    params = { ...params, autoAdvance: false };
-    const pause = vi.spyOn(params.audioEngine, 'pausePlayback');
-    const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
-    const { rerender } = renderHook(useSimulationWiring, { initialProps: params });
-
-    rerender({ ...params, modalPaused: true });
-    rerender(params);
-
-    expect(pause).not.toHaveBeenCalled();
-    expect(resume).not.toHaveBeenCalled();
-  });
-
-  it('keeps audio paused through a manual pause made under the modal until play resumes', () => {
-    const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
-    const { result, rerender } = renderHook(useSimulationWiring, { initialProps: params });
-    advanceFrame(600);
-    rerender({ ...params, modalPaused: true });
-    rerender({ ...params, modalPaused: true, autoAdvance: false });
-    rerender({ ...params, autoAdvance: false });
-    advanceFrame(5000);
-
-    expect(result.current.simulationState.currentTick).toBe(1);
-    expect(resume).not.toHaveBeenCalled();
-    rerender(params);
-    expect(resume).toHaveBeenCalledOnce();
-  });
-
-  it('holds replay playback and its audio under the modal without changing playback intent', () => {
+  it('holds replay playback under the modal without changing playback intent', () => {
     const { result, rerender } = renderHook(useSimulationWiring, { initialProps: params });
     act(() => result.current.fastForwardTicks(3));
     act(() => result.current.replay.controlProps.onEnterReplay());
     act(() => result.current.replay.controlProps.onPlayPause());
     advanceFrame(300);
-    const pause = vi.spyOn(params.audioEngine, 'pausePlayback');
-    const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
 
     rerender({ ...params, modalPaused: true });
     advanceFrame(600);
@@ -1533,74 +1247,9 @@ describe('useSimulationWiring modal hold', () => {
 
     expect(result.current.replay.replayFrameStore.getSnapshot().playheadMs).toBe(300);
     expect(result.current.replay.controlProps.isPlaying).toBe(true);
-    expect(pause).toHaveBeenCalledOnce();
-    expect(resume).not.toHaveBeenCalled();
     rerender(params);
     advanceFrame(1200);
     expect(result.current.replay.replayFrameStore.getSnapshot().playheadMs).toBe(600);
-    expect(resume).toHaveBeenCalledOnce();
-  });
-
-  /** Whether the audio engine is actually paused, which is what keeps sounds from playing under a hold. */
-  const playbackPaused = (audio: AudioEngine): boolean => audio['playbackPaused'];
-
-  it('holds audio for an intro that completes under the modal, and resumes it once when the modal closes', () => {
-    const pause = vi.spyOn(params.audioEngine, 'pausePlayback');
-    const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
-    const { result, rerender } = renderHook(useSimulationWiring, { initialProps: params });
-    const engine = new SimulationEngine({
-      encounter: new YamaEncounter(undefined, 1234),
-      combatSeed: 5678,
-      startPos: [31, 37],
-      enableIntro: true,
-    });
-    act(() => result.current.setEngine(engine));
-    rerender({ ...params, modalPaused: true });
-    expect(pause).not.toHaveBeenCalled();
-
-    act(() => result.current.handleIntroComplete());
-    expect(pause).toHaveBeenCalledOnce();
-    expect(playbackPaused(params.audioEngine)).toBe(true);
-    advanceFrame(5000);
-    expect(engine.getState().currentTick).toBe(0);
-
-    nowMs = 6000;
-    rerender(params);
-    advanceFrame(6600);
-    expect(engine.getState().currentTick).toBe(1);
-    expect(resume).toHaveBeenCalledOnce();
-    expect(playbackPaused(params.audioEngine)).toBe(false);
-  });
-
-  it('holds audio for a fight a tutorial hold releases under the modal', () => {
-    const pause = vi.spyOn(params.audioEngine, 'pausePlayback');
-    const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
-    const { result, rerender, engine } = renderWithYama();
-    advanceFrame(600);
-    act(() => result.current.setTutorialPaused(true));
-    rerender({ ...params, modalPaused: true });
-    expect(pause).not.toHaveBeenCalled();
-
-    act(() => result.current.setTutorialPaused(false));
-    expect(pause).toHaveBeenCalledOnce();
-    advanceFrame(5000);
-    expect(engine.getState().currentTick).toBe(1);
-    rerender(params);
-    expect(resume).toHaveBeenCalledOnce();
-  });
-
-  it('re-applies the audio hold to a fight reset under the modal', () => {
-    const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
-    const { result, rerender } = renderWithYama();
-    advanceFrame(600);
-    rerender({ ...params, modalPaused: true });
-    expect(playbackPaused(params.audioEngine)).toBe(true);
-
-    act(() => result.current.handleReset());
-    expect(playbackPaused(params.audioEngine)).toBe(true);
-    rerender(params);
-    expect(resume).toHaveBeenCalledOnce();
-    expect(playbackPaused(params.audioEngine)).toBe(false);
   });
 
   describe('for a 3D view that cannot draw', () => {
@@ -1644,8 +1293,6 @@ describe('useSimulationWiring modal hold', () => {
       off,
       releaseGraphicsFirst,
     }) => {
-      const pause = vi.spyOn(params.audioEngine, 'pausePlayback');
-      const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
       const view = renderComposable();
       const { result, engine, set } = view;
       advanceFrame(600);
@@ -1653,7 +1300,6 @@ describe('useSimulationWiring modal hold', () => {
 
       nowMs = 900;
       set({ graphicsHeld: true });
-      expect(pause).toHaveBeenCalledOnce();
       nowMs = 1000;
       on(view);
       advanceFrame(3000);
@@ -1664,7 +1310,6 @@ describe('useSimulationWiring modal hold', () => {
       else off(view);
       advanceFrame(10_000);
       expect(engine.getState().currentTick).toBe(1);
-      expect(resume).not.toHaveBeenCalled();
 
       // The tick still has the 300 ms it had when the view went.
       nowMs = 20_000;
@@ -1674,8 +1319,6 @@ describe('useSimulationWiring modal hold', () => {
       expect(engine.getState().currentTick).toBe(1);
       advanceFrame(20_300);
       expect(engine.getState().currentTick).toBe(2);
-      expect(pause).toHaveBeenCalledOnce();
-      expect(resume).toHaveBeenCalledOnce();
       expect(frameTimeline(result)).toEqual([
         [0, undefined],
         [600, undefined],
@@ -1683,14 +1326,12 @@ describe('useSimulationWiring modal hold', () => {
       ]);
     });
 
-    it('holds replay playback and its audio, through an overlapping modal, without changing playback intent', () => {
+    it('holds replay playback, through an overlapping modal, without changing playback intent', () => {
       const { result, rerender } = renderHook(useSimulationWiring, { initialProps: params });
       act(() => result.current.fastForwardTicks(3));
       act(() => result.current.replay.controlProps.onEnterReplay());
       act(() => result.current.replay.controlProps.onPlayPause());
       advanceFrame(300);
-      const pause = vi.spyOn(params.audioEngine, 'pausePlayback');
-      const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
 
       rerender({ ...params, graphicsHeld: true });
       advanceFrame(600);
@@ -1700,12 +1341,9 @@ describe('useSimulationWiring modal hold', () => {
 
       expect(result.current.replay.replayFrameStore.getSnapshot().playheadMs).toBe(300);
       expect(result.current.replay.controlProps.isPlaying).toBe(true);
-      expect(pause).toHaveBeenCalledOnce();
-      expect(resume).not.toHaveBeenCalled();
       rerender(params);
       advanceFrame(1200);
       expect(result.current.replay.replayFrameStore.getSnapshot().playheadMs).toBe(600);
-      expect(resume).toHaveBeenCalledOnce();
     });
 
     it('refuses practice from the replay until the view is back', () => {
@@ -1727,29 +1365,6 @@ describe('useSimulationWiring modal hold', () => {
       expect(result.current.replay.replayPractice.practiceUnavailableReason).not.toBe(reason);
     });
 
-    it('re-applies the hold to a fight reset under it, and starts the new run once the view is back', () => {
-      const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
-      const { result, rerender, engine } = renderWithYama();
-      advanceFrame(600);
-      rerender({ ...params, graphicsHeld: true });
-      expect(playbackPaused(params.audioEngine)).toBe(true);
-
-      nowMs = 1000;
-      act(() => result.current.handleReset());
-      expect(playbackPaused(params.audioEngine)).toBe(true);
-      advanceFrame(5000);
-      expect(engine.getState().currentTick).toBe(0);
-
-      nowMs = 10_000;
-      rerender(params);
-      expect(resume).toHaveBeenCalledOnce();
-      expect(playbackPaused(params.audioEngine)).toBe(false);
-      advanceFrame(10_599);
-      expect(engine.getState().currentTick).toBe(0);
-      advanceFrame(10_600);
-      expect(engine.getState().currentTick).toBe(1);
-    });
-
     it('still runs a tutorial setup seek while graphics are held, and keeps automatic ticks held after it', () => {
       const { result, engine } = renderWithYama({ graphicsHeld: true });
       act(() => result.current.fastForwardTicks(5));
@@ -1758,81 +1373,6 @@ describe('useSimulationWiring modal hold', () => {
       advanceFrame(600);
       advanceFrame(5000);
       expect(engine.getState().currentTick).toBe(5);
-    });
-  });
-
-  describe('through the app’s focus muting', () => {
-    let audio: UseAudioManagerReturn | undefined;
-
-    afterEach(() => {
-      // The app's audio engine is a module singleton: leave it as the next test expects it.
-      audio?.eventAudioPlayerRef.current.reset();
-      audio?.audioEngine.stopAll();
-      audio?.audioEngine.setFocusSuspended(false);
-      audio = undefined;
-    });
-
-    function renderWithFocusMuting(overrides: Partial<WiringParams>) {
-      params = { ...params, ...overrides };
-      const view = renderHook(
-        (props: WiringParams) => {
-          const manager = useAudioManager({
-            areaVolume: 1,
-            masterVolume: 1,
-            sfxVolume: 1,
-            muteWhenUnfocused: true,
-            tickAudioMetronomeEnabled: false,
-            tickAudioMetronomeTock: false,
-            tickAudioMetronomeVolume: 1,
-          });
-          audio = manager;
-          return useSimulationWiring({
-            ...props,
-            audioEngine: manager.audioEngine,
-            eventAudioPlayerRef: manager.eventAudioPlayerRef,
-            frameSoundTrackerRef: manager.frameSoundTrackerRef,
-          });
-        },
-        { initialProps: params },
-      );
-      if (!audio) expect.fail('useAudioManager did not render');
-      return { ...view, audioEngine: audio.audioEngine };
-    }
-
-    it.each(
-      [false, true].flatMap((pauseWhenUnfocused) =>
-        [true, false].map((releaseFocusFirst) => ({ pauseWhenUnfocused, releaseFocusFirst })),
-      ),
-    )('keeps the modal’s audio hold through a focus mute (pause when unfocused: $pauseWhenUnfocused, focus released first: $releaseFocusFirst)', ({
-      pauseWhenUnfocused,
-      releaseFocusFirst,
-    }) => {
-      const { result, rerender, audioEngine } = renderWithFocusMuting({ pauseWhenUnfocused });
-      advanceFrame(600);
-      expect(result.current.simulationState.currentTick).toBe(1);
-      rerender({ ...params, modalPaused: true });
-      expect(playbackPaused(audioEngine)).toBe(true);
-
-      changeFocus(false);
-      expect(audioEngine.isFocusSuspended()).toBe(true);
-      expect(playbackPaused(audioEngine)).toBe(true);
-
-      if (releaseFocusFirst) {
-        changeFocus(true);
-        expect(audioEngine.isFocusSuspended()).toBe(false);
-        // Still under the modal: nothing may play yet.
-        expect(playbackPaused(audioEngine)).toBe(true);
-        rerender(params);
-      } else {
-        rerender(params);
-        // Released by the modal; still held only if the simulator pauses while unfocused.
-        expect(playbackPaused(audioEngine)).toBe(pauseWhenUnfocused);
-        changeFocus(true);
-      }
-      expect(playbackPaused(audioEngine)).toBe(false);
-      expect(audioEngine.isFocusSuspended()).toBe(false);
-      advanceFrame(5000);
-      expect(result.current.simulationState.currentTick).toBeGreaterThan(1);
     });
   });
 });
@@ -1865,8 +1405,6 @@ describe('useSimulationWiring late ticks', () => {
       activeMechanicsConfig: { ...DEFAULT_MECHANICS_CONFIG, infiniteHealth: true },
     });
   });
-
-  afterEach(() => params.audioEngine.dispose());
 
   function advanceFrame(timeMs: number): void {
     nowMs = timeMs;
@@ -2654,7 +2192,6 @@ describe('useSimulationWiring start-of-fight countdown', () => {
   });
 
   afterEach(() => {
-    params.audioEngine.dispose();
     resetPageActivityForTests();
   });
 
@@ -2738,14 +2275,12 @@ describe('useSimulationWiring start-of-fight countdown', () => {
     const engine = result.current.engine;
     advanceFrame(300);
     const recording = result.current.replay.exportReplayData();
-    const pause = vi.spyOn(params.audioEngine, 'pausePlayback');
     act(() => result.current.replay.replayPractice.onClearStart());
     expect(result.current.engine).toBe(engine);
     expect(result.current.replay.replayPractice.startTick).toBeNull();
     expect(result.current.replay.replayPractice.message).toBeNull();
     expect(result.current.replay.replayMode).toBe(false);
     expect(result.current.replay.exportReplayData()).toEqual(recording);
-    expect(pause).not.toHaveBeenCalled();
     advanceFrame(599);
     expect(result.current.simulationState.currentTick).toBe(8);
     advanceFrame(600);
@@ -2942,48 +2477,24 @@ describe('useSimulationWiring start-of-fight countdown', () => {
     expect(result.current.simulationState.currentTick).toBe(1);
   });
 
-  it('balances audio and the original live tick schedule after failed reconstruction', () => {
+  it('balances the original live tick schedule after failed reconstruction', () => {
     const view = renderInFight({ fightStartCountdownTicks: null });
     const { result } = view;
     recordPracticeAttempt(view, 2, 12);
     const engine = result.current.engine;
-    const pause = vi.spyOn(params.audioEngine, 'pausePlayback');
-    const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
     vi.spyOn(engineFactory, 'reconstructReplayPrefix').mockImplementation(() => {
       throw new Error('failed rebuild');
     });
     advanceFrame(300);
     act(() => result.current.replay.replayPractice.onRetry());
-    expect(pause).toHaveBeenCalledOnce();
     advanceFrame(316);
     advanceFrame(332);
     expect(result.current.engine).toBe(engine);
     expect(result.current.simulationState.currentTick).toBe(12);
-    expect(resume).toHaveBeenCalledOnce();
     advanceFrame(631);
     expect(result.current.simulationState.currentTick).toBe(12);
     advanceFrame(632);
     expect(result.current.simulationState.currentTick).toBe(13);
-  });
-
-  it('leaves manual stepping audio untouched when restoration fails', () => {
-    const view = renderInFight({ autoAdvance: false });
-    const { result } = view;
-    recordPracticeAttempt(view, 2, 12);
-    const engine = result.current.engine;
-    const pause = vi.spyOn(params.audioEngine, 'pausePlayback');
-    const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
-    vi.spyOn(engineFactory, 'reconstructReplayPrefix').mockImplementation(() => {
-      throw new Error('failed rebuild');
-    });
-    act(() => result.current.replay.replayPractice.onRetry());
-    advanceFrame(100);
-    advanceFrame(116);
-    advanceFrame(5000);
-    expect(result.current.engine).toBe(engine);
-    expect(result.current.simulationState.currentTick).toBe(12);
-    expect(pause).not.toHaveBeenCalled();
-    expect(resume).not.toHaveBeenCalled();
   });
 
   it.each(['modal', 'manual'] as const)('keeps a %s hold when a queued live restore is canceled', (hold) => {
@@ -2991,8 +2502,6 @@ describe('useSimulationWiring start-of-fight countdown', () => {
     const { result, rerender } = view;
     recordPracticeAttempt(view, 2, 12);
     const engine = result.current.engine;
-    const pause = vi.spyOn(params.audioEngine, 'pausePlayback');
-    const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
     const reconstruct = vi.spyOn(engineFactory, 'reconstructReplayPrefix');
     act(() => result.current.replay.replayPractice.onRetry());
     rerender({
@@ -3005,17 +2514,14 @@ describe('useSimulationWiring start-of-fight countdown', () => {
     expect(reconstruct).not.toHaveBeenCalled();
     expect(result.current.engine).toBe(engine);
     expect(result.current.replay.replayPractice.busy).toBe(false);
-    expect(pause).toHaveBeenCalledOnce();
-    expect(resume).not.toHaveBeenCalled();
     advanceFrame(2000);
     expect(result.current.simulationState.currentTick).toBe(12);
     rerender(params);
-    expect(resume).toHaveBeenCalledOnce();
     advanceFrame(2600);
     expect(result.current.simulationState.currentTick).toBe(13);
   });
 
-  it('keeps failed replay restoration paused rather than resuming live audio', () => {
+  it('keeps failed replay restoration paused', () => {
     const { result, engine } = renderInFight({ fightStartCountdownTicks: null });
     act(() => result.current.fastForwardTicks(12));
     act(() => result.current.replay.controlProps.onEnterReplay());
@@ -3024,8 +2530,6 @@ describe('useSimulationWiring start-of-fight countdown', () => {
     vi.spyOn(engineFactory, 'reconstructReplayPrefix').mockImplementation(() => {
       throw new Error('failed rebuild');
     });
-    const pause = vi.spyOn(params.audioEngine, 'pausePlayback');
-    const resume = vi.spyOn(params.audioEngine, 'resumePlayback');
     act(() => {
       void result.current.replay.controlProps.onTakeOver();
     });
@@ -3034,8 +2538,6 @@ describe('useSimulationWiring start-of-fight countdown', () => {
     expect(result.current.engine).toBe(engine);
     expect(result.current.replay.replayMode).toBe(true);
     expect(result.current.replay.controlProps.isPlaying).toBe(false);
-    expect(pause).toHaveBeenCalledOnce();
-    expect(resume).not.toHaveBeenCalled();
   });
 
   it('preserves a manual pause made while a restore is queued, then clears the point on an engine replacement', () => {
@@ -3365,15 +2867,6 @@ describe('useSimulationWiring start-of-fight countdown', () => {
     advanceFrame(22_400);
     expect(engine.getState().currentTick).toBe(2);
     expect(recording(result).frames.map((frame) => frame.startMs)).toEqual([0, 1, 601]);
-  });
-
-  it('leaves live audio alone under a modal while the fight is still counting down', () => {
-    const pause = vi.spyOn(params.audioEngine, 'pausePlayback');
-    const { result, rerender } = renderInFight();
-    nowMs = 1000;
-    act(() => result.current.handleReset());
-    rerender({ ...params, modalPaused: true });
-    expect(pause).not.toHaveBeenCalled();
   });
 
   it.each([0, 100])('gives inputs made during the countdown to the first tick with %i ms lag', (inputLagMs) => {
@@ -4667,7 +4160,6 @@ describe('useSimulationWiring', () => {
     expect(
       result.current.inputPresentation.specialAttackActive ?? result.current.simulationState.pendingSpecialAttackActive,
     ).toBe(false);
-    params.audioEngine.dispose();
   });
 
   it('shows a sent walk destination to the renderer without re-rendering', () => {
@@ -4696,7 +4188,6 @@ describe('useSimulationWiring', () => {
     expect(renders).toBe(rendersBefore);
     expect(getTargetTile()).toEqual([32, 37]);
     expect(result.current.inputPresentation.getTargetTile).toBe(getTargetTile);
-    params.audioEngine.dispose();
   });
 
   it('records and dispatches Guzzle instead of the default rock-cake action', () => {
@@ -4715,7 +4206,6 @@ describe('useSimulationWiring', () => {
       inventoryIndex: 0,
       option: 'guzzle',
     });
-    params.audioEngine.dispose();
   });
 
   it('captures DPS once per run opening and recorded tick, not per render or state read', () => {
@@ -4838,7 +4328,6 @@ describe('useSimulationWiring practice restarts', () => {
     expect(engine.getState().playerPosition).toEqual([30, 36]);
     expect(result.current.targetTile).toEqual([30, 36]);
     expect(result.current.replay.exportReplayData().runConfig?.bootstrap?.startPosition).toEqual([30, 36]);
-    params.audioEngine.dispose();
   });
 
   /** An Inferno run on the player's saved start wave, at tick 11 with the player moved to `tile`. */
@@ -4865,7 +4354,7 @@ describe('useSimulationWiring practice restarts', () => {
   }
 
   itWithArena('restarts the fight on the tile the player stands on, at the saved start wave', () => {
-    const { result, engine, params } = infernoRunStandingOn('30', [30, 36]);
+    const { result, engine } = infernoRunStandingOn('30', [30, 36]);
     act(() => result.current.handleReset());
     expect(engine.currentTick).toBe(0);
     expect((engine.getEncounterSnapshot() as InfernoSnapshot).state).toMatchObject({ wave: 30, startWave: 30 });
@@ -4876,7 +4365,6 @@ describe('useSimulationWiring practice restarts', () => {
     // And again from there.
     act(() => result.current.handleReset());
     expect(engine.getState().playerPosition).toEqual([30, 36]);
-    params.audioEngine.dispose();
   });
 
   describe('Ctrl+R without a practice start', () => {
@@ -4924,7 +4412,6 @@ describe('useSimulationWiring practice restarts', () => {
         // The whole-fight restart stays the Restart fight button's.
         act(() => run.result.current.handleReset());
         expect(state(run)).toMatchObject({ wave: 30, startWave: 30 });
-        run.params.audioEngine.dispose();
       },
     );
 
@@ -4955,7 +4442,6 @@ describe('useSimulationWiring practice restarts', () => {
       expect(state(run)).toMatchObject({ wave: 6, startSpawnLayout: '', pinnedWave: 6 });
       expect(run.engine.getState().playerPosition).toEqual([30, 36]);
       expect(listedSecondary(run, saved)).toEqual(['Random Spawns']);
-      run.params.audioEngine.dispose();
     });
 
     itWithArena(
@@ -4991,7 +4477,6 @@ describe('useSimulationWiring practice restarts', () => {
         act(() => run.result.current.handleReset());
         expect(state(run)).toMatchObject({ wave: 6, startSpawnLayout: '6:-b-------' });
         expect(listedSecondary(run, edited)).toEqual(['Random Spawns']);
-        run.params.audioEngine.dispose();
       },
     );
 
@@ -5063,7 +4548,6 @@ describe('useSimulationWiring practice restarts', () => {
         expect(pinOf()).toBe(30);
         act(() => result.current.handleReset());
         expect(restarted()).toMatchObject({ pin: undefined, snapshotPin: undefined });
-        params.audioEngine.dispose();
       },
     );
 
@@ -5077,7 +4561,6 @@ describe('useSimulationWiring practice restarts', () => {
       expect(result.current.encounterSession).toBeNull();
       act(() => result.current.replay.replayPractice.onRetry());
       expect(engine.currentTick).toBe(0);
-      params.audioEngine.dispose();
     });
   });
 
@@ -5117,16 +4600,14 @@ describe('useSimulationWiring practice restarts', () => {
       }
       // Fixed only when every spawn is placed.
       expect(seen.size).toBe(layout === '6:-b-l----b' ? 1 : 3);
-      run.params.audioEngine.dispose();
     });
   });
 
   itWithArena('restarts a wave-1 setup on the landing tile it falls to', () => {
-    const { result, engine, params } = infernoRunStandingOn('1', [30, 36]);
+    const { result, engine } = infernoRunStandingOn('1', [30, 36]);
     act(() => result.current.handleReset());
     expect(engine.getState().playerPosition).toEqual([30, 32]);
     expect(result.current.replay.exportReplayData().runConfig?.bootstrap?.startPosition).toEqual([30, 32]);
-    params.audioEngine.dispose();
   });
 
   it('leaves other encounters’ restarts on their own start', () => {
@@ -5143,7 +4624,6 @@ describe('useSimulationWiring practice restarts', () => {
     expect(engine.planRestartStart()).toBeNull();
     act(() => result.current.handleReset());
     expect(engine.getState().playerPosition).toEqual(opening);
-    params.audioEngine.dispose();
   });
 
   it('restarts the current wave for that run only: the saved start wave keeps driving full restarts', () => {
@@ -5212,7 +4692,6 @@ describe('useSimulationWiring practice restarts', () => {
     expect(wave()).toMatchObject({ wave: 62, startWave: 62 });
     expect(engine.getMechanicsConfig().infernoStartWave).toBe('62');
     expect(recordedStartWave()).toBe('62');
-    params.audioEngine.dispose();
   });
 });
 
@@ -5321,11 +4800,10 @@ describe('useSimulationWiring restarts keep worn equipment', () => {
     if (!rebuilt) throw new Error('reconstruction refused');
     expect(rebuilt.getState().playerEquipment).toEqual(kept.equipment);
     expect(diffResumableState(engine.getState(), rebuilt.getState())).toEqual([]);
-    params.audioEngine.dispose();
   });
 
   it('keeps an item taken off and dropped unworn, back in the inventory, with the floor cleared', () => {
-    const { engine, result, params } = infernoRun('30');
+    const { engine, result } = infernoRun('30');
     act(() => result.current.handleUnequipSlot('head'));
     act(() => result.current.fastForwardTicks(engine.currentTick + 1));
     const helmSlot = engine.getState().inventory.findIndex((item) => item?.id === HELM);
@@ -5338,11 +4816,10 @@ describe('useSimulationWiring restarts keep worn equipment', () => {
     expect(engine.getState().groundItems).toEqual([]);
     expect(loadoutOf(engine).equipment).toEqual({ weapon: WHIP, shield: DEFENDER });
     expect(loadoutOf(engine).inventory.slice(0, 3)).toEqual([{ id: BOW }, { id: BREW }, { id: HELM }]);
-    params.audioEngine.dispose();
   });
 
   it('starts from an edited loadout as it is, carrying nothing', () => {
-    const { engine, result, params, editLoadout } = infernoRun('30');
+    const { engine, result, editLoadout } = infernoRun('30');
     engine.setEquipment({ head: HELM, weapon: BOW });
     const edited = { equipment: { weapon: WHIP }, inventory: createEmptyInventory() };
     editLoadout(edited);
@@ -5354,25 +4831,22 @@ describe('useSimulationWiring restarts keep worn equipment', () => {
     act(() => result.current.handleReset());
     expect(loadoutOf(engine).equipment).toEqual({});
     expect(loadoutOf(engine).inventory[0]).toEqual({ id: WHIP });
-    params.audioEngine.dispose();
   });
 
   it('leaves wave 69 restarts on the configured loadout', () => {
-    const { engine, result, params } = infernoRun('69');
+    const { engine, result } = infernoRun('69');
     engine.setEquipment({ head: HELM, weapon: BOW });
     act(() => result.current.handleReset());
     expect(loadoutOf(engine)).toEqual(configured);
-    params.audioEngine.dispose();
   });
 
   it('leaves encounters without countdown movement on the configured loadout', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const engine = new SimulationEngine({ encounter: new YamaEncounter(undefined, 1234), enableIntro: false });
-    const { result, params } = runWith(engine, 'yama_p3', DEFAULT_MECHANICS_CONFIG);
+    const { result } = runWith(engine, 'yama_p3', DEFAULT_MECHANICS_CONFIG);
     engine.setEquipment({ head: HELM, weapon: BOW });
     act(() => result.current.handleReset());
     expect(loadoutOf(engine)).toEqual(configured);
-    params.audioEngine.dispose();
   });
 });
 
@@ -5387,7 +4861,6 @@ describe('useSimulationWiring restored practice on the real clock', () => {
   });
   afterEach(() => {
     actEnvironment.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
-    params?.audioEngine.dispose();
     resetPageActivityForTests();
   });
 
@@ -5460,7 +4933,6 @@ describe('Practice Restart across the Colosseum default modifier tiers', () => {
   const KIND = 'sol_heredit';
   let nowMs: number;
   let frames: Map<number, FrameRequestCallback>;
-  let audio: AudioEngine | null = null;
   let arena: ReturnType<typeof getArenaConfig>;
   let allowUnbounded: boolean;
 
@@ -5484,8 +4956,6 @@ describe('Practice Restart across the Colosseum default modifier tiers', () => {
   });
 
   afterEach(() => {
-    audio?.dispose();
-    audio = null;
     setArenaConfig(arena, allowUnbounded);
     resetPageActivityForTests();
   });
@@ -5507,7 +4977,6 @@ describe('Practice Restart across the Colosseum default modifier tiers', () => {
       rendererType: 'none',
       fightStartCountdownTicks: 3,
     });
-    audio = params.audioEngine;
     const startRun = vi.spyOn(ReplayRecorder.prototype, 'startRun');
     const view = renderHook(() => {
       const [mechanicsConfigPerEncounter, setMechanics] = useState<Record<string, Partial<MechanicsConfig>>>({

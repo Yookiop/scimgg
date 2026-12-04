@@ -1,8 +1,8 @@
 import type { TickEvents } from '../../core/events/TickEvents';
-import { DUKE_AUDIO_EVENT } from '../../types/duke';
+import { DUKE_CUE_EVENT } from '../../types/duke';
 import type { Coordinate } from '../../types/simulation';
 
-export type DukeAudioCue =
+export type DukeCue =
   | 'feed'
   | 'wake'
   | 'slamWindup'
@@ -22,6 +22,6 @@ export type DukeAudioCue =
   | 'dukeHit'
   | 'defeat';
 
-export function emitDukeAudio(tickEvents: TickEvents, cue: DukeAudioCue, position?: Coordinate): void {
-  tickEvents.emit({ type: DUKE_AUDIO_EVENT, cue, ...(position ? { position } : {}) });
+export function emitDukeCue(tickEvents: TickEvents, cue: DukeCue, position?: Coordinate): void {
+  tickEvents.emit({ type: DUKE_CUE_EVENT, cue, ...(position ? { position } : {}) });
 }

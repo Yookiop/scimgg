@@ -3838,7 +3838,7 @@ describe('SimulationEngine', () => {
       expect(eng.getAttackTarget()).toBe(YAMA_ACTOR_ID);
     });
 
-    it('emits item_equipped with helmet equipSound for head slot equip', () => {
+    it('emits item_equipped for a head slot equip', () => {
       const eng = makeEngineWithAttackTarget();
       eng.setInventory(makeInventory([50001]));
 
@@ -3851,11 +3851,10 @@ describe('SimulationEngine', () => {
         type: 'item_equipped',
         slot: 'head',
         itemId: 50001,
-        equipSound: 'helmet',
       });
     });
 
-    it('emits item_equipped with staff equipSound for staff weapon equip', () => {
+    it('emits item_equipped for a staff weapon equip', () => {
       const eng = makeEngineWithAttackTarget();
       eng.setInventory(makeInventory([29594]));
 
@@ -3868,7 +3867,6 @@ describe('SimulationEngine', () => {
         type: 'item_equipped',
         slot: 'weapon',
         itemId: 29594,
-        equipSound: 'staff',
       });
     });
 

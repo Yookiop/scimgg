@@ -1,7 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AudioEngine } from '../../audio/AudioEngine';
-import { coreAudioRules } from '../../audio/coreAudioRules';
-import { EventAudioPlayer } from '../../audio/EventAudioPlayer';
 import { getMonsterFormulaStats } from '../../data/monsterData';
 import { RUNE } from '../../data/spellRunes';
 import { LobbyEncounter } from '../../encounters/lobby/LobbyEncounter';
@@ -2057,21 +2054,6 @@ describe('SimulationEngine boost prayer conflicts', () => {
       { from: PrayerType.BurstOfStrength, to: null },
       { from: PrayerType.ClarityOfThought, to: null },
     ]);
-  });
-
-  it('plays only the Chivalry activation sound for that click', () => {
-    const engine = engineWithSingleStats();
-    engine.queueBoostPrayer(PrayerType.Chivalry);
-    tick(engine);
-    const audio = { play: vi.fn() };
-
-    new EventAudioPlayer(audio as unknown as AudioEngine, coreAudioRules).onEvents(
-      [...engine.getLastTickEvents()],
-      engine.getState().playerPosition,
-    );
-
-    // 3826 is Chivalry's activation sound; the shared deactivation sound never plays.
-    expect(audio.play.mock.calls.map(([soundId]) => soundId)).toEqual([3826]);
   });
 
   it('lets Sharp Eye turn the offence rows off but leave Thick Skin burning', () => {

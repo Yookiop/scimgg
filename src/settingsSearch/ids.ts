@@ -42,27 +42,3 @@ export const GAMEPANEL_KEYBINDS_ID = 'gamepanel.keybinds';
 export const GAMEPANEL_KEYBINDS_CAMERA_ID = 'gamepanel.keybinds.camera';
 /** The same editor on its Plugins group. */
 export const GAMEPANEL_KEYBINDS_PLUGINS_ID = 'gamepanel.keybinds.plugins';
-
-/** The game panel's Audio page (wrench tab → Audio), revealed like the keybind editor. */
-export const GAMEPANEL_AUDIO_ID = 'gamepanel.audio';
-
-/** `gamePanelAudioSearchId('Sound Effects')` → `'gamepanel.audio.sound-effects'`: one control on the Audio page. */
-function gamePanelAudioSearchId(label: string): string {
-  return `${GAMEPANEL_AUDIO_ID}.${slugify(label)}`;
-}
-
-/** The Audio page's controls, by their visible labels. */
-export const GAMEPANEL_AUDIO_LABELS = {
-  masterVolume: 'Master Volume',
-  muteWhenUnfocused: 'Mute when unfocused',
-  sfxVolume: 'Sound Effects',
-  areaVolume: 'Area Sounds',
-} as const;
-
-/** The Audio page's control ids: `gamepanel.audio.master-volume`, `.mute-when-unfocused`, `.sound-effects`, `.area-sounds`. */
-export const GAMEPANEL_AUDIO_IDS = {
-  masterVolume: gamePanelAudioSearchId(GAMEPANEL_AUDIO_LABELS.masterVolume),
-  muteWhenUnfocused: gamePanelAudioSearchId(GAMEPANEL_AUDIO_LABELS.muteWhenUnfocused),
-  sfxVolume: gamePanelAudioSearchId(GAMEPANEL_AUDIO_LABELS.sfxVolume),
-  areaVolume: gamePanelAudioSearchId(GAMEPANEL_AUDIO_LABELS.areaVolume),
-} as const;

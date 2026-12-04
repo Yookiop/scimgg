@@ -73,7 +73,7 @@ import { Dat2SeqFrameLoader } from '../src/rs/model/seq/SeqFrameLoader';
 import { IndexSkeletalSeqLoader } from '../src/rs/model/skeletal/SkeletalSeqLoader';
 import { SpriteLoader } from '../src/rs/sprite/SpriteLoader';
 import { SpriteTextureLoader } from '../src/rs/texture/SpriteTextureLoader';
-import { APP_CONFIG_ARCHIVES, collectCacheRoots, MIRROR_INDICES, SOUND_EFFECT_INDEX } from './cacheRoots';
+import { APP_CONFIG_ARCHIVES, APP_INDICES, collectCacheRoots } from './cacheRoots';
 import { computeTraceSpecHash, discoverCacheUsage, parseMapSquare } from './discoverCacheUsage';
 import { COMPRESSION_NAMES, gzipBzip2Container } from './gzipCacheContainers';
 
@@ -93,7 +93,7 @@ const SPRITES_INDEX = 8;
 const TEXTURES_INDEX = 9;
 const ANIM_KEY_FRAMES_INDEX = 22;
 
-const INDICES_TO_LOAD = [...MIRROR_INDICES];
+const INDICES_TO_LOAD = [...APP_INDICES];
 
 // Archive ids inside CONFIG_INDEX that the trace constructs loaders from.
 const UNDERLAY_ARCHIVE = 1;
@@ -320,7 +320,7 @@ async function traceScenarios(store: MemoryStore, revision: number, xteas: Map<n
   console.log(
     `[trim-cache] Roots (registries + src literals): ${roots.npcs.size} npcs, ${roots.spotAnims.size} spotanims, ` +
       `${roots.seqs.size} seqs, ${roots.wornItems.size} worn items, ${roots.droppedItems.size} droppable items, ` +
-      `${roots.locs.size} locs, ${roots.sprites.size} sprites, ${roots.soundEffects.size} sound effects, ` +
+      `${roots.locs.size} locs, ${roots.sprites.size} sprites, ` +
       `${roots.mapSquares.size} map squares`,
   );
 
@@ -401,12 +401,6 @@ async function traceScenarios(store: MemoryStore, revision: number, xteas: Map<n
   }
   for (const spriteId of roots.sprites.keys()) {
     safe(() => SpriteLoader.loadIntoIndexedSprite(spritesIndex, spriteId));
-  }
-
-  console.log(`[trim-cache] Tracing ${roots.soundEffects.size} sound effect(s)...`);
-  const soundEffectIndex = cacheSystem.getIndex(SOUND_EFFECT_INDEX);
-  for (const soundId of roots.soundEffects.keys()) {
-    safe(() => soundEffectIndex.getFile(soundId, 0));
   }
 
   console.log('[trim-cache] Tracing default identkits...');

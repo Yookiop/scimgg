@@ -1,4 +1,3 @@
-import type { ActorFrameState } from '../../audio/FrameSoundTracker';
 import type { LocMesh, LocMeshData } from '../../rs/config/loctype/LocModelLoader';
 import type { LocModelType } from '../../rs/config/loctype/LocModelType';
 import { resolveLocTransform } from '../../rs/config/loctype/LocType';
@@ -148,8 +147,6 @@ export class SceneObjectRenderer {
   private syncs = 0;
   /** Set by {@link resetTimeline}; re-anchors animation phase on the next sync. */
   private reanchorOnNextSync = false;
-  /** The interpolated tick of the last {@link render}, for {@link getFrameStates}. */
-  private lastRenderedTick: number | null = null;
 
   constructor(private readonly locModelLoader: SceneObjectLocModelLoader) {}
 
@@ -272,7 +269,6 @@ export class SceneObjectRenderer {
     interpolatedTick: number,
     hiddenLocIds: ReadonlySet<number> = NO_LOC_IDS,
   ): void {
-    this.lastRenderedTick = interpolatedTick;
     this.objects.forEach((object, id) => {
       if (!isLifecycleActive(object.spec, currentTick)) {
         this.objects.delete(id);
@@ -301,30 +297,6 @@ export class SceneObjectRenderer {
     });
   }
 
-  /**
-   * The frame each object running one of `seqIds` showed in the last render, for `FrameSoundTracker`.
-   * Only sequences with frame sounds. Each sounds from where its model is placed, its footprint's
-   * center in world tile coordinates, as an NPC's and the listener's centers are.
-   */
-  getFrameStates(seqIds: ReadonlySet<number>): ActorFrameState[] {
-    const states: ActorFrameState[] = [];
-    const tick = this.lastRenderedTick;
-    if (tick === null || seqIds.size === 0) return states;
-    this.objects.forEach((object, id) => {
-      const placement = object.frameCommands[0]?.[0]?.modelMatrix;
-      if (!placement || !object.seqType?.frameSounds?.size || !seqIds.has(object.seqType.id)) return;
-      states.push({
-        actorId: `scene-object:${id}`,
-        seqId: object.seqType.id,
-        currentFrame: resolveFrameIndex(object, tick),
-        seqType: object.seqType,
-        position: [placement[12] as number, placement[13] as number],
-      });
-    });
-    return states;
-  }
-
-  /** The tiles each synced object of one of `locIds` stands on, footprint turned with it. */
   getLocFootprints(locIds: ReadonlySet<number>): SceneObjectLocFootprint[] {
     const footprints: SceneObjectLocFootprint[] = [];
     this.objects.forEach(({ spec }) => {

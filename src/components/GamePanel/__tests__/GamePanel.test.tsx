@@ -1826,7 +1826,7 @@ describe('GamePanel under a replayed panel arrangement', () => {
       quickPrayerSetupOpen: false,
       autocastPickerStyleIndex: null,
       equipmentView: 'equipment',
-      settingsSubTab: 'audio',
+      settingsSubTab: 'keybinds',
       prayerFilterViewOpen: false,
       spellFilterViewOpen: false,
       modernPanelOpen: true,

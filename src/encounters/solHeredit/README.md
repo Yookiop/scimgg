@@ -70,7 +70,6 @@ These are practice aids, not modeled game behavior.
 | [`src/npcs/colosseum/`](../../npcs/colosseum/) | Sol (`sol.ts`), his attack scheduler and special selection (`attackScheduler.ts`), tile sets and aim (`solAttacks.ts`), grapple, beam crystals, the Fremennik warband, and their constants |
 | [`../colosseum/modifiers/`](../colosseum/modifiers/) | the shared Colosseum modifiers: rules (Doom, Blasphemy, Frailty, Myopia), Bees, Totemic, Solarflare and its route runner, Volatility |
 | `src/core` | shared behavior: `pursuePlayer` routing, `npcStickyPursuit.ts` (warband), `combat/npcRegeneration.ts` |
-| `src/audio/solHereditAudioRules.ts` | sand, beam warning and beam impact sounds |
 | `src/render/scene/ColosseumSceneCompositor.ts` | Sol-specific graphic styles, batching and tile overlays, the render-only seated Sol and the arrival's cutscene frame; shared cue playback is in `EncounterCuePlayer` |
 
 Telegraph geometry, asset identities and sampled timings are capture-backed. Per-tile variants, pool
@@ -80,9 +79,7 @@ Sol's eager-prayer failure emits a chat message; the Solarflare prayer drop does
 
 The modifier icons (`public/assets/encounters/modifier-*.png`) are not committed: `npm run setup`
 draws each from one cache sprite, as listed in
-[`scripts/assets/sprite-manifest.json`](../../../scripts/assets/sprite-manifest.json). The warbander
-and totem clip sounds are rendered from cache sound data by the
-[runtime synth](../../../docs/architecture/audio-synth.md). Sol's arena entrance plays only after wave 11
+[`scripts/assets/sprite-manifest.json`](../../../scripts/assets/sprite-manifest.json). Sol's arena entrance plays only after wave 11
 ([facts §1.4](../../../docs/encounters/fortis-colosseum-facts-spec.md#14-hand-off-to-wave-12)): the
 seated Sol (12827, render-only, on his throne through the waves) jumps (`10876`) at wave 12's start,
 the screen fades out and the camera turns north, and Sol lands (`10877` with spotanim 2666) at C as it
@@ -97,7 +94,7 @@ render-only, and the clickbox and overlays follow the drawn model.
 ## Not simulated
 
 Varied crystal spawn tiles (each edge has one fixed spawn, including the first crystal's), the
-grapple's item strip on failure, and modifier audio. The modifiers' molten pools (Volatility III,
+grapple's item strip on failure. The modifiers' molten pools (Volatility III,
 Reentry) are run state in `colosseum/modifiers/moltenPools.ts`, carried from the waves into his fight.
 
 ## Fortis Colosseum waves 1–11

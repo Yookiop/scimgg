@@ -3,8 +3,6 @@
 import { act, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  GAMEPANEL_AUDIO_ID,
-  GAMEPANEL_AUDIO_IDS,
   GAMEPANEL_KEYBINDS_CAMERA_ID,
   GAMEPANEL_KEYBINDS_ID,
   KEYBOARD_SHORTCUTS_REFERENCE_ID,
@@ -113,24 +111,12 @@ describe('local reveal flashes', () => {
 });
 
 describe('reveal availability', () => {
-  it('names the Audio page and its controls by their visible labels', () => {
-    expect(GAMEPANEL_AUDIO_ID).toBe('gamepanel.audio');
-    expect(GAMEPANEL_AUDIO_IDS).toEqual({
-      masterVolume: 'gamepanel.audio.master-volume',
-      muteWhenUnfocused: 'gamepanel.audio.mute-when-unfocused',
-      sfxVolume: 'gamepanel.audio.sound-effects',
-      areaVolume: 'gamepanel.audio.area-sounds',
-    });
-  });
-
-  it('knows the two game-panel ids and nothing else under that prefix', () => {
+  it('knows the game-panel ids and nothing else under that prefix', () => {
     expect(revealSurfaceOf(GAMEPANEL_KEYBINDS_ID)).toBe('gamepanel');
     expect(revealSurfaceOf(GAMEPANEL_KEYBINDS_CAMERA_ID)).toBe('gamepanel');
-    for (const id of [GAMEPANEL_AUDIO_ID, ...Object.values(GAMEPANEL_AUDIO_IDS)]) {
-      expect(revealSurfaceOf(id), id).toBe('gamepanel');
-    }
-    expect(revealSurfaceOf('gamepanel.audio.bass')).toBeNull();
-    expect(getRevealAvailability('gamepanel.audio.bass')).toEqual({ ok: false, reason: REVEAL_UNKNOWN_REASON });
+
+    expect(revealSurfaceOf('gamepanel.keybinds.bass')).toBeNull();
+    expect(getRevealAvailability('gamepanel.keybinds.bass')).toEqual({ ok: false, reason: REVEAL_UNKNOWN_REASON });
     expect(getRevealAvailability('nowhere')).toEqual({ ok: false, reason: REVEAL_UNKNOWN_REASON });
   });
 

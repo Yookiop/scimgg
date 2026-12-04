@@ -9,7 +9,6 @@
  * other per-encounter manifests do.
  */
 import type React from 'react';
-import type { PlayInterfaceSound } from '../audio/interfaceSounds';
 import type { InfoBoxData } from '../components/InfoBox/infoboxTypes';
 import type { LauncherGlyph } from '../components/launcher/launcherIcons';
 import type { EncounterCommand } from '../core/encounters/commands';
@@ -308,7 +307,6 @@ export function EncounterRunPrompt({
   mobileFrame,
   mobileMinimapHidden,
   sceneRect,
-  playSound,
 }: {
   readonly snapshot: EncounterSnapshot;
   /** The live run's identity (`useSimulationWiring.runAttempt`): a restart is a new attempt. */
@@ -321,8 +319,6 @@ export function EncounterRunPrompt({
   readonly mobileMinimapHidden?: boolean;
   /** A desktop's visible scene in window CSS pixels (Grid's), which a prompt centers on. */
   readonly sceneRect?: Rect | null;
-  /** The client's interface sounds for the prompt's own presses; live fights only, never a replay. */
-  readonly playSound?: PlayInterfaceSound;
 }): React.ReactNode {
   if (!isSolHereditSnapshot(snapshot)) return null;
   const run = colosseumRunState(snapshot.state);
@@ -340,7 +336,6 @@ export function EncounterRunPrompt({
         mobileLayout && mobileFrame ? intermissionSheetPlacement(mobileFrame, mobileMinimapHidden) : undefined
       }
       scenePlacement={!mobileLayout && sceneRect ? intermissionScenePlacement(sceneRect) : undefined}
-      playSound={playSound}
     />
   );
 }

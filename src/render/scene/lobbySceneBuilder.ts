@@ -1,4 +1,3 @@
-import type { EventAudioPlayer } from '../../audio';
 import type { CacheManager, LocWithType } from '../../cache/CacheManager';
 import type { OverlayTypeLoader, UnderlayTypeLoader } from '../../rs/config/flotype/FloTypeLoader';
 import type { LocModelLoader } from '../../rs/config/loctype/LocModelLoader';
@@ -19,13 +18,7 @@ export class LobbySceneBuilder implements CoreSceneBuilder {
   private readonly compositor = new LobbySceneCompositor(LOBBY_MAP_X, LOBBY_MAP_Y, LOBBY_LEVEL);
   private npcLoaded = false;
 
-  constructor(
-    private readonly cacheManager: CacheManager,
-    eventAudioPlayer?: EventAudioPlayer,
-  ) {
-    if (eventAudioPlayer) {
-      this.compositor.setEventAudioPlayer(eventAudioPlayer);
-    }
+  constructor(private readonly cacheManager: CacheManager) {
     this.compositor.setGroundItemLoaderSource(cacheManager);
   }
 
@@ -157,9 +150,6 @@ function buildLocTypeInfoLoader(locsWithTypes: LocWithType[]): LocTypeInfoLoader
   return (locId: number) => map.get(locId);
 }
 
-export function createLobbySceneBuilder(options: {
-  cacheManager: CacheManager;
-  eventAudioPlayer?: EventAudioPlayer;
-}): SceneBuilderLike {
-  return new LobbySceneBuilder(options.cacheManager, options.eventAudioPlayer);
+export function createLobbySceneBuilder(options: { cacheManager: CacheManager }): SceneBuilderLike {
+  return new LobbySceneBuilder(options.cacheManager);
 }

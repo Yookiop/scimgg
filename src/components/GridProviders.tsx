@@ -1,5 +1,4 @@
 import { type ReactNode, useMemo, useRef } from 'react';
-import type { EventAudioPlayer, FrameSoundTracker } from '../audio';
 import type { CacheManager, LocWithType } from '../cache/CacheManager';
 import { DisplayTimelineProvider } from '../contexts/DisplayTimelineContext';
 import { GamePanelTabProvider } from '../contexts/GamePanelTabContext';
@@ -54,8 +53,6 @@ interface GridProvidersSimulationProps {
     | undefined;
   encounterMechanicsToggles: readonly MechanicsToggleInfo[];
   engine: SimulationEngine;
-  eventAudioPlayer: EventAudioPlayer;
-  frameSoundTracker: FrameSoundTracker;
   /** The live start-of-fight countdown, or null when none runs. */
   fightStartCountdownPhase: FightStartCountdownPhase | null;
   focusPaused: boolean;
@@ -69,7 +66,6 @@ interface GridProvidersSimulationProps {
   handleEquipmentSlotClick: GridProps['onEquipmentSlotClick'];
   handleInterfaceClick: GridProps['onInterfaceClick'];
   interfacePresses: GridProps['interfacePresses'];
-  handleInterfaceSounds: GridProps['onInterfaceSounds'];
   handleIntroComplete: () => void;
   handleMarkOfDarknessCast: () => void;
   handleDeathChargeCast: () => void;
@@ -144,13 +140,9 @@ interface GridProvidersSettingsProps {
   activeRenderScale: number;
   antialias: boolean;
   fpsCap: number;
-  areaVolume: number;
   brightness: number;
   contrast: number;
   gamePanelPosition: UIPosition;
-  masterVolume: number;
-  muteWhenUnfocused: boolean;
-  onMuteWhenUnfocusedChange: (value: boolean) => void;
   minimapPosition: UIPosition;
   compactOrbsPosition: UIPosition;
   infoboxPosition: UIPosition | null;
@@ -160,10 +152,8 @@ interface GridProvidersSettingsProps {
   onCompactOrbsPositionChange: (pos: UIPosition) => void;
   onInfoboxPositionChange: (pos: UIPosition | null) => void;
   onUiScaleChange: (scale: number) => void;
-  onVolumeChange: (key: 'masterVolume' | 'sfxVolume' | 'areaVolume', value: number) => void;
   rendererType: NonNullable<GridProps['rendererType']>;
   saturation: number;
-  sfxVolume: number;
   showCoordinates: boolean;
   tileGrid: TileGridStyle | null;
   showTickCounter: boolean;
@@ -241,8 +231,6 @@ export function GridProviders({
     encounterDescriptor,
     encounterMechanicsToggles,
     engine,
-    eventAudioPlayer,
-    frameSoundTracker,
     fightStartCountdownPhase,
     focusPaused,
     handleActiveGamePanelTabChange,
@@ -254,7 +242,6 @@ export function GridProviders({
     handleEquipmentSlotClick,
     handleInterfaceClick,
     interfacePresses,
-    handleInterfaceSounds,
     handleIntroComplete,
     handleMarkOfDarknessCast,
     handleDeathChargeCast,
@@ -325,13 +312,9 @@ export function GridProviders({
     activeRenderScale,
     antialias,
     fpsCap,
-    areaVolume,
     brightness,
     contrast,
     gamePanelPosition,
-    masterVolume,
-    muteWhenUnfocused,
-    onMuteWhenUnfocusedChange,
     minimapPosition,
     compactOrbsPosition,
     infoboxPosition,
@@ -341,10 +324,8 @@ export function GridProviders({
     onCompactOrbsPositionChange,
     onInfoboxPositionChange,
     onUiScaleChange,
-    onVolumeChange,
     rendererType,
     saturation,
-    sfxVolume,
     showCoordinates,
     tileGrid,
     showTickCounter,
@@ -452,7 +433,7 @@ export function GridProviders({
   }
   // Encounter-agnostic replay-timeline identity: changes on scene load, engine
   // takeover/swap, and live↔replay. The base SceneCompositor uses it to detect
-  // timeline-change discontinuities and reset transient render/audio state.
+  // timeline-change discontinuities and reset transient render state.
   const replayTimelineKey = `${activeEncounterKind}:${sceneLoadId}:${replayMode ? 'R' : 'L'}:${engineIdRef.current}`;
   const restoredPresentation =
     !replayMode && demoDisplayState === null && replay.restoredPresentation?.engine === engine
@@ -492,10 +473,8 @@ export function GridProviders({
       dpsProjection: replay.displayDpsProjection,
       enumTypeLoader: enumTypeLoader ?? undefined,
       equipmentStats: effectiveDisplayState.equipmentStats,
-      eventAudioPlayer,
       eventOverrides: effectiveDisplayEvents,
       fightStartCountdown,
-      frameSoundTracker,
       inventory: effectiveDisplayState.inventory,
       inventoryPreviewResetToken: instantInventoryResetToken,
       inputPresentation: displayInputPresentation.inputPresentation,
@@ -522,7 +501,6 @@ export function GridProviders({
       onEquipmentSlotClick: handleEquipmentSlotClick,
       onInterfaceClick: handleInterfaceClick,
       interfacePresses,
-      onInterfaceSounds: handleInterfaceSounds,
       onIntroComplete: handleIntroComplete,
       onIntroTimingGetterChange,
       onMarkOfDarknessCast: handleMarkOfDarknessCast,
@@ -629,9 +607,7 @@ export function GridProviders({
       encounterMechanicsToggles,
       engine,
       enumTypeLoader,
-      eventAudioPlayer,
       fightStartCountdown,
-      frameSoundTracker,
       focusPaused,
       handleAttackStyleChange,
       handleSelectedSpellChange,
@@ -641,7 +617,6 @@ export function GridProviders({
       handleEquipmentSlotClick,
       handleInterfaceClick,
       interfacePresses,
-      handleInterfaceSounds,
       handleIntroComplete,
       handleMarkOfDarknessCast,
       handleDeathChargeCast,
@@ -734,13 +709,9 @@ export function GridProviders({
 
   const settingsContextValue = useMemo<SettingsGridContextValue>(
     () => ({
-      areaVolume,
       brightness,
       contrast,
       gamePanelPosition,
-      masterVolume,
-      muteWhenUnfocused,
-      onMuteWhenUnfocusedChange,
       minimapPosition,
       compactOrbsPosition,
       infoboxPosition,
@@ -750,13 +721,11 @@ export function GridProviders({
       onCompactOrbsPositionChange,
       onInfoboxPositionChange,
       onUiScaleChange,
-      onVolumeChange,
       renderScale: activeRenderScale,
       antialias,
       fpsCap,
       rendererType,
       saturation,
-      sfxVolume,
       showCoordinates,
       tileGrid,
       showTickCounter,
@@ -779,13 +748,9 @@ export function GridProviders({
       activeRenderScale,
       antialias,
       fpsCap,
-      areaVolume,
       brightness,
       contrast,
       gamePanelPosition,
-      masterVolume,
-      muteWhenUnfocused,
-      onMuteWhenUnfocusedChange,
       minimapPosition,
       compactOrbsPosition,
       infoboxPosition,
@@ -795,10 +760,8 @@ export function GridProviders({
       onCompactOrbsPositionChange,
       onInfoboxPositionChange,
       onUiScaleChange,
-      onVolumeChange,
       rendererType,
       saturation,
-      sfxVolume,
       showCoordinates,
       tileGrid,
       showTickCounter,

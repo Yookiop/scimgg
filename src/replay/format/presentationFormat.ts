@@ -99,7 +99,11 @@ const ReplayPanelModesSchema = z
     quickPrayerSetupOpen: z.boolean().optional(),
     autocastPickerStyleIndex: z.number().int().min(0).max(MAX_REPLAY_ATTACK_STYLE_INDEX).nullable().optional(),
     equipmentView: z.enum(['equipment', 'stats']).optional(),
-    settingsSubTab: z.enum(['audio', 'keybinds']).optional(),
+    /** `audio` is accepted from recordings made before the audio settings page was removed. */
+    settingsSubTab: z
+      .enum(['audio', 'keybinds'])
+      .transform((value) => (value === 'audio' ? 'keybinds' : value))
+      .optional(),
     prayerFilterViewOpen: z.boolean().optional(),
     spellFilterViewOpen: z.boolean().optional(),
     modernPanelOpen: z.boolean().optional(),

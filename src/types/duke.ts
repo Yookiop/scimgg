@@ -2,7 +2,8 @@ import type { MechanicsConfig } from './simulation';
 
 export const DUKE_START_PHASE_KEY = 'dukeStartPhase';
 export const DUKE_ALWAYS_BILE_KEY = 'dukeAlwaysBile';
-export const DUKE_AUDIO_EVENT = 'duke_audio';
+/** Encounter moments Duke's engine marks for replay and test observation, with no drawn cue of their own. */
+export const DUKE_CUE_EVENT = 'duke_cue';
 
 /** Renames phase and bile settings from saved runs or preferences. */
 export function migrateDukeMechanics(config: MechanicsConfig): MechanicsConfig;

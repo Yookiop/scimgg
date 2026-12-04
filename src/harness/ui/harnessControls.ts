@@ -197,7 +197,6 @@ export function createHarnessControls(
       | 'statusBarsEnabled'
       | 'showFps'
       | 'showTickTiming'
-      | 'showSoundDebug'
       | 'showModifierKeys',
   ) => ui().updateSetting(key, true);
   /** Press a control the way a click does; `what` names it when it is not there. */
@@ -359,7 +358,6 @@ export function createHarnessControls(
         if (!stopped(signal)) await setAutoAdvance(false);
       }
     },
-    'sound-debug': () => enable('showSoundDebug'),
     'modifier-keys': () => enable('showModifierKeys'),
     // Settings' Device choice: Mobile, which gives the Mobile layout and its tool window.
     mobile: () => setDeviceMode('mobile'),

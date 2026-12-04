@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { SoundEffectCache } from '../audio/cacheSoundBuffers';
 import { useRafDrag } from '../hooks/useRafDrag';
 import type { AnimationSystem } from '../render/core/animation';
 import { SpotAnimPreview3D } from '../render/preview/SpotAnimPreview3D';
@@ -13,15 +12,13 @@ import type { ModelLoader } from '../rs/model/ModelLoader';
 import { YAMA_NPC_ID } from '../rs/model/NpcModelLoader';
 import type { SpotAnimModelLoader } from '../rs/model/SpotAnimModelLoader';
 import type { TextureLoader } from '../rs/texture/TextureLoader';
-import { SoundPreview } from './cacheExplorerSoundPreview';
 import { ModelPreview } from './ModelPreview';
 import { HoverHintButton } from './ui/HoverHintControl';
 import './CacheExplorer.css';
-import { ALL_SOUND_IDS, SOUND_NAMES } from '../audio/soundNames';
 import { log } from '../util/Logger';
 import { CloseButton } from './ui/CloseButton';
 
-type CacheDataType = 'spotanim' | 'npc' | 'seq' | 'sound';
+type CacheDataType = 'spotanim' | 'npc' | 'seq';
 
 interface CacheExplorerProps {
   isOpen: boolean;
@@ -32,10 +29,6 @@ interface CacheExplorerProps {
   modelLoader: ModelLoader | null;
   animationSystem: AnimationSystem | null;
   textureLoader: TextureLoader | null;
-  /** Where the Sounds tab renders its auditions from; `CacheManager` provides it. */
-  soundEffectCache?: Pick<SoundEffectCache, 'getSoundEffectIndex'>;
-  /** The game's master volume (0 to 1), which scales every audition. */
-  masterVolume: number;
 }
 
 interface CacheEntry {
@@ -201,8 +194,6 @@ export function CacheExplorer({
   modelLoader,
   animationSystem,
   textureLoader,
-  soundEffectCache,
-  masterVolume,
 }: CacheExplorerProps) {
   const [dataType, setDataType] = useState<CacheDataType>('spotanim');
   const [searchQuery, setSearchQuery] = useState('');
@@ -262,68 +253,10 @@ export function CacheExplorer({
     return { id, name, data: seq };
   }, []);
 
-  const previewRef = useRef<SoundPreview | null>(null);
-  const [playingSoundId, setPlayingSoundId] = useState<number | null>(null);
-  const [soundVolume, setSoundVolume] = useState(0.5);
-
-  const stopSound = useCallback(() => {
-    previewRef.current?.stop();
-    setPlayingSoundId(null);
-  }, []);
-
-  const playSound = useCallback(
-    (id: number) => {
-      if (playingSoundId === id) {
-        stopSound();
-        return;
-      }
-      previewRef.current ??= new SoundPreview();
-      previewRef.current.setLevel(soundVolume);
-      previewRef.current.setMasterVolume(masterVolume);
-      const started = previewRef.current.play(soundEffectCache?.getSoundEffectIndex() ?? null, id, () =>
-        setPlayingSoundId((current) => (current === id ? null : current)),
-      );
-      setPlayingSoundId(started ? id : null);
-    },
-    [playingSoundId, soundVolume, masterVolume, soundEffectCache, stopSound],
-  );
-
-  useEffect(() => {
-    previewRef.current?.setLevel(soundVolume);
-  }, [soundVolume]);
-
-  useEffect(() => {
-    previewRef.current?.setMasterVolume(masterVolume);
-  }, [masterVolume]);
-
-  // The explorer stays mounted while closed, so closing it (or unmounting) ends an audition and
-  // releases its audio context. The next Play, a user gesture, opens a new one.
-  useEffect(() => {
-    if (!isOpen) return;
-    return () => {
-      previewRef.current?.dispose();
-      previewRef.current = null;
-      setPlayingSoundId(null);
-    };
-  }, [isOpen]);
-
-  const buildSoundEntry = useCallback((id: number): CacheEntry => {
-    const name = SOUND_NAMES[id] || `Sound ${id}`;
-    return { id, name, data: { id } };
-  }, []);
-
   const loadEntries = useCallback(
     async (start: number, count: number, type: CacheDataType) => {
       setIsLoading(true);
       const newEntries: CacheEntry[] = [];
-
-      if (type === 'sound') {
-        const soundEntries = ALL_SOUND_IDS.map((id) => buildSoundEntry(id));
-        setEntries(soundEntries);
-        setLoadedRange({ start: 0, end: soundEntries.length });
-        setIsLoading(false);
-        return;
-      }
 
       if (type === 'seq') {
         if (!animationSystem) {
@@ -377,22 +310,12 @@ export function CacheExplorer({
       setLoadedRange({ start, end });
       setIsLoading(false);
     },
-    [spotAnimLoader, npcTypeLoader, animationSystem, buildSeqEntry, buildNpcEntry, buildSpotAnimEntry, buildSoundEntry],
+    [spotAnimLoader, npcTypeLoader, animationSystem, buildSeqEntry, buildNpcEntry, buildSpotAnimEntry],
   );
 
   const loadById = useCallback(() => {
     const id = parseInt(searchById, 10);
     if (Number.isNaN(id)) return;
-
-    if (dataType === 'sound') {
-      if (ALL_SOUND_IDS.includes(id)) {
-        const entry = buildSoundEntry(id);
-        setEntries([entry]);
-        setSelectedEntry(entry);
-        setLoadedRange({ start: 0, end: 1 });
-      }
-      return;
-    }
 
     if (dataType === 'seq') {
       if (!animationSystem) return;
@@ -434,7 +357,6 @@ export function CacheExplorer({
     buildNpcEntry,
     buildSpotAnimEntry,
     buildSeqEntry,
-    buildSoundEntry,
   ]);
 
   const jumpToYama = useCallback(() => {
@@ -468,8 +390,7 @@ export function CacheExplorer({
     setLoadedRange(null);
     setSelectedEntry(null);
     setSearchResults(null);
-    stopSound();
-  }, [dataType, stopSound]);
+  }, [dataType]);
 
   useEffect(() => {
     if (dataType !== 'seq' || pendingSeqJump === null) return;
@@ -551,17 +472,6 @@ export function CacheExplorer({
         return;
       }
 
-      if (dataType === 'sound') {
-        for (const soundId of ALL_SOUND_IDS) {
-          const name = SOUND_NAMES[soundId] || `Sound ${soundId}`;
-          if (name.toLowerCase().includes(query) || soundId.toString().includes(query)) {
-            results.push(buildSoundEntry(soundId));
-          }
-        }
-        setSearchResults(results);
-        return;
-      }
-
       const id = parseInt(query, 10);
       if (dataType === 'seq') {
         if (!animationSystem || Number.isNaN(id)) {
@@ -595,7 +505,6 @@ export function CacheExplorer({
     buildNpcEntry,
     buildSpotAnimEntry,
     buildSeqEntry,
-    buildSoundEntry,
   ]);
 
   const renderSpotAnimDetails = (spotAnim: SpotAnimType) => (
@@ -741,26 +650,8 @@ export function CacheExplorer({
     );
   };
 
-  const renderSoundDetails = (soundId: number) => (
-    <div className="details-grid">
-      <div className="detail-row">
-        <div className="detail-key">ID</div>
-        <div className="detail-val">{soundId}</div>
-      </div>
-      <div className="detail-row">
-        <div className="detail-key">Name</div>
-        <div className="detail-val">{SOUND_NAMES[soundId] || 'Unknown'}</div>
-      </div>
-      <div className="detail-row">
-        <div className="detail-key">Source</div>
-        <div className="detail-val">Cache index 4, group {soundId} (synth patch)</div>
-      </div>
-    </div>
-  );
-
   if (!isOpen) return null;
 
-  const isSound = dataType === 'sound';
   const isSeq = dataType === 'seq';
   const loader = dataType === 'spotanim' ? spotAnimLoader : dataType === 'npc' ? npcTypeLoader : null;
   const totalCount = loader?.getCount() || 0;
@@ -795,21 +686,12 @@ export function CacheExplorer({
               >
                 Seqs
               </button>
-              <button
-                type="button"
-                className={`cache-explorer-tab ${dataType === 'sound' ? 'active' : ''}`}
-                onClick={() => setDataType('sound')}
-              >
-                Sounds
-              </button>
             </div>
           </div>
           <div className="preview-actions">
-            {!isSound && (
-              <button type="button" className="action-btn yama-button" onClick={jumpToYama}>
-                {isSeq ? 'Jump to Yama Seqs' : 'Jump to Yama Assets'}
-              </button>
-            )}
+            <button type="button" className="action-btn yama-button" onClick={jumpToYama}>
+              {isSeq ? 'Jump to Yama Seqs' : 'Jump to Yama Assets'}
+            </button>
             <CloseButton className="close-btn" onClick={onClose} aria-label="Close" />
           </div>
         </div>
@@ -878,7 +760,7 @@ export function CacheExplorer({
                 type="button"
                 className="page-btn"
                 onClick={() => loadEntries(loadedRange?.end || 0, 100, dataType)}
-                disabled={isLoading || isSound || (!isSeq && (loadedRange?.end || 0) >= totalCount)}
+                disabled={isLoading || (!isSeq && (loadedRange?.end || 0) >= totalCount)}
               >
                 Next
               </button>
@@ -889,47 +771,6 @@ export function CacheExplorer({
             {!selectedEntry ? (
               <div className="cache-explorer-empty">
                 <div>Select an item to view details</div>
-              </div>
-            ) : dataType === 'sound' ? (
-              <div className="sound-detail-view">
-                <div className="sound-detail-header">
-                  <h3>{selectedEntry.name}</h3>
-                  <span className="preview-subtitle">#{selectedEntry.id}</span>
-                </div>
-                <div className="sound-player-section">
-                  <HoverHintButton
-                    type="button"
-                    className={`action-btn sound-play-btn ${playingSoundId === selectedEntry.id ? 'playing' : ''}`}
-                    aria-label={playingSoundId === selectedEntry.id ? 'Stop sound' : 'Play sound'}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => playSound(selectedEntry.id)}
-                  >
-                    {playingSoundId === selectedEntry.id ? '\u23f9' : '\u25b6'}
-                  </HoverHintButton>
-                  <div className="sound-player-info">
-                    <div className="sound-player-name">{selectedEntry.name}</div>
-                    <div className="sound-player-file">Cache index 4 · group {selectedEntry.id}</div>
-                  </div>
-                  <div className="sound-volume-control">
-                    <span className="sound-volume-icon">
-                      {soundVolume === 0 ? '\ud83d\udd07' : soundVolume < 0.5 ? '\ud83d\udd09' : '\ud83d\udd0a'}
-                    </span>
-                    <input
-                      type="range"
-                      className="anim-slider sound-volume-slider"
-                      aria-label="Preview volume"
-                      min="0"
-                      max="1"
-                      step="0.01"
-                      value={soundVolume}
-                      onChange={(e) => setSoundVolume(parseFloat(e.target.value))}
-                    />
-                  </div>
-                </div>
-                <div className="details-section" style={{ flex: 1 }}>
-                  <div className="details-header">Properties</div>
-                  <div className="details-content">{renderSoundDetails(selectedEntry.id)}</div>
-                </div>
               </div>
             ) : (
               <>

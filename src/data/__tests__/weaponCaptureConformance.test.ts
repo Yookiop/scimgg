@@ -1,7 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AudioEngine } from '../../audio/AudioEngine';
-import { coreAudioRules } from '../../audio/coreAudioRules';
-import { EventAudioPlayer } from '../../audio/EventAudioPlayer';
 import type { NpcActor } from '../../core/actors/NpcActor';
 import type { PlayerActor } from '../../core/actors/PlayerActor';
 import { CombatSystem } from '../../core/combat/CombatSystem';
@@ -22,9 +19,8 @@ import { CAPTURED_ATTACKS, type CapturedAttack } from './fixtures/weaponSoulreap
 
 /**
  * Every attack in the capture, replayed through the real attack system and then through the same
- * presentation the app uses: the audio rules, the replay animation cues and the effect descriptors.
- * Tables alone cannot catch a rule that is right but never reached, or a swing sound that a special
- * also plays.
+ * presentation the app uses: the replay animation cues and the effect descriptors.
+ * Tables alone cannot catch a rule that is right but never reached, or a swing a special also plays.
  *
  * The player stands one tile south of a POH combat dummy throughout. `com_mode` is the style
  * button: 0-3, with the last button of a three- or two-style weapon in slot 3.
@@ -166,14 +162,6 @@ describe(`every attack in capture ${CAPTURE}`, () => {
     // On the swing tick, landing a melee splat one tick later and a trident's two.
     expect(event.tick).toBe(attack.tick);
     expect(attack.tick + (event.impactDelayTicks ?? 0)).toBe(attack.splatTick);
-
-    const play = vi.fn();
-    const audio = new EventAudioPlayer({ play } as unknown as AudioEngine, coreAudioRules);
-    audio.onEvents([event], PLAYER_TILE);
-    const sounds = play.mock.calls
-      .map(([id, options]) => [id, Math.round((options.delayMs ?? 0) / 20)] as const)
-      .sort((left, right) => left[0] - right[0]);
-    expect(sounds).toEqual(attack.sounds);
 
     const frame = frameOf(attack.weaponId, event);
     const swing = describePlayerPrimaries(frame).find((cue) => cue.kind === 'attack');

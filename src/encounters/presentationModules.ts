@@ -9,20 +9,13 @@
  * instead.
  *
  * Variant kinds are expanded from the core manifest, so Yama's contracts inherit this
- * entry's scene builder, camera, and audio without being listed again. Render configs are
+ * entry's scene builder and camera without being listed again. Render configs are
  * registered in `ENCOUNTER_RENDER_CONFIGS`, not here.
  *
  */
 import type { ComponentType } from 'react';
-import { dukeAudioRules } from '../audio/dukeAudio';
-import type { SoundRules } from '../audio/EventAudioPlayer';
-import { solHereditAudioRules } from '../audio/solHereditAudioRules';
-import { vardorvisAudioRules } from '../audio/vardorvisAudioRules';
-import { yamaAudioRules } from '../audio/yamaAudioRules';
-import { zukAudioRules } from '../audio/zukAudioRules';
 import type { EncounterSnapshot } from '../core/encounters/snapshot';
 import type { InterfacePress } from '../core/encounters/types';
-import type { EmittableGameEvent } from '../core/events/TickEvents';
 import type { InterfaceClearArea } from '../layout/interfaceClearArea';
 import { SOL_NPC_ID } from '../npcs/colosseum/constants';
 import { DUKE_NPC_ID } from '../npcs/duke/duke';
@@ -133,10 +126,6 @@ export interface EncounterInterfaceOverlayProps {
    * Clicks component `component` of interface `interfaceId`: the host keeps the press at the cycle shown and sends the click through the input lag. False when the engine refuses the click, or while replaying.
    */
   readonly onClick: (interfaceId: string, component: number) => boolean;
-  /**
-   * Plays sounds the client makes on its own, such as a press's, as events the displayed encounter's audio rules resolve. The overlay calls it as the cycle shown reaches the sound, live and in replay, and not again for the same press.
-   */
-  readonly onSounds?: (events: readonly EmittableGameEvent[]) => void;
 }
 
 export interface EncounterPresentationModule {
@@ -154,8 +143,6 @@ export interface EncounterPresentationModule {
    * keeps the player's camera.
    */
   readonly setupCameras?: readonly EncounterSetupCamera[];
-  /** Sounds for the encounter's own events, dispatched only while it is displayed (before core's). */
-  readonly audioRules?: SoundRules;
   readonly presentation?: EncounterPresentation;
   /**
    * The encounter's clickable on-screen interface, drawn from its snapshot. The slot around it is always click-through, so the overlay sets `pointer-events: auto` on its own hit targets only; presses elsewhere reach the viewport, which refuses them as scene input while {@link interfaceBlocksGameView} says the interface blocks the game view. Pointer and touch only: no tab stops, focus moves or key handlers (AGENTS.md, UI Safeguards); the slot already keeps clicks from focusing its buttons.
@@ -207,15 +194,10 @@ const COLOSSEUM_WAVES_CAMERA: EncounterCameraConfig = { yaw: 270, pitch: INFERNO
 /** The view an encounter opens on when it declares no camera of its own. */
 export const FALLBACK_ENCOUNTER_CAMERA: EncounterCameraConfig = { yaw: 180, pitch: DEFAULT_ORBIT_PITCH };
 
-/**
- * Event audio dispatches through the displayed encounter's rules, then the engine's own core rules
- * (`eventAudioRulesFor`), so one encounter's rules never answer another's events.
- */
 export const ENCOUNTER_PRESENTATION_MODULES: readonly EncounterPresentationModule[] = [
   {
     kind: 'yama_p3',
     sceneBuilder: (opts) => createYamaSceneBuilder(opts),
-    audioRules: yamaAudioRules,
     defaultCamera: { yaw: 180, pitch: -62, zoom: 220 },
     presentation: {
       title: 'Yama',
@@ -239,7 +221,6 @@ export const ENCOUNTER_PRESENTATION_MODULES: readonly EncounterPresentationModul
   {
     kind: 'sol_heredit',
     sceneBuilder: (opts) => createSolHereditSceneBuilder(opts),
-    audioRules: solHereditAudioRules,
     // The server runs `cam_forceangle(181, 0)` (pitch, yaw in JAU) as the player lands in the
     // arena (capture colosseum-sol-heredit-packet-data-2.txt, tick 7301). It sets no zoom,
     // so the player's own zoom carries over; we open at the game's default.
@@ -268,7 +249,6 @@ export const ENCOUNTER_PRESENTATION_MODULES: readonly EncounterPresentationModul
     // One scene for waves 1-69: the stage-dependent scenery is the render config's scene controller.
     sceneBuilder: (opts) => createZukSceneBuilder(opts),
     // Every Inferno NPC's sounds, the ordinary waves' and wave 69's.
-    audioRules: zukAudioRules,
     // Waves 2-66 open facing south over the arena from the practice start tile, somewhat zoomed out
     // (docs/encounters/inferno-policy.md).
     defaultCamera: { yaw: 180, pitch: INFERNO_WAVES_PITCH, zoom: INFERNO_WAVES_ZOOM },
@@ -314,7 +294,6 @@ export const ENCOUNTER_PRESENTATION_MODULES: readonly EncounterPresentationModul
     kind: DUKE_KIND,
     sceneBuilder: createDukeSceneBuilder,
     localNpcTypes: new Map([[DUKE_ASLEEP_MENU_TYPE.id, DUKE_ASLEEP_MENU_TYPE]]),
-    audioRules: dukeAudioRules,
     defaultCamera: { yaw: 0, pitch: -57, zoom: 235 },
     presentation: {
       title: 'Duke Sucellus',
@@ -359,7 +338,6 @@ export const ENCOUNTER_PRESENTATION_MODULES: readonly EncounterPresentationModul
   },
   {
     kind: VARDORVIS_KIND,
-    audioRules: vardorvisAudioRules,
     // Looking south, toward him from the run's start north-west of him (`RUN_START_TILE`).
     defaultCamera: { yaw: 180, pitch: -57, zoom: 235 },
     presentation: {
@@ -400,11 +378,6 @@ const MODULE_BY_KIND: ReadonlyMap<string, EncounterPresentationModule> = new Map
 /** The presentation module for `kind`, resolving variant kinds to their parent's entry. */
 export function encounterPresentationModuleForKind(kind: string): EncounterPresentationModule | undefined {
   return MODULE_BY_KIND.get(kind);
-}
-
-/** Every encounter's audio rules, in manifest order: the sounds the app's event-audio player preloads. */
-export function encounterAudioRules(): readonly SoundRules[] {
-  return ENCOUNTER_PRESENTATION_MODULES.flatMap((module) => (module.audioRules ? [module.audioRules] : []));
 }
 
 /**

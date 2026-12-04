@@ -40,11 +40,7 @@ import type { EnumTypeLoader } from '../../rs/config/enumtype/EnumTypeLoader';
 import type { ObjTypeLoader } from '../../rs/config/objtype/ObjTypeLoader';
 import type { StructTypeLoader } from '../../rs/config/structtype/StructTypeLoader';
 import type { PlayerEquipment } from '../../rs/model/PlayerModelLoader';
-import {
-  GAMEPANEL_AUDIO_ID,
-  GAMEPANEL_KEYBINDS_CAMERA_ID,
-  GAMEPANEL_KEYBINDS_PLUGINS_ID,
-} from '../../settingsSearch/ids';
+import { GAMEPANEL_KEYBINDS_CAMERA_ID, GAMEPANEL_KEYBINDS_PLUGINS_ID } from '../../settingsSearch/ids';
 import type { SupplyItem } from '../../types/encounterLoadout';
 import type { EquipmentStats } from '../../types/equipmentStats';
 import type { EquipmentPanelView, SettingsSubTab } from '../../types/gamePanelViews';
@@ -63,12 +59,7 @@ import { pressOrb, specialAttackShownActive } from '../orbActions';
 import { PackImage } from '../PackImage';
 import { type LayerSprite, PixelSpriteLayer } from '../PixelSpriteLayer';
 import { usePanelContentScale } from '../panelContentScale';
-import {
-  isWithinRevealScope,
-  REVEAL_REPLAY_AUDIO_REASON,
-  REVEAL_REPLAY_REASON,
-  useGamePanelRevealDestination,
-} from '../settingsReveal';
+import { REVEAL_REPLAY_REASON, useGamePanelRevealDestination } from '../settingsReveal';
 import { useTooltip, useTooltipScale } from '../Tooltip';
 import { useSpriteCssUrls } from '../useSpriteCss';
 import { CombatContent } from './CombatContent';
@@ -429,12 +420,6 @@ interface GamePanelProps {
   viewportWidth?: number;
   viewportHeight?: number;
   exclusionRects?: Array<{ left: number; top: number; right: number; bottom: number }>;
-  masterVolume?: number;
-  sfxVolume?: number;
-  areaVolume?: number;
-  onVolumeChange?: (key: 'masterVolume' | 'sfxVolume' | 'areaVolume', value: number) => void;
-  muteWhenUnfocused?: boolean;
-  onMuteWhenUnfocusedChange?: (value: boolean) => void;
   activeTab?: GamePanelTab;
   replayActiveTab?: GamePanelTab;
   onActiveTabChange?: (tab: GamePanelTab) => void;
@@ -689,12 +674,6 @@ export const GamePanel: React.FC<GamePanelProps> = ({
   viewportWidth,
   viewportHeight,
   exclusionRects,
-  masterVolume,
-  sfxVolume,
-  areaVolume,
-  onVolumeChange,
-  muteWhenUnfocused,
-  onMuteWhenUnfocusedChange,
   activeTab: controlledActiveTab,
   replayActiveTab,
   onActiveTabChange,
@@ -715,7 +694,7 @@ export const GamePanel: React.FC<GamePanelProps> = ({
   const [ownPrayerFiltering, setPrayerFiltering] = useState(false);
   const [ownPickerStyleIndex, setPickerStyleIndex] = useState<number | null>(null);
   const [ownEquipmentView, setEquipmentView] = useState<EquipmentPanelView>('equipment');
-  const [ownSettingsSubTab, setSettingsSubTab] = useState<SettingsSubTab>('audio');
+  const [ownSettingsSubTab, setSettingsSubTab] = useState<SettingsSubTab>('keybinds');
   // The Keybindings page's group. Held here, not in the page, so a reveal can choose Camera.
   const [keybindCategory, setKeybindCategory] = useState<KeybindingCategory>('Panel');
   const [ownPrayerFilterViewOpen, setPrayerFilterViewOpen] = useState(false);
@@ -779,7 +758,7 @@ export const GamePanel: React.FC<GamePanelProps> = ({
   const modernPanelShown = navigationFollowsReplay ? (replayPanel?.modes.modernPanelOpen ?? true) : modernPanelOpen;
   const pickerStyleIndex = replayPanel ? (replayPanel.modes.autocastPickerStyleIndex ?? null) : ownPickerStyleIndex;
   const equipmentView = replayPanel ? (replayPanel.modes.equipmentView ?? 'equipment') : ownEquipmentView;
-  const settingsSubTab = replayPanel ? (replayPanel.modes.settingsSubTab ?? 'audio') : ownSettingsSubTab;
+  const settingsSubTab = replayPanel ? (replayPanel.modes.settingsSubTab ?? 'keybinds') : ownSettingsSubTab;
   const prayerFilterViewOpen = replayPanel
     ? (replayPanel.modes.prayerFilterViewOpen ?? false)
     : ownPrayerFilterViewOpen;
@@ -915,33 +894,18 @@ export const GamePanel: React.FC<GamePanelProps> = ({
   );
 
   // A reveal of the wrench tab's pages (settingsReveal.ts) navigates through the same state a tap
-  // would: Settings tab (shown, on Mobile), then the Audio page, or the Keybindings page on its
-  // Panel or Camera group. It is refused while a replay owns the panel: the replay drives the tab
-  // (a controlled tab with no way to change it is how Grid hands it over) and the recorder's
-  // modes, so the panel could not get there, and writing the viewer's own state would surface
-  // when playback ended. The one exception is the Audio page while the replay is already showing
-  // it: its volumes are the viewer's own and stay editable, so the reveal just marks the control.
-  const replayShowsAudio =
-    activeTab === 'settings' &&
-    settingsSubTab === 'audio' &&
-    (clientLayoutMode !== 'mobile' || mobileModes.panelOpen) &&
-    (clientLayoutMode !== 'modern' || modernPanelShown);
+  // would: Settings tab, then the Keybindings page on its Panel, Camera or Plugins group. It is
+  // refused while a replay owns the panel: the replay drives the tab and the recorder's modes, so
+  // the panel could not get there, and writing the viewer's own state would surface when playback
+  // ended.
   useGamePanelRevealDestination(
-    (id) => {
-      if (!navigationFollowsReplay) return null;
-      if (!isWithinRevealScope(id, GAMEPANEL_AUDIO_ID)) return REVEAL_REPLAY_REASON;
-      return replayShowsAudio ? null : REVEAL_REPLAY_AUDIO_REASON;
-    },
+    () => (navigationFollowsReplay ? REVEAL_REPLAY_REASON : null),
     (id) => {
       if (navigationFollowsReplay) return;
-      if (isWithinRevealScope(id, GAMEPANEL_AUDIO_ID)) {
-        setSettingsSubTab('audio');
-      } else {
-        setKeybindCategory(
-          id === GAMEPANEL_KEYBINDS_CAMERA_ID ? 'Camera' : id === GAMEPANEL_KEYBINDS_PLUGINS_ID ? 'Plugins' : 'Panel',
-        );
-        setSettingsSubTab('keybinds');
-      }
+      setKeybindCategory(
+        id === GAMEPANEL_KEYBINDS_CAMERA_ID ? 'Camera' : id === GAMEPANEL_KEYBINDS_PLUGINS_ID ? 'Plugins' : 'Panel',
+      );
+      setSettingsSubTab('keybinds');
       showTab('settings');
     },
   );
@@ -992,7 +956,7 @@ export const GamePanel: React.FC<GamePanelProps> = ({
     if (activeTab !== 'combat') setPickerStyleIndex(null);
     if (activeTab !== 'equipment') setEquipmentView('equipment');
     if (activeTab !== 'settings') {
-      setSettingsSubTab('audio');
+      setSettingsSubTab('keybinds');
       setKeybindCategory('Panel');
     }
     if (activeTab !== 'prayer') setPrayerFilterViewOpen(false);
@@ -1238,12 +1202,6 @@ export const GamePanel: React.FC<GamePanelProps> = ({
             keybindCategory={keybindCategory}
             onKeybindCategoryChange={setKeybindCategory}
             readOnly={replayOwnsPanel}
-            masterVolume={masterVolume}
-            sfxVolume={sfxVolume}
-            areaVolume={areaVolume}
-            onVolumeChange={onVolumeChange}
-            muteWhenUnfocused={muteWhenUnfocused}
-            onMuteWhenUnfocusedChange={onMuteWhenUnfocusedChange}
           />
         );
     }

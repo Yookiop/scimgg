@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AudioEngine, EventAudioPlayer, FrameSoundTracker } from '../../../audio';
 import type { CacheManager } from '../../../cache/CacheManager';
 import { getArenaAllowUnboundedFallback, getArenaConfig, setArenaConfig } from '../../../core/constants';
 import type { GameEvent } from '../../../core/events/types';
@@ -23,7 +22,6 @@ import {
 import { OSRS_TICK_MS } from '../../../types/simulation';
 import { log } from '../../../util/Logger';
 import type { EncounterRenderConfig } from '../encounterRenderConfig';
-import { configureEncounterScene } from '../encounterSceneBuilder';
 import { SceneCompositor } from '../SceneCompositor';
 import { createSceneBuilderForKind } from '../sceneBuilderFactory';
 import { THRALL_NPC_RENDER_TYPES, THRALL_SPOT_ANIM_IDS } from '../thrallRenderConfig';
@@ -377,16 +375,10 @@ describe('the common encounter scene', () => {
       };
     });
     const fresh = await import('../sceneBuilderFactory');
-    const eventAudioPlayer = new EventAudioPlayer(new AudioEngine());
-    const onEvents = vi.spyOn(eventAudioPlayer, 'onEvents');
-    const frameSoundTracker = new FrameSoundTracker(new AudioEngine());
-    const update = vi.spyOn(frameSoundTracker, 'update');
 
     // The app's render config wins over the kind's own.
     const scene = fresh.createSceneBuilderForKind('sol_heredit', {
       cacheManager: UNBOOTSTRAPPED_CACHE_MANAGER,
-      eventAudioPlayer,
-      frameSoundTracker,
       encounterRenderConfig: WITH_PRIMARY,
     }) as SceneCompositor;
     scenes.push(scene);
@@ -411,8 +403,6 @@ describe('the common encounter scene', () => {
     };
     scene.build(live, IDENTITY_PROJECTION, VIEWPORT);
     scene.build({ ...live, interpolatedTick: 0.5 }, IDENTITY_PROJECTION, VIEWPORT);
-    expect(onEvents).toHaveBeenCalledExactlyOnceWith([event], expect.anything());
-    expect(update).toHaveBeenCalled();
   });
 
   it('is never made for a kind the registry does not run', () => {
@@ -421,37 +411,5 @@ describe('the common encounter scene', () => {
         `Unknown encounter kind: "${kind}"`,
       );
     }
-  });
-
-  it('plays frame sounds after the final pose, and only syncs them on a paused or rebuilt frame', async () => {
-    const tracker = new FrameSoundTracker(new AudioEngine());
-    const update = vi.spyOn(tracker, 'update');
-    const silentSync = vi.spyOn(tracker, 'silentSync');
-    const scene = configureEncounterScene(new SceneCompositor(), {
-      frameSoundTracker: tracker,
-      encounterRenderConfig: PRIMARYLESS,
-    });
-    scenes.push(scene);
-    const { loader, animation } = syntheticNpcAssets();
-    await scene.loadNpc(loader, animation);
-
-    // The first replay frame rebuilds the scene; a paused one holds it.
-    drawReplay(scene, '3d');
-    drawReplay(scene, '3d', true);
-    expect(update).not.toHaveBeenCalled();
-    expect(silentSync).toHaveBeenCalledTimes(2);
-
-    const state = new SimulationEngine({ encounter: new LobbyEncounter() }).getState();
-    const live: RenderContext = {
-      simulationState: state,
-      events: [],
-      interpolatedTick: 0,
-      speedMultiplier: 1,
-      interaction: { hoveredTile: null, targetTile: null },
-      options: SCENE_OPTIONS,
-    };
-    scene.build(live, IDENTITY_PROJECTION, VIEWPORT);
-    scene.build({ ...live, interpolatedTick: 0.5 }, IDENTITY_PROJECTION, VIEWPORT);
-    expect(update).toHaveBeenCalled();
   });
 });

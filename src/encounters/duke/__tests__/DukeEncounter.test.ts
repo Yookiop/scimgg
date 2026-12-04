@@ -8,7 +8,7 @@ import { ARDER_MUSCA_POISON_ITEM_ID } from '../../../data/itemIds';
 import { DUKE_ASLEEP_NPC_ID, DUKE_NPC_ID, WARDEN_ID, WARDEN_MAX_HP } from '../../../npcs/duke/duke';
 import { ObjType } from '../../../rs/config/objtype/ObjType';
 import { startAwakeDukeOpening } from '../../../test/helpers/dukeOpening';
-import { DUKE_ALWAYS_BILE_KEY, DUKE_AUDIO_EVENT, DUKE_START_PHASE_KEY } from '../../../types/duke';
+import { DUKE_ALWAYS_BILE_KEY, DUKE_CUE_EVENT, DUKE_START_PHASE_KEY } from '../../../types/duke';
 import { createEmptyCombatSupplies } from '../../../types/encounterLoadout';
 import { PARAM_ATTACK_SPEED } from '../../../types/equipmentStats';
 import { createEmptyInventory } from '../../../types/inventory';
@@ -103,15 +103,15 @@ function received(engine: SimulationEngine, source: string): boolean {
   return engine.getState().damageHistory.some((hit) => hit.source === source && hit.targetId === 'player');
 }
 
-function audioCues(engine: SimulationEngine) {
-  return engine.getLastTickEvents().filter((event) => event.type === DUKE_AUDIO_EVENT);
+function dukeCues(engine: SimulationEngine) {
+  return engine.getLastTickEvents().filter((event) => event.type === DUKE_CUE_EVENT);
 }
 
 function advanceThroughFlareLaunches(engine: SimulationEngine, endTick: number): number[] {
   const launches: number[] = [];
   for (let tick = engine.currentTick + 1; tick <= endTick; tick++) {
     advanceTo(engine, tick);
-    if (audioCues(engine).some((event) => 'cue' in event && event.cue === 'ventLaunch')) launches.push(tick);
+    if (dukeCues(engine).some((event) => 'cue' in event && event.cue === 'ventLaunch')) launches.push(tick);
   }
   return launches;
 }
@@ -326,7 +326,7 @@ describe('Awakened Duke', () => {
       advanceTo(engine, 2, [31, 51]);
       const hits = engine.getState().damageHistory.filter(({ targetId }) => targetId === WARDEN_ID);
       expect(hits.map(({ effectiveDamage }) => effectiveDamage > 0)).toEqual(landed);
-      expect(audioCues(engine).filter((event) => 'cue' in event && event.cue === 'dukeHit')).toHaveLength(
+      expect(dukeCues(engine).filter((event) => 'cue' in event && event.cue === 'dukeHit')).toHaveLength(
         DUKE_HIT_CUE_CAPTURE.cues,
       );
     } finally {
@@ -398,8 +398,8 @@ describe('Awakened Duke', () => {
     expect(engine.getState().inventory[0]).toEqual({ id: ARDER_MUSCA_POISON_ITEM_ID });
     expect(engine.acceptsEncounterInput(input)).toBe(false);
     expect(snapshot(engine).visuals.pose).toEqual({ clip: 'wake', startTick: 6 });
-    expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'wake', tick: 6 }));
-    expect(audioCues(engine)).not.toContainEqual(expect.objectContaining({ cue: 'feed' }));
+    expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'wake', tick: 6 }));
+    expect(dukeCues(engine)).not.toContainEqual(expect.objectContaining({ cue: 'feed' }));
 
     engine.applyAction({ type: 'attackTarget', targetId: WARDEN_ID });
     advanceTo(engine, 7, frontTile);
@@ -643,7 +643,7 @@ describe('Awakened Duke', () => {
         expect.objectContaining({ kind: 'slam', impactTick: 8 }),
       ]),
     );
-    expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'slamWindup', tick: 6 }));
+    expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'slamWindup', tick: 6 }));
     expect(engine.getState().damageHistory).toContainEqual(expect.objectContaining({ source: 'Icicles', tick: 6 }));
 
     advanceTo(engine, 7, cover);
@@ -653,7 +653,7 @@ describe('Awakened Duke', () => {
     expect(engine.getLastTickEvents()).toContainEqual(
       expect.objectContaining({ type: 'attack_started', sourceId: 'player', targetId: WARDEN_ID, tick: 8 }),
     );
-    expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'slam', tick: 8 }));
+    expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'slam', tick: 8 }));
     advanceTo(engine, 9, reentry);
     expect(received(engine, 'Slam')).toBe(false);
     expect(snapshot(engine).state.perfectKillEligible).toBe(true);
@@ -819,7 +819,7 @@ describe('Awakened Duke', () => {
       expect(snapshot(engine).visuals.hazards).toContainEqual(
         expect.objectContaining({ kind: 'magic', windupTick: simWindup, impactTick: arrivalTick }),
       );
-      expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'magicLaunch', tick: simWindup }));
+      expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'magicLaunch', tick: simWindup }));
       advanceTo(engine, arrivalTick - 1, outsideMelee);
       expect(received(engine, 'Magic bolt')).toBe(false);
 
@@ -827,7 +827,7 @@ describe('Awakened Duke', () => {
       expect(engine.getState().damageHistory).toContainEqual(
         expect.objectContaining({ source: 'Magic bolt', tick: arrivalTick }),
       );
-      expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'magic', tick: arrivalTick }));
+      expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'magic', tick: arrivalTick }));
       expect(snapshot(engine).visuals.pose).toEqual({ clip: 'magic', startTick: nextAttackTick });
     } finally {
       random.mockRestore();
@@ -854,7 +854,7 @@ describe('Awakened Duke', () => {
         .filter(({ tick, targetId }) => tick === simFollowUp && targetId === 'player');
       expect(hits.map(({ source }) => source)).toEqual(['Magic bolt', 'Icicles']);
       expect(snapshot(engine).visuals.pose).toEqual({ clip: 'slam', startTick: simFollowUp });
-      expect(audioCues(engine).map((event) => ('cue' in event ? event.cue : null))).toEqual(['magic', 'slamWindup']);
+      expect(dukeCues(engine).map((event) => ('cue' in event ? event.cue : null))).toEqual(['magic', 'slamWindup']);
     } finally {
       random.mockRestore();
     }
@@ -911,7 +911,7 @@ describe('Awakened Duke', () => {
       expect(snapshot(engine).visuals.hazards).toEqual([
         { kind: 'magic', tiles: [START_TILE], windupTick: 6, impactTick: 10, expiresTick: 11 },
       ]);
-      expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'magicLaunch' }));
+      expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'magicLaunch' }));
       const meleeTile: Coordinate = [31, 51];
       advanceTo(engine, 9, meleeTile);
       expect(engine.getState().stats.hitpoints.current).toBe(hpBefore);
@@ -924,7 +924,7 @@ describe('Awakened Duke', () => {
       expect(engine.getState().damageHistory).toContainEqual(
         expect.objectContaining({ source: 'Magic bolt', tick: 10, targetId: 'player', effectiveDamage: expected }),
       );
-      expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'magic', tick: 10 }));
+      expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'magic', tick: 10 }));
       expect(snapshot(engine).visuals.hazards).toContainEqual(
         expect.objectContaining({ kind: 'magic', tiles: [meleeTile] }),
       );
@@ -973,7 +973,7 @@ describe('Awakened Duke', () => {
     expect(engine.getState().damageHistory).toContainEqual(
       expect.objectContaining({ source: 'Magic bolt', tick: 10, effectiveDamage: 0 }),
     );
-    expect(audioCues(engine)).not.toContainEqual(expect.objectContaining({ cue: 'magic' }));
+    expect(dukeCues(engine)).not.toContainEqual(expect.objectContaining({ cue: 'magic' }));
     expect(engine.getLastTickEvents()).not.toContainEqual(
       expect.objectContaining({
         type: 'encounter_visual',
@@ -1074,7 +1074,7 @@ describe('Awakened Duke', () => {
         expect.objectContaining({ kind: 'slam', impactTick: 8 }),
       ]),
     );
-    expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'slamWindup', tick: 6 }));
+    expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'slamWindup', tick: 6 }));
     expect(engine.getLastTickEvents()).toContainEqual(
       expect.objectContaining({
         type: 'encounter_visual',
@@ -1120,11 +1120,11 @@ describe('Awakened Duke', () => {
     startAwakeDukeOpening(engine);
     advanceTo(engine, 31);
     expect(snapshot(engine).visuals.hazards.find((hazard) => hazard.kind === 'gaze')?.impactTick).toBe(36);
-    expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'gazeWindup', tick: 31 }));
+    expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'gazeWindup', tick: 31 }));
     advanceTo(engine, 35, [x, y]);
     expect(engine.getState().playerPosition).toEqual([x, y]);
     expect(received(engine, 'Freezing Gaze')).toBe(false);
-    expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'gazeAvoided', tick: 35 }));
+    expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'gazeAvoided', tick: 35 }));
     expect(engine.getLastTickEvents()).toContainEqual(
       expect.objectContaining({
         type: 'game_message',
@@ -1182,8 +1182,8 @@ describe('Awakened Duke', () => {
       }),
     );
     // The avoided-Gaze sound does not play; no capture records what a failure sounds like.
-    expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'gazeFailed', tick: simCheck }));
-    expect(audioCues(engine)).not.toContainEqual(expect.objectContaining({ cue: 'gazeAvoided' }));
+    expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'gazeFailed', tick: simCheck }));
+    expect(dukeCues(engine)).not.toContainEqual(expect.objectContaining({ cue: 'gazeAvoided' }));
     expect(received(engine, 'Freezing Gaze')).toBe(false);
 
     const random = mockCombatRolls(engine).mockReturnValue(0.999);
@@ -1212,7 +1212,7 @@ describe('Awakened Duke', () => {
     expect(snapshot(engine).visuals.hazards).toContainEqual(
       expect.objectContaining({ kind: 'vent', landingTick: launch + 3, expiresTick: launch + fade }),
     );
-    expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'vent', tick: launch + 3 }));
+    expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'vent', tick: launch + 3 }));
     expect(received(engine, 'Gas flare')).toBe(false);
     advanceTo(engine, launch + fade);
     const hits = engine.getDamageHistory().filter(({ source }) => source === 'Gas flare');
@@ -1302,16 +1302,16 @@ describe('Awakened Duke', () => {
     advanceTo(engine, lastFlareTick);
     const flares = snapshot(engine).visuals.hazards.filter((hazard) => hazard.kind === 'vent');
     expect(flares.map(({ impactTick }) => impactTick)).toEqual(flareImpacts);
-    expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'ventLaunch', tick: lastFlareTick }));
+    expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'ventLaunch', tick: lastFlareTick }));
     for (let tick = lastFlareTick; tick < bileTick; tick++) {
       advanceTo(engine, tick);
-      expect(audioCues(engine)).not.toContainEqual(expect.objectContaining({ cue: 'bile' }));
+      expect(dukeCues(engine)).not.toContainEqual(expect.objectContaining({ cue: 'bile' }));
       expect(snapshot(engine).state.bileTicksRemaining).toBe(0);
     }
     // Duke spits at the player's tile before this tick's step: the flight time depends on it.
     const castTile = [...engine.getState().playerPosition];
     advanceTo(engine, bileTick);
-    expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'bile', tick: bileTick }));
+    expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'bile', tick: bileTick }));
     expect(snapshot(engine).visuals.pose).toEqual({ clip: 'bile', startTick: bileTick, target: castTile });
     expect(snapshot(engine).state.bileTicksRemaining).toBe(15);
     expect(snapshot(engine).visuals.hazards.some((hazard) => hazard.kind === 'bile')).toBe(false);
@@ -1330,7 +1330,7 @@ describe('Awakened Duke', () => {
     expect(received(engine, 'Bile pool')).toBe(false);
     expect(snapshot(engine).visuals.pose).toMatchObject({ clip: 'bile', startTick: bileTick });
     advanceTo(engine, nextAttackTick, [31, 45]);
-    expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'magicLaunch', tick: nextAttackTick }));
+    expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'magicLaunch', tick: nextAttackTick }));
   });
 
   it.each(DUKE_BILE_MELEE_CAPTURES)('matches the recorded $phase bile and melee damage ticks', (capture) => {
@@ -1395,7 +1395,7 @@ describe('Awakened Duke', () => {
     let launches = 0;
     for (let tick = 2; tick <= 105; tick++) {
       advanceTo(engine, tick);
-      const cues = audioCues(engine);
+      const cues = dukeCues(engine);
       if (cues.some((event) => 'cue' in event && event.cue === 'ventLaunch')) launches++;
       if (cues.some((event) => 'cue' in event && event.cue === 'bile')) casts.push(tick);
     }
@@ -1413,7 +1413,7 @@ describe('Awakened Duke', () => {
     let warningTick = 0;
     for (let tick = 1; tick <= 250 && volleyCasts.length < expected.length; tick++) {
       advanceTo(engine, tick);
-      const cues = audioCues(engine);
+      const cues = dukeCues(engine);
       if (cues.some((event) => 'cue' in event && event.cue === 'ventLaunch')) {
         launchCount++;
         if (launchCount % 4 === 0) warningTick = tick + DUKE_CONSECUTIVE_BILE_DELAY;
@@ -1429,7 +1429,7 @@ describe('Awakened Duke', () => {
     advanceTo(engine, 60);
     engine.applyAction({ type: 'applyBossHpPreset', hp: 1697 });
     advanceTo(engine, 63);
-    expect(audioCues(engine)).not.toContainEqual(expect.objectContaining({ cue: 'bile' }));
+    expect(dukeCues(engine)).not.toContainEqual(expect.objectContaining({ cue: 'bile' }));
     expect(snapshot(engine).state.bileTicksRemaining).toBe(0);
   });
 
@@ -1455,17 +1455,15 @@ describe('Awakened Duke', () => {
         .every(([, y]) => y < ORB_LANE.y),
     ).toBe(true);
     // The second shot for the middle grate cancels the previous cloud's pulse.
-    expect(audioCues(engine)).not.toContainEqual(expect.objectContaining({ cue: 'ventIdle', position: [31, 46] }));
+    expect(dukeCues(engine)).not.toContainEqual(expect.objectContaining({ cue: 'ventIdle', position: [31, 46] }));
     expect(received(engine, 'Gas flare')).toBe(false);
     advanceTo(engine, 61, retreat);
-    expect(audioCues(engine)).toEqual([expect.objectContaining({ cue: 'ventIdle', position: [31, 46], tick: 61 })]);
+    expect(dukeCues(engine)).toEqual([expect.objectContaining({ cue: 'ventIdle', position: [31, 46], tick: 61 })]);
     expect(received(engine, 'Gas flare')).toBe(true);
     advanceTo(engine, 62, retreat);
-    expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'vent', position: [28, 46], tick: 62 }));
+    expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'vent', position: [28, 46], tick: 62 }));
     advanceTo(engine, 63, retreat);
-    expect(audioCues(engine)).toContainEqual(
-      expect.objectContaining({ cue: 'ventIdle', position: [31, 46], tick: 63 }),
-    );
+    expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'ventIdle', position: [31, 46], tick: 63 }));
   });
 
   // 20261126-232238-Duke.jsonl ticks 139–157: gaze, one basic, then the due grate volley.
@@ -1474,10 +1472,10 @@ describe('Awakened Duke', () => {
     startAwakeDukeOpening(engine);
     const gazeTick = 120;
     advanceTo(engine, gazeTick, [27, 51]);
-    expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'gazeWindup' }));
+    expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'gazeWindup' }));
     expect(engine.getState().npcs[0].attackTimer).toEqual({ nextAttackTick: gazeTick + 6, attackSpeed: 6 });
     advanceTo(engine, gazeTick + 6, [27, 51]);
-    expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'slamWindup' }));
+    expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'slamWindup' }));
     expect(advanceThroughFlareLaunches(engine, gazeTick + 18)).toEqual([131, 134, 136, 138]);
     const hazards = snapshot(engine).visuals.hazards;
     expect(hazards.filter(({ kind }) => kind === 'vent')).toHaveLength(4);
@@ -1496,7 +1494,7 @@ describe('Awakened Duke', () => {
       engine.advanceTick(tile);
       expect(engine.getState().playerPosition).toEqual(tile);
       if (engine.currentTick === simCast)
-        expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'bile' }));
+        expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'bile' }));
     }
     const pools = snapshot(engine)
       .visuals.hazards.filter(({ kind }) => kind === 'bile')
@@ -1621,7 +1619,7 @@ describe('Awakened Duke', () => {
     for (let tick = 1; tick <= 39; tick++) {
       advanceTo(engine, tick, [31, 45]);
       const orbTile = snapshot(engine).visuals.orbTile;
-      const spawned = audioCues(engine).some((event) => 'cue' in event && event.cue === 'orbSpawn');
+      const spawned = dukeCues(engine).some((event) => 'cue' in event && event.cue === 'orbSpawn');
       if (spawned && orbTile) {
         spawns.push(orbTile);
         expect(warnings(engine)).toContainEqual({ tick: tick - leadTicks, tile: orbTile });
@@ -1665,7 +1663,7 @@ describe('Awakened Duke', () => {
       for (let tick = 1; tick <= 75; tick++) {
         advanceTo(engine, tick, [31, 45]);
         const orbTile = snapshot(engine).visuals.orbTile;
-        if (audioCues(engine).some((event) => 'cue' in event && event.cue === 'orbSpawn') && orbTile) {
+        if (dukeCues(engine).some((event) => 'cue' in event && event.cue === 'orbSpawn') && orbTile) {
           spawns.push(orbTile[0]);
         }
       }
@@ -1693,7 +1691,7 @@ describe('Awakened Duke', () => {
     const simNextSpawn = simSpawn + nextSpawnTick - spawnTick;
     advanceTo(engine, simSpawn, contactTile);
     expect(snapshot(engine).visuals.orbTile).toEqual(spawnTile);
-    expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'orbSpawn', position: spawnTile }));
+    expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'orbSpawn', position: spawnTile }));
     advanceTo(engine, simSpawn + contactTick - spawnTick, contactTile);
     expect(snapshot(engine).visuals.orbTile).toEqual(contactTile);
     expect(received(engine, 'Orb of Darkness')).toBe(false);
@@ -1705,7 +1703,7 @@ describe('Awakened Duke', () => {
     }
     expect(snapshot(engine).visuals.orbTile).toBeNull();
     expect(snapshot(engine).visuals.orbBursts).toContainEqual({ tick: simHit, tile: contactTile });
-    expect(audioCues(engine)).toContainEqual(
+    expect(dukeCues(engine)).toContainEqual(
       expect.objectContaining({ cue: 'orbHit', tick: simHit, position: [33, 51] }),
     );
     expect(engine.getState().damageHistory).toContainEqual(
@@ -1732,7 +1730,7 @@ describe('Awakened Duke', () => {
         const tick = 3 + index * repeatInterval;
         advanceTo(engine, tick);
         expect(snapshot(engine).visuals.orbTile).toEqual(expectedTile);
-        expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'orbSpawn', position: expectedTile }));
+        expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'orbSpawn', position: expectedTile }));
       }
       if (attempt === 0) engine.reset(undefined, runConfig);
     }
@@ -1754,14 +1752,14 @@ describe('Awakened Duke', () => {
     for (const { spawnTick, lastTile, soundTile } of sweeps) {
       advanceTo(engine, spawnTick + lane, [31, 45]);
       expect(snapshot(engine).visuals.orbTile).toEqual(lastTile);
-      expect(audioCues(engine).filter((event) => 'cue' in event && event.cue === 'orbEnd')).toEqual([]);
+      expect(dukeCues(engine).filter((event) => 'cue' in event && event.cue === 'orbEnd')).toEqual([]);
       advanceTo(engine, spawnTick + lane + 1, [31, 45]);
       expect(snapshot(engine).visuals.orbTile).toBeNull();
       expect(snapshot(engine).visuals.orbBursts).toContainEqual({ tick: spawnTick + lane + 1, tile: lastTile });
-      expect(audioCues(engine)).toContainEqual(
+      expect(dukeCues(engine)).toContainEqual(
         expect.objectContaining({ cue: 'orbEnd', tick: spawnTick + lane + 1, position: soundTile }),
       );
-      expect(audioCues(engine)).not.toContainEqual(expect.objectContaining({ cue: 'orbHit' }));
+      expect(dukeCues(engine)).not.toContainEqual(expect.objectContaining({ cue: 'orbHit' }));
     }
   });
 
@@ -1779,7 +1777,7 @@ describe('Awakened Duke', () => {
     const engine = createDukeRun('vents');
     const timer = () => engine.getState().npcs[0].attackTimer;
     advanceTo(engine, 5);
-    expect(audioCues(engine)).toContainEqual(expect.objectContaining({ cue: 'ventLaunch' }));
+    expect(dukeCues(engine)).toContainEqual(expect.objectContaining({ cue: 'ventLaunch' }));
     expect(timer()).toEqual({ nextAttackTick: 8, attackSpeed: 3 });
     advanceTo(engine, 8);
     expect(timer()).toEqual({ nextAttackTick: 10, attackSpeed: 2 });
@@ -1850,7 +1848,7 @@ describe('Awakened Duke', () => {
     for (const tick of [14, 15, 16]) {
       advanceTo(warned, tick);
       expect(orbVisuals(warned)).toEqual({ orbTile: null, orbBursts: [], orbWarnings: [warning] });
-      expect(audioCues(warned)).not.toContainEqual(expect.objectContaining({ cue: 'orbSpawn' }));
+      expect(dukeCues(warned)).not.toContainEqual(expect.objectContaining({ cue: 'orbSpawn' }));
     }
   });
 
@@ -1932,7 +1930,7 @@ describe('Awakened Duke', () => {
     engine.setAttackTarget(WARDEN_ID);
     const random = mockCombatRolls(engine).mockReturnValue(0.999);
     const dukeActions = () =>
-      audioCues(engine).flatMap((event) => ('cue' in event && event.cue !== 'dukeHit' ? [event.cue] : []));
+      dukeCues(engine).flatMap((event) => ('cue' in event && event.cue !== 'dukeHit' ? [event.cue] : []));
     try {
       advanceTo(engine, 14, front);
       // The swing that lands on 16 is rolled at its launch on 15.

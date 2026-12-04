@@ -10,7 +10,7 @@ import type { GameEvent } from './events/types';
 /**
  * Reads recordings made before the encounter visual batch existed. Their encounter-specific wire
  * shapes become today's events as a recording is loaded, before any consumer sees a frame, so playback,
- * seeking, audio and the effect index only ever know the current shapes. Each converted event keeps its
+ * seeking and the effect index only ever know the current shapes. Each converted event keeps its
  * id, tick, frame, position in the frame, cue order and every per-occurrence parameter; any other event
  * passes through untouched. The input is never modified.
  *

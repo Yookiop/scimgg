@@ -1,6 +1,6 @@
 # Events
 
-Events are the semantic bridge from simulation to render/audio: the simulation says *what*
+Events are the semantic bridge from simulation to rendering: the simulation says *what*
 happened (`attackKind: 'magic_fire'`), never a cache or asset id, outside the
 [visual batches](#visual-batches) below; the renderer decides how it looks.
 
@@ -14,9 +14,8 @@ happened (`attackKind: 'magic_fire'`), never a cache or asset id, outside the
   (no `eventId`/`tick`); `emit` stamps the tick from `setTick` and a monotonically increasing
   `eventId`; the engine `flush()`es the buffer each tick.
 - Several payload fields exist for reasons their names do not carry:
-  `hit_applied.targetPosition` drives positional audio attenuation; `xp_drop.predictedHit` is
-  emitted on the attack tick so the XP drop overlay can show a hit before a delayed hit lands.
-  Read the union.
+  `hit_applied.targetPosition` records where a hit landed; `xp_drop.predictedHit` is emitted on
+  the attack tick so the XP drop overlay can show a hit before a delayed hit lands. Read the union.
 
 ## Visual batches
 
@@ -57,10 +56,6 @@ installed.
 Live visuals consume events through `lastProcessedEventId`: `SceneCompositor.build()` filters
 them with `getUnprocessedEvents()` and hands the new ones to the cue player, controllers and
 `onEncounterEvents()`, so a one-shot effect fires once however many frames render the same tick.
-History-backed cues come from the replay index instead. Event audio consumes the displayed frame
-through its own `lastPlayedAudioEventId` while unpaused. A replay discontinuity rewinds the cursor so the landed frame's own events are consumed
-again ([Replay timeline discontinuity](replay-timeline-discontinuity.md)).
-
-The tick an event is *delivered* on can matter beyond its `tick` field: `EventAudioPlayer` measures
-`delayCycles` from the flush the event arrives on (example: Yama's fireball barrage in
-[the sound-ID audit](audio-sound-ids.md#the-fireball-barrages-delays-are-measured-from-the-sets-start-tick)).
+History-backed cues come from the replay index instead. A replay discontinuity rewinds the cursor
+so the landed frame's own events are consumed again
+([Replay timeline discontinuity](replay-timeline-discontinuity.md)).
