@@ -349,6 +349,13 @@ export interface PersistedSettings {
   dpsOverlayShowDetails: boolean;
   /** Detailed DPS overlay position. `null` = its default slot. */
   detailedDpsPosition: UIPosition | null;
+  /**
+   * Max Hit plugin: a small readout of the player's own max hit — levels, boosts, prayer and
+   * equipment, with no target — so it answers in the lobby too. Presentation only.
+   */
+  showMaxHit: boolean;
+  /** Max Hit overlay position. `null` = its default slot. */
+  maxHitPosition: UIPosition | null;
   showSoundDebug: boolean;
   showCameraDebug: boolean;
   showModifierKeys: boolean;
@@ -678,6 +685,7 @@ const PLATFORM_OVERRIDE_KEY_SET: ReadonlySet<keyof PersistedSettings> = new Set(
 /** The simulator's own overlays the Mobile layout lets the user move (in its edit mode). */
 export interface MobileLayoutPlacement {
   readonly detailedDps?: UIPosition;
+  readonly maxHit?: UIPosition;
   readonly prayerFlick?: UIPosition;
   readonly zukSetTimer?: UIPosition;
 }
@@ -685,6 +693,7 @@ export interface MobileLayoutPlacement {
 /** Each stored position that reads from {@link PersistedSettings.mobileLayoutPlacement} in Mobile. */
 const MOBILE_LAYOUT_PLACEMENT_KEYS = {
   detailedDpsPosition: 'detailedDps',
+  maxHitPosition: 'maxHit',
   prayerFlickPosition: 'prayerFlick',
   zukSetTimerPosition: 'zukSetTimer',
 } as const satisfies Partial<Record<keyof PersistedSettings, keyof MobileLayoutPlacement>>;
@@ -721,6 +730,7 @@ function applyLayoutPlacement(settings: PersistedSettings): PersistedSettings {
   return {
     ...settings,
     detailedDpsPosition: bucket.detailedDps ?? null,
+    maxHitPosition: bucket.maxHit ?? null,
     prayerFlickPosition: bucket.prayerFlick ?? null,
     zukSetTimerPosition: bucket.zukSetTimer ?? null,
   };
@@ -759,6 +769,11 @@ export const DEFAULT_PRAYER_FLICK_POSITION: UIPosition | null = null;
  * component owns. Becomes a concrete UIPosition once the player Alt+drags it.
  */
 export const DEFAULT_DETAILED_DPS_POSITION: UIPosition | null = null;
+/**
+ * `null` = follow the Max Hit overlay's own default slot, which the component
+ * owns. Becomes a concrete UIPosition once the player Alt+drags it.
+ */
+export const DEFAULT_MAX_HIT_POSITION: UIPosition | null = null;
 export const DEFAULT_UI_SCALE = 1.0;
 export const FIGHT_START_COUNTDOWN_TICKS_MIN = 1;
 export const FIGHT_START_COUNTDOWN_TICKS_MAX = 5;
@@ -807,6 +822,8 @@ export const PERSISTED_SETTINGS_DEFAULTS: PersistedSettings = {
   showDetailedDps: false,
   dpsOverlayShowDetails: false,
   detailedDpsPosition: DEFAULT_DETAILED_DPS_POSITION,
+  showMaxHit: false,
+  maxHitPosition: DEFAULT_MAX_HIT_POSITION,
   showSoundDebug: false,
   showCameraDebug: false,
   showModifierKeys: false,
@@ -1308,6 +1325,8 @@ const PersistedSettingsShape = {
   showDetailedDps: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.showDetailedDps),
   dpsOverlayShowDetails: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.dpsOverlayShowDetails),
   detailedDpsPosition: z.unknown().transform(parseStoredPosition),
+  showMaxHit: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.showMaxHit),
+  maxHitPosition: z.unknown().transform(parseStoredPosition),
   showSoundDebug: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.showSoundDebug),
   showCameraDebug: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.showCameraDebug),
   showModifierKeys: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.showModifierKeys),

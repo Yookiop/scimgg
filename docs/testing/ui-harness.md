@@ -195,7 +195,7 @@ App knows nothing about this API: it fills a `DevHarnessSource` ref ([`devHarnes
 | `hint-toast` | live | The quick-prayer orb pressed with no quick prayers chosen. | |
 | `hint-bar` | live | Alt pressed on the window, as the keyboard does. Held until a real key-up or blur. | |
 | `viewport-size-warning` | live | A locked resolution 200 px larger than the window each way. | Not with `settings` (App hides it while Settings is open). |
-| `dps-overlay`, `prayer-flick`, `status-bars` | live | The plugin's own setting on. | XP drops and the boss bar are on already. |
+| `dps-overlay`, `max-hit`, `prayer-flick`, `status-bars` | live | The plugin's own setting on. | XP drops and the boss bar are on already. |
 | `fps`, `tick-timing`, `sound-debug`, `modifier-keys` | live | The debug setting on. | `tick-timing` runs the live loop until it has samples, then stops it. |
 | `mobile` | live | Settings' Device choice set to Mobile, which gives the Mobile layout, its tool window and its first-run sheet. | Not with the desktop top chrome (`menu`, `practice`, `actions`, `replay`, `clip`). A modal listed after it takes its sheet form. |
 | `mobile-edit-bar` | live | `mobile`, then Settings' Edit layout. | As `mobile`. |

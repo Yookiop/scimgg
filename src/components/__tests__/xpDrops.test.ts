@@ -115,7 +115,7 @@ describe('XpDropProjection', () => {
     expect(projection.sample(snapshot(history, 800), ungrouped).map((drop) => drop.bornAtMs)).toEqual([0, 400, 800]);
   });
 
-  it('keeps original stagger slots when zero skills are filtered', () => {
+  it('keeps the original stagger slots when zero skills are filtered', () => {
     const history = [
       frame(0, [
         event(0, 1, [
@@ -129,6 +129,25 @@ describe('XpDropProjection', () => {
 
     expect(drops).toHaveLength(1);
     expect(drops[0]).toMatchObject({ predictedHit: 0, bornAtMs: 400, startOffsetPx: 0 });
+  });
+
+  it('spaces a stack by the caller row height and re-derives it when the height changes', () => {
+    const history = [frame(0, [event(0)]), frame(1, [event(1)])];
+    const tall = { grouped: true, speed: 44, stackSpacingPx: 50 };
+    const projection = new XpDropProjection();
+
+    const drops = projection.sample(snapshot(history, 1200), tall);
+
+    expect(drops[1].startOffsetPx).toBeCloseTo(50 - (600 / 1000) * 44);
+    // A viewer that turns the taller layout off re-derives the positions; nothing is recorded in them.
+    expect(projection.sample(snapshot(history, 1200), grouped)).toEqual(
+      new XpDropProjection().sample(snapshot(history, 1200), grouped),
+    );
+    const slow = { grouped: true, speed: 10 };
+    expect(new XpDropProjection().sample(snapshot(history, 1200), slow)[1].startOffsetPx).toBeCloseTo(26 - 6);
+    expect(projection.sample(snapshot(history, 1200), { ...slow, stackSpacingPx: 50 })[1].startOffsetPx).toBeCloseTo(
+      50 - 6,
+    );
   });
 
   it('orders deferred skill releases between later attacks before deriving their stack destinations', () => {

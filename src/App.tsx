@@ -308,6 +308,8 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
     showDetailedDps,
     detailedDpsPosition,
     dpsOverlayShowDetails,
+    showMaxHit,
+    maxHitPosition,
     showSoundDebug,
     showCameraDebug,
     showModifierKeys,
@@ -3440,6 +3442,9 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                             dpsOverlayShowDetails={dpsOverlayShowDetails}
                             detailedDpsPosition={detailedDpsPosition}
                             onDetailedDpsPositionChange={(position) => updateSetting('detailedDpsPosition', position)}
+                            showMaxHit={showMaxHit}
+                            maxHitPosition={maxHitPosition}
+                            onMaxHitPositionChange={(position) => updateSetting('maxHitPosition', position)}
                             statusBarsEnabled={statusBarsEnabled}
                             statusBarsShowValues={statusBarsShowValues}
                             mobileHotkeys={mobileHotkeys}
@@ -3572,6 +3577,8 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
             onShowDetailedDpsToggle={() => updateSetting('showDetailedDps', !showDetailedDps)}
             dpsOverlayShowDetails={dpsOverlayShowDetails}
             onDpsOverlayShowDetailsToggle={() => updateSetting('dpsOverlayShowDetails', !dpsOverlayShowDetails)}
+            showMaxHit={showMaxHit}
+            onShowMaxHitToggle={() => updateSetting('showMaxHit', !showMaxHit)}
             showSoundDebug={showSoundDebug}
             onShowSoundDebugToggle={() => updateSetting('showSoundDebug', !showSoundDebug)}
             showCameraDebug={showCameraDebug}

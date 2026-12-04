@@ -1148,6 +1148,11 @@ const PLUGIN_ENTRIES: SearchEntry[] = [
     keywords: ['thickness', 'line thickness', 'width'],
   }),
 
+  plugin('maxHit', 'Max Hit', {
+    description: 'The highest hit your current attack can roll, target effects included.',
+    keywords: ['max hit', 'maxhit', 'hit', 'highest hit', 'gear max hit', 'max hit calculator'],
+  }),
+
   plugin('npcHighlights', 'NPC Highlights', {
     description: 'Highlights chosen NPCs and their true tiles.',
     keywords: [

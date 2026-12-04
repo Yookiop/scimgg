@@ -208,6 +208,8 @@ const MALFORMED_SETTINGS = {
   showDetailedDps: 'false',
   dpsOverlayShowDetails: 'false',
   detailedDpsPosition: { x: 'left', y: 0 },
+  showMaxHit: 'false',
+  maxHitPosition: { x: 'left', y: 0 },
   showSoundDebug: 'false',
   showCameraDebug: 'false',
   showModifierKeys: 'false',
@@ -1065,6 +1067,20 @@ describe('usePersistedSettings RuneLite camera defaults', () => {
 
     expect(result.current[0].showDetailedDps).toBe(true);
     expect(result.current[0].dpsOverlayShowDetails).toBe(false);
+  });
+
+  it('defaults the Max Hit plugin to off, with no saved position, and keeps both across a reload', () => {
+    const initial = renderHook(() => usePersistedSettings());
+    expect(PERSISTED_SETTINGS_DEFAULTS.showMaxHit).toBe(false);
+    expect(initial.result.current[0].showMaxHit).toBe(false);
+    expect(initial.result.current[0].maxHitPosition).toBeNull();
+    initial.unmount();
+
+    writeSettings({ showMaxHit: true, maxHitPosition: { x: 120, y: 40, anchorX: 'left', anchorY: 'top' } });
+
+    const { result } = renderHook(() => usePersistedSettings());
+    expect(result.current[0].showMaxHit).toBe(true);
+    expect(result.current[0].maxHitPosition).toEqual({ x: 120, y: 40, anchorX: 'left', anchorY: 'top' });
   });
 
   it('preserves stored RuneLite-compatible Camera plugin values', () => {

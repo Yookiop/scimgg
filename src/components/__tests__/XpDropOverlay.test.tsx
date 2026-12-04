@@ -63,8 +63,9 @@ describe('XP drop sprite lifecycle', () => {
       ),
     });
     const drop = container.querySelector<HTMLElement>('.xp-drop');
-    const canvas = container.querySelector('canvas');
-    expect(drop?.textContent).toBe('100 (25)');
+    const canvas = container.querySelector<HTMLCanvasElement>('.xp-drop__icon');
+    expect(drop?.querySelector('.xp-drop__damage')?.textContent).toBe('25');
+    expect(drop?.querySelector('.xp-drop__text')?.textContent).toBe('100');
     expect(container.querySelector('img')).toBeNull();
     expect(canvas?.style.width).toBe('16px');
     expect(canvas?.style.height).toBe('20px');
@@ -72,7 +73,7 @@ describe('XP drop sprite lifecycle', () => {
 
     rerender(<XpDropOverlay {...props} overlayScale={1.5} />);
     expect(container.querySelector('.xp-drop')).toBe(drop);
-    expect(container.querySelector('canvas')).toBe(canvas);
+    expect(container.querySelector('.xp-drop__icon')).toBe(canvas);
     expect(canvas?.width).toBe(24);
     expect(canvas?.height).toBe(30);
 
@@ -85,7 +86,7 @@ describe('XP drop sprite lifecycle', () => {
     expect(canvas?.width).toBe(16);
     expect(canvas?.height).toBe(20);
     rerender(<XpDropOverlay {...props} overlayScale={2} overlayOuterScale={0.75} />);
-    expect(container.querySelector('canvas')).toBe(canvas);
+    expect(container.querySelector('.xp-drop__icon')).toBe(canvas);
     expect(container.querySelector('.xp-drop')).toBe(drop);
     expect(panel?.style.width).toBe('340px');
     expect(canvas?.width).toBe(24);
@@ -97,7 +98,7 @@ describe('XP drop sprite lifecycle', () => {
     });
     expect(drop?.style.transform).toContain('-26.40px');
     expect(onRender).not.toHaveBeenCalled();
-    expect(container.querySelector('canvas')).toBe(canvas);
+    expect(container.querySelector('.xp-drop__icon')).toBe(canvas);
     act(() => {
       timeline.snapshot = { ...timeline.snapshot!, tick: 4 };
       for (const listener of timeline.listeners) listener();
@@ -119,6 +120,7 @@ describe('XP drop sprite lifecycle', () => {
     const props = { enabled: true, showPredictedHit: true, showIcons: false, grouped: true, speed: 44 };
     const { container, rerender } = render(<XpDropOverlay {...props} overlayScale={1} />);
     const overlay = container.querySelector<HTMLElement>('.xp-drop-overlay');
+    // The drops' shared right edge is the panel's bottom centre plus the offset.
     expect(overlay?.style.left).toBe('calc(50% + 0px)');
     expect(overlay?.style.top).toBe('106px');
 

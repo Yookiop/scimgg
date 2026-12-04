@@ -1164,7 +1164,7 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
           aria-hidden="true"
         >
           <button type="button" className="launcher-btn launcher-btn--plugins">
-            Plugins
+            &gt;&gt;
           </button>
         </div>
       )}
@@ -1179,11 +1179,12 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
           <button
             type="button"
             className={`launcher-btn launcher-btn--plugins${pluginsOpen ? ' is-open' : ''}`}
+            aria-label="Plugins"
             aria-pressed={pluginsOpen}
             data-tutorial="plugins-button"
             onClick={plugins.onToggle}
           >
-            Plugins
+            &gt;&gt;
           </button>
         </div>
       )}

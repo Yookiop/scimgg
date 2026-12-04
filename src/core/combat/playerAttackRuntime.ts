@@ -9,7 +9,9 @@ import type { PlayerActor } from '../actors/PlayerActor';
 import { isAmmoCompatible, isQuiverStorableAmmo } from './ammoCompatibility';
 import type { ResolvedAttackResources } from './attackResources';
 import {
+  type CombatFormulaStance,
   type CombatFormulaStyle,
+  calculateMaxHit,
   lookupPrayerMultipliersFromState,
   type NpcFormulaActor,
   type PlayerFormulaActor,
@@ -39,20 +41,9 @@ const ECLIPSE_ATLATL_IDS: ReadonlySet<number> = new Set([29000, 29851]);
 // Charged quiver, blessed quiver and Dizana's max cape, each with its (l) copy.
 const CHARGED_DIZANA_QUIVER_IDS: ReadonlySet<number> = new Set([28951, 28953, 28955, 28957, 28902, 28906]);
 
-export type PlayerAttackRuntimeInput = {
-  readonly player: Readonly<
-    Pick<
-      PlayerActor,
-      'stats' | 'equipment' | 'equipmentStats' | 'activePrayer' | 'boostPrayers' | 'selectedAttackStyleIndex'
-    >
-  >;
+export type PlayerAttackRuntimeInput = PlayerAttackMaxHitInput & {
   readonly target: Readonly<Pick<NpcActor, 'npcTypeId' | 'formulaStats' | 'debuffs'>> &
     Readonly<Partial<Pick<NpcActor, 'defenceDrainFloor'>>>;
-  readonly formulaStyle: CombatFormulaStyle;
-  readonly magicBaseMaxHitOverride?: number;
-  /** Whole percent added to the prayer Strength multiplier; see `PlayerFormulaActor`. */
-  readonly meleeStrengthBonusPercent?: number;
-  readonly resources: ResolvedAttackResources;
   readonly attackSpeedTicks: number;
   readonly delivery: PlayerAttackDelivery;
   readonly application: PlayerDamageApplication;
@@ -60,6 +51,25 @@ export type PlayerAttackRuntimeInput = {
   readonly standardAccuracyMode?: StandardAccuracyMode;
   readonly defenceStyle?: CombatFormulaStyle;
   readonly manualCast: boolean;
+};
+
+/**
+ * What the attack's own max hit depends on: the player's levels, boosts, prayer and equipment, the
+ * weapon's attack style, and the resources the attack spends. Deliberately no target — see
+ * {@link playerBaseMaxHit}.
+ */
+export type PlayerAttackMaxHitInput = {
+  readonly player: Readonly<
+    Pick<
+      PlayerActor,
+      'stats' | 'equipment' | 'equipmentStats' | 'activePrayer' | 'boostPrayers' | 'selectedAttackStyleIndex'
+    >
+  >;
+  readonly formulaStyle: CombatFormulaStyle;
+  readonly magicBaseMaxHitOverride?: number;
+  /** Whole percent added to the prayer Strength multiplier; see `PlayerFormulaActor`. */
+  readonly meleeStrengthBonusPercent?: number;
+  readonly resources: ResolvedAttackResources;
   readonly lookupItemStats?: (itemId: number) => EquipmentStats | null;
 };
 
@@ -80,23 +90,11 @@ export function planPlayerAttackFromRuntime(input: PlayerAttackRuntimeInput): Pl
   const elementalWeaknessPercent =
     weakness !== undefined && magicBase?.element === weakness.element ? weakness.percent : 0;
 
-  const attacker: PlayerFormulaActor = {
-    kind: 'player',
-    levels: {
-      attack: input.player.stats.attack.current,
-      strength: input.player.stats.strength.current,
-      defence: input.player.stats.defence.current,
-      ranged: input.player.stats.ranged.current,
-      magic: input.player.stats.magic.current,
-    },
-    stance: input.manualCast ? 'Manual Cast' : selectedCombatStance(input.player),
-    voidSet: resolveVoidSet(input.player.equipment),
-    ...(isEclipseAtlatl(input.player.equipment.weapon)
-      ? { rangedStrengthLevel: input.player.stats.strength.current }
-      : {}),
-    ...(magicBaseMaxHit === undefined ? {} : { magicBaseMaxHit }),
-    ...(input.meleeStrengthBonusPercent ? { meleeStrengthBonusPercent: input.meleeStrengthBonusPercent } : {}),
-  };
+  const attacker = buildPlayerFormulaActor(
+    input,
+    magicBaseMaxHit,
+    input.manualCast ? 'Manual Cast' : selectedCombatStance(input.player),
+  );
 
   const plan = planPlayerAttack({
     attacker,
@@ -131,6 +129,50 @@ export function planPlayerAttackFromRuntime(input: PlayerAttackRuntimeInput): Pl
   return plan;
 }
 
+/**
+ * The attack's max hit from the player's levels, boosts, prayer and equipment alone: no target,
+ * no accuracy, no encounter multiplier. This is the number the Max Hit overlay shows, so it also
+ * answers in the lobby, where there is no NPC to roll against. Null when the attack has no usable
+ * resources (no ammo, no runes).
+ */
+export function playerBaseMaxHit(input: PlayerAttackMaxHitInput): number | null {
+  const equipmentStats = resolveEquipmentStats(input);
+  if (equipmentStats === null) return null;
+  const magicBase = input.magicBaseMaxHitOverride === undefined ? resolveMagicBase(input) : undefined;
+  if (magicBase === null) return null;
+  const magicBaseMaxHit = input.magicBaseMaxHitOverride ?? magicBase?.maxHit;
+  return calculateMaxHit(
+    buildPlayerFormulaActor(input, magicBaseMaxHit, selectedCombatStance(input.player)),
+    input.formulaStyle,
+    equipmentStats,
+    lookupPrayerMultipliersFromState(input.player.activePrayer, input.player.boostPrayers),
+  );
+}
+
+function buildPlayerFormulaActor(
+  input: PlayerAttackMaxHitInput,
+  magicBaseMaxHit: number | undefined,
+  stance: CombatFormulaStance,
+): PlayerFormulaActor {
+  return {
+    kind: 'player',
+    levels: {
+      attack: input.player.stats.attack.current,
+      strength: input.player.stats.strength.current,
+      defence: input.player.stats.defence.current,
+      ranged: input.player.stats.ranged.current,
+      magic: input.player.stats.magic.current,
+    },
+    stance,
+    voidSet: resolveVoidSet(input.player.equipment),
+    ...(isEclipseAtlatl(input.player.equipment.weapon)
+      ? { rangedStrengthLevel: input.player.stats.strength.current }
+      : {}),
+    ...(magicBaseMaxHit === undefined ? {} : { magicBaseMaxHit }),
+    ...(input.meleeStrengthBonusPercent ? { meleeStrengthBonusPercent: input.meleeStrengthBonusPercent } : {}),
+  };
+}
+
 function resolveTarget(target: PlayerAttackRuntimeInput['target']): NpcFormulaActor | null {
   const stats = target.formulaStats;
   if (stats === undefined) return null;
@@ -150,7 +192,7 @@ function resolveTarget(target: PlayerAttackRuntimeInput['target']): NpcFormulaAc
   };
 }
 
-function resolveEquipmentStats(input: PlayerAttackRuntimeInput): Readonly<EquipmentStats> | null {
+function resolveEquipmentStats(input: PlayerAttackMaxHitInput): Readonly<EquipmentStats> | null {
   switch (input.resources.kind) {
     case 'ammo': {
       const ammoStats = input.lookupItemStats?.(input.resources.ammoId) ?? null;
@@ -169,7 +211,7 @@ function resolveEquipmentStats(input: PlayerAttackRuntimeInput): Readonly<Equipm
 }
 
 function applyWeaponStatEffects(
-  input: PlayerAttackRuntimeInput,
+  input: PlayerAttackMaxHitInput,
   stats: Readonly<EquipmentStats>,
 ): Readonly<EquipmentStats> {
   const weaponId = input.player.equipment.weapon;
@@ -225,7 +267,7 @@ function addAmmoStats(base: Readonly<EquipmentStats>, ammo: Readonly<EquipmentSt
 /** A magic attack's base damage, and the element of the spell that deals it (none for a powered staff). */
 type MagicBase = { readonly maxHit: number; readonly element: string | null };
 
-function resolveMagicBase(input: PlayerAttackRuntimeInput): MagicBase | null | undefined {
+function resolveMagicBase(input: PlayerAttackMaxHitInput): MagicBase | null | undefined {
   if (input.formulaStyle !== 'magic') return undefined;
 
   switch (input.resources.kind) {

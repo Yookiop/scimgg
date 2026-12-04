@@ -615,7 +615,7 @@ describe('XpDropOverlay', () => {
     expect(container.querySelector('.xp-drop-overlay')).not.toBeNull();
   });
 
-  it('spawns one grouped drop with skill icons and predicted hit text', () => {
+  it('spawns one grouped drop with skill icons and a hit splat with the estimated damage', () => {
     const { container, publish } = mountXpOverlay({ showPredictedHit: true });
 
     publish(
@@ -631,7 +631,10 @@ describe('XpDropOverlay', () => {
     expect(drop.querySelectorAll('.xp-drop__icon')).toHaveLength(2);
     expect(drop.querySelectorAll('.xp-drop__icon').item(0)).toHaveAttribute('aria-label', 'attack');
     expect(drop.querySelectorAll('.xp-drop__icon').item(1)).toHaveAttribute('aria-label', 'hitpoints');
-    expect(dropText(container)).toBe('133 (25)');
+    expect(dropText(container)).toBe('133');
+    // The splat row sits above the XP row and carries the attack's estimated hit.
+    expect(drop.querySelector('.xp-drop__damage')?.textContent).toBe('25');
+    expect(drop.querySelector('.xp-drop__splat')).toHaveAttribute('data-src', '/assets/ui/hitsplat-damage.png');
   });
 
   it('honors the predicted-hit and icon visibility options', () => {
@@ -640,10 +643,11 @@ describe('XpDropOverlay', () => {
     publish([{ skill: 'magic', amount: 80 }], 30);
 
     expect(container.querySelectorAll('.xp-drop__icon')).toHaveLength(0);
+    expect(container.querySelector('.xp-drop__damage')).toBeNull();
     expect(dropText(container)).toBe('80');
   });
 
-  it('releases ungrouped drops 400ms of displayed time apart with predicted hit only on the first drop', () => {
+  it('releases ungrouped drops 400ms of displayed time apart with the hit only on the first drop', () => {
     const { container, publish, at } = mountXpOverlay({ grouped: false, showPredictedHit: true });
 
     publish(
@@ -655,7 +659,8 @@ describe('XpDropOverlay', () => {
       25,
     );
     expect(drops(container)).toHaveLength(1);
-    expect(dropText(container, 0)).toBe('100 (25)');
+    expect(dropText(container, 0)).toBe('100');
+    expect(dropAt(container, 0).querySelector('.xp-drop__damage')?.textContent).toBe('25');
 
     at(399);
     expect(drops(container)).toHaveLength(1);
@@ -663,6 +668,7 @@ describe('XpDropOverlay', () => {
     at(400);
     expect(drops(container)).toHaveLength(2);
     expect(dropText(container, 1)).toBe('50');
+    expect(dropAt(container, 1).querySelector('.xp-drop__damage')).toBeNull();
 
     // The third release lands in the next tick: the clock crosses a tick
     // boundary, and the drop keeps its 400ms slot rather than the tick's.
@@ -671,11 +677,12 @@ describe('XpDropOverlay', () => {
     expect(dropText(container, 2)).toBe('33');
   });
 
-  it('suppresses predicted hit suffix for zero-hit events', () => {
+  it('shows no hit splat for zero-hit events', () => {
     const { container, publish } = mountXpOverlay({ showPredictedHit: true });
 
     publish([{ skill: 'defence', amount: 75 }], 0);
 
+    expect(container.querySelector('.xp-drop__damage')).toBeNull();
     expect(dropText(container)).toBe('75');
   });
 
@@ -690,15 +697,15 @@ describe('XpDropOverlay', () => {
   it('rises at the configured px per displayed second and fades over the last fifth of its life', () => {
     const { container, publish, at } = mountXpOverlay();
     publish([{ skill: 'attack', amount: 100 }]);
-    expect(dropAt(container, 0).style.transform).toBe('translate(-50%, 0.00px)');
+    expect(dropAt(container, 0).style.transform).toBe('translate(0, 0.00px)');
     expect(dropAt(container, 0).style.opacity).toBe('1');
 
     at(500);
-    expect(dropAt(container, 0).style.transform).toBe('translate(-50%, -22.00px)');
+    expect(dropAt(container, 0).style.transform).toBe('translate(0, -22.00px)');
     expect(dropAt(container, 0).style.opacity).toBe('1');
 
     at(1800);
-    expect(dropAt(container, 0).style.transform).toBe('translate(-50%, -79.20px)');
+    expect(dropAt(container, 0).style.transform).toBe('translate(0, -79.20px)');
     expect(dropAt(container, 0).style.opacity).toBe('0.5');
 
     at(1999);
@@ -719,11 +726,11 @@ describe('XpDropOverlay', () => {
     rerender();
     act(() => ticks.set(500 / OSRS_TICK_MS));
     expect(dropAt(container, 0)).toBe(node);
-    expect(node.style.transform).toBe('translate(-50%, -22.00px)');
+    expect(node.style.transform).toBe('translate(0, -22.00px)');
 
     at(1000);
     expect(dropAt(container, 0)).toBe(node);
-    expect(node.style.transform).toBe('translate(-50%, -44.00px)');
+    expect(node.style.transform).toBe('translate(0, -44.00px)');
   });
 
   it('stacks a drop born under a still-rising one one row below it, on the displayed clock', () => {
@@ -735,12 +742,12 @@ describe('XpDropOverlay', () => {
 
     // 600ms of displayed time later the first drop is 6px up; the second starts
     // one row (26px) below where the first now is.
-    expect(dropAt(container, 0).style.transform).toBe('translate(-50%, -6.00px)');
-    expect(dropAt(container, 1).style.transform).toBe('translate(-50%, 20.00px)');
+    expect(dropAt(container, 0).style.transform).toBe('translate(0, -6.00px)');
+    expect(dropAt(container, 1).style.transform).toBe('translate(0, 20.00px)');
 
     at(900);
-    expect(dropAt(container, 0).style.transform).toBe('translate(-50%, -9.00px)');
-    expect(dropAt(container, 1).style.transform).toBe('translate(-50%, 17.00px)');
+    expect(dropAt(container, 0).style.transform).toBe('translate(0, -9.00px)');
+    expect(dropAt(container, 1).style.transform).toBe('translate(0, 17.00px)');
   });
 
   it('rebuilds the drops on screen when a display option changes mid-flight', () => {
@@ -756,7 +763,8 @@ describe('XpDropOverlay', () => {
     expect(dropText(container)).toBe('133');
 
     setProps({ showPredictedHit: true });
-    expect(dropText(container)).toBe('133 (25)');
+    expect(dropText(container)).toBe('133');
+    expect(dropAt(container, 0).querySelector('.xp-drop__damage')?.textContent).toBe('25');
 
     setProps({ showIcons: false });
     expect(container.querySelectorAll('.xp-drop__icon')).toHaveLength(0);
@@ -764,12 +772,23 @@ describe('XpDropOverlay', () => {
     // Speed is px per displayed second, so the same 500ms of age re-lays out at
     // the new rate at once.
     setProps({ speed: 100 });
-    expect(dropAt(container, 0).style.transform).toBe('translate(-50%, -50.00px)');
+    expect(dropAt(container, 0).style.transform).toBe('translate(0, -50.00px)');
 
     setProps({ grouped: false });
     expect(drops(container)).toHaveLength(2);
-    expect(dropText(container, 0)).toBe('100 (25)');
+    expect(dropText(container, 0)).toBe('100');
     expect(dropText(container, 1)).toBe('33');
+  });
+
+  it('keeps drops carrying a hit splat a full two-row height apart', () => {
+    const { container, publish } = mountXpOverlay({ speed: 10, showPredictedHit: true });
+    publish([{ skill: 'attack', amount: 100 }], 25);
+    publish([{ skill: 'strength', amount: 50 }], 25);
+
+    // One tick of rise (6px) under a 50px two-row drop: the second starts 50px
+    // above where the first now is, so the splat row and the XP row never overlap.
+    expect(dropAt(container, 0).style.transform).toBe('translate(0, -6.00px)');
+    expect(dropAt(container, 1).style.transform).toBe('translate(0, 44.00px)');
   });
 
   it('draws the same drops live and in replay at the same displayed simulation time', () => {
@@ -811,23 +830,23 @@ describe('XpDropOverlay', () => {
     act(() => replayStore.setHistory(history));
 
     seek(2500);
-    expect(dropPicture(container)).toEqual(['80|magic|translate(-50%, -57.20px)|1']);
+    expect(dropPicture(container)).toEqual(['80|magic|translate(0, -57.20px)|1']);
 
     // Back to 300ms: the first drop is 300ms old again, the second unborn.
     seek(300);
-    expect(dropPicture(container)).toEqual(['100|attack|translate(-50%, -13.20px)|1']);
+    expect(dropPicture(container)).toEqual(['100|attack|translate(0, -13.20px)|1']);
     const first = dropAt(container, 0);
 
     seek(1500);
     expect(dropAt(container, 0)).toBe(first);
     expect(dropPicture(container)).toEqual([
-      '100|attack|translate(-50%, -66.00px)|1',
-      '80|magic|translate(-50%, -13.20px)|1',
+      '100|attack|translate(0, -66.00px)|1',
+      '80|magic|translate(0, -13.20px)|1',
     ]);
 
     // A scrub preview shows the previewed frame at its start.
     act(() => replayStore.setPreview({ frameIndex: 0, state: history[0].state, events: history[0].events }));
-    expect(dropPicture(container)).toEqual(['100|attack|translate(-50%, 0.00px)|1']);
+    expect(dropPicture(container)).toEqual(['100|attack|translate(0, 0.00px)|1']);
   });
 
   it('swaps to the loaded recording when the replay history is replaced', () => {
@@ -840,7 +859,7 @@ describe('XpDropOverlay', () => {
     const loaded = [xpFrame(0, [makeXpDropEvent(0, [{ skill: 'magic', amount: 80 }])])];
     act(() => replayStore.setHistory(loaded));
 
-    expect(dropPicture(container)).toEqual(['80|magic|translate(-50%, -13.20px)|1']);
+    expect(dropPicture(container)).toEqual(['80|magic|translate(0, -13.20px)|1']);
   });
 
   it('replaces text, icons and hit when the loaded recording reuses the event ids of the last one', () => {
@@ -860,12 +879,14 @@ describe('XpDropOverlay', () => {
     );
     act(() => replayStore.setHistory(first));
     seek(300);
-    expect(dropPicture(container)).toEqual(['53 (10)|attack|translate(-50%, -13.20px)|1']);
+    expect(dropPicture(container)).toEqual(['53|attack|translate(0, -13.20px)|1']);
+    expect(dropAt(container, 0).querySelector('.xp-drop__damage')?.textContent).toBe('10');
 
     const loaded = [xpFrame(0, [eventOne([{ skill: 'magic', amount: 99 }], 25)])];
     act(() => replayStore.setHistory(loaded));
 
-    expect(dropPicture(container)).toEqual(['99 (25)|magic|translate(-50%, -13.20px)|1']);
+    expect(dropPicture(container)).toEqual(['99|magic|translate(0, -13.20px)|1']);
+    expect(dropAt(container, 0).querySelector('.xp-drop__damage')?.textContent).toBe('25');
   });
 
   it('shows nothing while a replay has no published history', () => {
@@ -903,7 +924,7 @@ describe('XpDropOverlay', () => {
 
     expect(sample).toHaveBeenCalledTimes(1);
     expect(drops(container)).toHaveLength(1);
-    expect(dropAt(container, 0).style.transform).toBe('translate(-50%, -13.20px)');
+    expect(dropAt(container, 0).style.transform).toBe('translate(0, -13.20px)');
 
     unmount();
     expect(liveSubscriptions()).toBe(0);

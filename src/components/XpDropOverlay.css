@@ -16,18 +16,31 @@
   pointer-events: none;
 }
 
+/* A drop is a right-aligned block: the hit splat and number on one row, the skill icons and XP
+   on the next, both sharing the anchor on their right edge. */
 .xp-drop {
   position: absolute;
-  left: 0;
+  right: 0;
   top: 0;
+  /* Size to the content and grow leftward from the anchor: the absolutely positioned box's
+     containing block is zero-wide, so an auto width would collapse. */
+  width: max-content;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-end;
   gap: 2px; /* plugin default icon spacing */
   white-space: nowrap;
   will-change: transform, opacity;
 }
 
-.xp-drop__icon {
+.xp-drop__row {
+  display: flex;
+  align-items: center;
+  gap: 2px; /* plugin default icon spacing */
+}
+
+.xp-drop__icon,
+.xp-drop__splat {
   /* Native sprite size (16×20 … 25×25, varies per skill) — 1:1 pixels is
      the only always-crisp rendering; see spawnDrop in XpDropOverlay.tsx.
      `pixelated` keeps edges hard if the compositor ever resamples (e.g.
@@ -36,7 +49,8 @@
   image-rendering: pixelated;
 }
 
-.xp-drop__text {
+.xp-drop__text,
+.xp-drop__damage {
   /* Plugin default: RuneScape Bold, white, SHADOW background. 16px is the
      native pixel size of the TTF (see index.css) so glyphs stay crisp even
      though this element animates on its own compositor layer. */

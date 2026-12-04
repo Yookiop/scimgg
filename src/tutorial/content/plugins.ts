@@ -266,6 +266,16 @@ const STEPS: SpotlightStep[] = [
   },
   {
     ...pluginStep(
+      'Max Hit',
+      'A movable readout of the highest hit your current attack can roll against your target, target effects like the <b>Twisted bow</b>’s scaling included. With no target, as in the lobby, it shows your own <b>equipment, boosts and prayer</b>. Use <kbd class="kbd">Alt + Drag</kbd> to move it; on Mobile, use <b>Edit layout</b> in Settings.',
+    ),
+    touch: {
+      description:
+        'The highest hit your current attack can roll against your target, target effects like the <b>Twisted bow</b>’s scaling included. With no target, as in the lobby, it shows your own <b>equipment, boosts and prayer</b>. To move it, use <b>Edit layout</b> in Settings.',
+    },
+  },
+  {
+    ...pluginStep(
       'NPC Highlights',
       '<kbd class="kbd">Shift + Right-click</kbd> an NPC to highlight it, including <b>true tile</b> highlighting for bosses.',
       'npcHighlights',

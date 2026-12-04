@@ -17,7 +17,7 @@ import { WIKI_TIERED_PRAYER_ROWS } from '../../types/__tests__/fixtures/wikiPray
 import { getWeaponCategory } from '../../types/attackStyles';
 import { createEmptyCombatSupplies } from '../../types/encounterLoadout';
 import { createEmptyInventory } from '../../types/inventory';
-import { createStatsFromBaseLevels, type PlayerStats } from '../../types/playerState';
+import { createDefaultStats, createStatsFromBaseLevels, type PlayerStats } from '../../types/playerState';
 import {
   type Coordinate,
   EventType,
@@ -969,6 +969,73 @@ describe('SimulationEngine equipment effects', () => {
 
     expect(rated?.hits[0]?.procChance).toBeCloseTo((rated?.accuracy ?? 0) * 0.2, 10);
     expect(rated?.maxHit).toBe((rated?.profileMaxHit ?? 0) + 8);
+  });
+});
+
+describe('SimulationEngine gear-and-boost max hit', () => {
+  function makeLobby(): SimulationEngine {
+    return new SimulationEngine({
+      encounter: new LobbyEncounter(),
+      startPos: PLAYER_POSITION,
+      objTypeLoader: new DummyTypeLoader(TEST_CACHE_INFO, ObjType),
+    });
+  }
+
+  it('answers without a target, so the lobby and the gear editor can read it', () => {
+    const engine = makeLobby();
+    engine.setEquipment({ weapon: 4718 });
+    engine.setPlayerStats(createDefaultStats());
+
+    const base = engine.getPlayerMaxHit();
+
+    expect(base).toBeGreaterThan(0);
+  });
+
+  it('counts the current Strength boost and the active attack prayer', () => {
+    const engine = makeLobby();
+    engine.setEquipment({ weapon: 4718 });
+    engine.setPlayerStats(createDefaultStats());
+    const base = engine.getPlayerMaxHit() ?? 0;
+
+    // A potion boost: current above the base level. `setPlayerStats` clamps to the max, so the
+    // boost goes onto the actor the way a dose does.
+    const player = engine['worldState'].getPlayer();
+    if (player === null) throw new Error('Expected the player actor');
+    player.stats = { ...player.stats, strength: { current: 112, max: 99 } };
+    const boosted = engine.getPlayerMaxHit() ?? 0;
+    expect(boosted).toBeGreaterThan(base);
+
+    engine.queueBoostPrayer(PrayerType.Piety);
+    engine.advanceTick(engine.getState().playerPosition);
+    expect(engine.getPlayerMaxHit() ?? 0).toBeGreaterThan(boosted);
+  });
+
+  it("matches the target-based projection's base max hit", () => {
+    const engine = makeYamaEngine();
+    engine.setEquipment({ weapon: 4718 });
+
+    expect(engine.getPlayerMaxHit()).toBe(engine.getAdjustedTheoreticalDps()?.baseMaxHit ?? null);
+  });
+
+  it('reports the target-scaled maximum for a live target, not the bare gear max', () => {
+    const engine = makeYamaEngine();
+    engine.setEquipment({ weapon: 20997 }); // Twisted bow
+    engine.setCombatSupplies({ ...createEmptyCombatSupplies(), equippedAmmo: { id: 11212 } }); // dragon arrows
+    engine.setSelectedAttackStyleIndex(1);
+    const projected = engine.getAdjustedTheoreticalDps();
+    if (!projected) throw new TypeError('Expected the Twisted bow projection');
+
+    // Yama's Magic level scales the bow well past its own Strength bonus.
+    expect(engine.getCurrentMaxHit()).toBe(projected.maxHit);
+    expect(engine.getCurrentMaxHit() ?? 0).toBeGreaterThan(engine.getPlayerMaxHit() ?? 0);
+  });
+
+  it('falls back to the gear-and-boost max when the target is gone', () => {
+    const engine = makeLobby();
+    engine.setEquipment({ weapon: 4718 });
+    engine.setPlayerStats(createDefaultStats());
+
+    expect(engine.getCurrentMaxHit()).toBe(engine.getPlayerMaxHit());
   });
 });
 

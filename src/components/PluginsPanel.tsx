@@ -181,6 +181,8 @@ interface PluginsPanelProps {
   onShowDetailedDpsToggle: () => void;
   dpsOverlayShowDetails: boolean;
   onDpsOverlayShowDetailsToggle: () => void;
+  showMaxHit: boolean;
+  onShowMaxHitToggle: () => void;
   showSoundDebug: boolean;
   onShowSoundDebugToggle: () => void;
   showCameraDebug: boolean;
@@ -883,6 +885,8 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
   onShowDetailedDpsToggle,
   dpsOverlayShowDetails,
   onDpsOverlayShowDetailsToggle,
+  showMaxHit,
+  onShowMaxHitToggle,
   showSoundDebug,
   onShowSoundDebugToggle,
   showCameraDebug,
@@ -2209,6 +2213,8 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
                 </div>
               </div>
             </PluginRow>
+
+            <PluginRow label="Max Hit" pluginKey="maxHit" isOn={showMaxHit} onToggle={onShowMaxHitToggle} />
 
             <PluginRow
               label="NPC Highlights"

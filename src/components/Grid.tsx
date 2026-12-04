@@ -168,6 +168,7 @@ import { HintBar } from './HintBar';
 import { InfoBoxOverlay, InfoBoxPanel } from './InfoBox';
 import { selectInfoboxes } from './InfoBox/selectInfoboxes';
 import { TopChrome, type TopChromeProps } from './launcher/TopChrome';
+import { MAX_HIT_PANEL_HEIGHT, MaxHitOverlay } from './MaxHitOverlay';
 import { Minimap, type MinimapHandle } from './Minimap';
 import { MobileLayoutEditBar } from './MobileLayoutEditBar';
 import { MobileToolWindow } from './MobileToolWindow';
@@ -529,6 +530,9 @@ export interface GridProps {
   dpsOverlayShowDetails?: boolean;
   detailedDpsPosition?: UIPosition | null;
   onDetailedDpsPositionChange?: (position: UIPosition) => void;
+  showMaxHit?: boolean;
+  maxHitPosition?: UIPosition | null;
+  onMaxHitPositionChange?: (position: UIPosition) => void;
   statusBarsEnabled?: boolean;
   statusBarsShowValues?: boolean;
   /** Mobile layout hotkeys bar; see `PersistedSettings.mobileHotkeys`. */
@@ -1310,6 +1314,9 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     dpsOverlayShowDetails = false,
     detailedDpsPosition,
     onDetailedDpsPositionChange,
+    showMaxHit = false,
+    maxHitPosition,
+    onMaxHitPositionChange,
     statusBarsEnabled = false,
     mobileHotkeys,
     mobileHotkeysOpenOnLeft = false,
@@ -1707,6 +1714,12 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
         size: { width: aidWidth, height: detailedDpsHeight * effectiveOverlayScale },
       });
     }
+    if (showMaxHit) {
+      aids.push({
+        id: 'maxHit',
+        size: { width: aidWidth, height: MAX_HIT_PANEL_HEIGHT * effectiveOverlayScale },
+      });
+    }
     if (prayerFlickEnabled) {
       aids.push({
         id: 'prayerFlick',
@@ -1767,6 +1780,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     mobileBuffCount,
     showDetailedDps,
     detailedDpsHeight,
+    showMaxHit,
     prayerFlickEnabled,
     zukSetTimer?.timer,
     effectiveOverlayScale,
@@ -3649,6 +3663,21 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                         locked={mobileHud !== null && !mobileLayoutEditing}
                         editDrag={mobileLayoutEditing}
                         onHeightChange={setDetailedDpsHeight}
+                        viewportWidth={size.width}
+                        viewportHeight={size.height}
+                        exclusionRects={mobileHud?.aidExclusions ?? allExclusionRects}
+                      />
+                    )}
+                    {viewportMeasured && (
+                      <MaxHitOverlay
+                        overlayScale={effectiveOverlayScale}
+                        engine={engine ?? null}
+                        dpsProjection={dpsProjection}
+                        visible={showMaxHit}
+                        position={maxHitPosition ?? mobileHud?.aid('maxHit')}
+                        onPositionChange={mobileHud && !mobileLayoutEditing ? undefined : onMaxHitPositionChange}
+                        locked={mobileHud !== null && !mobileLayoutEditing}
+                        editDrag={mobileLayoutEditing}
                         viewportWidth={size.width}
                         viewportHeight={size.height}
                         exclusionRects={mobileHud?.aidExclusions ?? allExclusionRects}

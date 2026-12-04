@@ -605,7 +605,7 @@ describe('UiHarnessApp', () => {
 
   async function mountHarnessWithXpEvent() {
     installHarnessEnvironment();
-    // One merged drop per attack, so the assertion below reads a single "53 (10)" row.
+    // One merged drop per attack, so the assertions below read a single 53 row with a 10 hit splat.
     saveSetting('osrs-xp-drops', { grouped: true });
     render(
       <UiHarnessApp options={{ ...HARNESS_DEFAULT_OPTIONS, encounter: 'yama_p3', ticks: 2, autoAdvance: false }} />,
@@ -638,14 +638,15 @@ describe('UiHarnessApp', () => {
 
     expect(publish).toHaveBeenCalledExactlyOnceWith(event.tick, [event]);
     expect(document.querySelectorAll('.xp-drop')).toHaveLength(1);
-    expect(screen.getByText('53 (10)')).toBeInTheDocument();
+    expect(screen.getByText('53')).toBeInTheDocument();
+    expect(document.querySelector('.xp-drop__damage')?.textContent).toBe('10');
 
     act(() => controls.tick(4));
 
     expect(controls.getState().currentTick).toBe(event.tick + 4);
     expect(performance.now()).toBe(now);
     expect(document.querySelectorAll('.xp-drop')).toHaveLength(0);
-    expect(screen.queryByText('53 (10)')).toBeNull();
+    expect(screen.queryByText('53')).toBeNull();
   }, 20000);
 
   it('reconstructs XP drops at the recorded age on replay seeks without advancing or republishing live ticks', async () => {
@@ -664,31 +665,28 @@ describe('UiHarnessApp', () => {
 
     seek(event.tick + 1);
     expect(document.querySelectorAll('.xp-drop')).toHaveLength(1);
-    expect(screen.getByText('53 (10)')).toBeInTheDocument();
-    expect(document.querySelector<HTMLElement>('.xp-drop')?.style.transform).toMatch(
-      /translate\(-50%, -26\.4(?:0)?px\)/,
-    );
+    expect(screen.getByText('53')).toBeInTheDocument();
+    expect(document.querySelector('.xp-drop__damage')?.textContent).toBe('10');
+    expect(document.querySelector<HTMLElement>('.xp-drop')?.style.transform).toMatch(/translate\(0, -26\.4(?:0)?px\)/);
 
     seek(event.tick - 1);
     expect(document.querySelectorAll('.xp-drop')).toHaveLength(0);
-    expect(screen.queryByText('53 (10)')).toBeNull();
+    expect(screen.queryByText('53')).toBeNull();
 
     seek(event.tick);
     expect(document.querySelectorAll('.xp-drop')).toHaveLength(1);
-    expect(document.querySelector<HTMLElement>('.xp-drop')?.style.transform).toMatch(/translate\(-50%, 0(?:\.00)?px\)/);
+    expect(document.querySelector<HTMLElement>('.xp-drop')?.style.transform).toMatch(/translate\(0, 0(?:\.00)?px\)/);
 
     seek(event.tick + 1);
     seek(event.tick - 1);
     seek(event.tick + 1);
     expect(document.querySelectorAll('.xp-drop')).toHaveLength(1);
-    expect(screen.getAllByText('53 (10)')).toHaveLength(1);
-    expect(document.querySelector<HTMLElement>('.xp-drop')?.style.transform).toMatch(
-      /translate\(-50%, -26\.4(?:0)?px\)/,
-    );
+    expect(screen.getAllByText('53')).toHaveLength(1);
+    expect(document.querySelector<HTMLElement>('.xp-drop')?.style.transform).toMatch(/translate\(0, -26\.4(?:0)?px\)/);
 
     seek(event.tick + 4);
     expect(document.querySelectorAll('.xp-drop')).toHaveLength(0);
-    expect(screen.queryByText('53 (10)')).toBeNull();
+    expect(screen.queryByText('53')).toBeNull();
     expect(engine.getState().currentTick).toBe(liveTick);
     expect(publish).not.toHaveBeenCalled();
   }, 20000);

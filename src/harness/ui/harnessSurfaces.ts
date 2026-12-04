@@ -97,6 +97,7 @@ export const HARNESS_SURFACES = {
 
   // Plugin overlays that are off by default (XP drops and the boss bar are on).
   'dps-overlay': { kind: 'live', find: css('[data-tutorial="detailed-dps-panel"]') },
+  'max-hit': { kind: 'live', find: css('[data-tutorial="max-hit-overlay"]') },
   'prayer-flick': { kind: 'live', find: css('[data-tutorial="prayer-flick-overlay"]') },
   'status-bars': { kind: 'live', find: css('[data-status-bars]') },
 

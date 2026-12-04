@@ -11,6 +11,12 @@ export const STACK_SPACING_PX = 26;
 export interface XpDropOptions {
   readonly grouped: boolean;
   readonly speed: number;
+  /**
+   * Vertical room one drop needs, in panel pixels: a new drop starts this far above the
+   * previous one's CURRENT position. The overlay passes the height of the layout it draws
+   * (a hit-splat row above the XP row is taller than the XP row alone).
+   */
+  readonly stackSpacingPx?: number;
 }
 
 export interface XpDropEntry {
@@ -51,6 +57,7 @@ export class XpDropProjection {
     if (
       this.history !== snapshot.history ||
       this.options?.grouped !== options.grouped ||
+      this.options?.stackSpacingPx !== options.stackSpacingPx ||
       this.options.speed !== options.speed ||
       snapshot.history.length < this.indexedFrames ||
       (this.indexedFrames > 0 && snapshot.history[this.indexedFrames - 1] !== this.indexedTail)
@@ -106,6 +113,7 @@ export class XpDropProjection {
       }
     }
     if (additions.length === 0) return;
+    const stackSpacingPx = options.stackSpacingPx ?? STACK_SPACING_PX;
     let earliestMs = Number.POSITIVE_INFINITY;
     for (const spawn of additions) earliestMs = Math.min(earliestMs, spawn.entry.bornAtMs);
     const start = upperBound(this.spawns, earliestMs);
@@ -117,7 +125,7 @@ export class XpDropProjection {
       const ageMs = previous ? spawn.entry.bornAtMs - previous.bornAtMs : LIFETIME_MS;
       const startOffsetPx =
         previous && ageMs < LIFETIME_MS
-          ? Math.max(0, previous.startOffsetPx - (ageMs / 1000) * options.speed + STACK_SPACING_PX)
+          ? Math.max(0, previous.startOffsetPx - (ageMs / 1000) * options.speed + stackSpacingPx)
           : 0;
       this.spawns.push({ ...spawn, entry: { ...spawn.entry, startOffsetPx } });
     }

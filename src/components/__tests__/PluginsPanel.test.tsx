@@ -67,6 +67,8 @@ const baseProps: React.ComponentProps<typeof PluginsPanel> = {
   onShowDetailedDpsToggle: noop,
   dpsOverlayShowDetails: PERSISTED_SETTINGS_DEFAULTS.dpsOverlayShowDetails,
   onDpsOverlayShowDetailsToggle: noop,
+  showMaxHit: PERSISTED_SETTINGS_DEFAULTS.showMaxHit,
+  onShowMaxHitToggle: noop,
   showSoundDebug: PERSISTED_SETTINGS_DEFAULTS.showSoundDebug,
   onShowSoundDebugToggle: noop,
   showCameraDebug: PERSISTED_SETTINGS_DEFAULTS.showCameraDebug,

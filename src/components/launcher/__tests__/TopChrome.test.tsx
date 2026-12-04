@@ -1812,12 +1812,14 @@ describe('Plugins and the FPS readout', () => {
   const open = (inset: number, onToggle = vi.fn()) => ({ open: true, inset, onToggle });
   const pluginsButton = () => screen.getByRole('button', { name: 'Plugins' });
 
-  it("keeps Plugins labeled in the window's top-right corner, over the frame, with the FPS readout under it", () => {
+  it("keeps the squared Plugins toggle in the window's top-right corner, over the frame, with the FPS readout under it", () => {
     const onToggle = vi.fn();
     renderChrome({ plugins: closed(onToggle), showFps: true });
     const plugins = pluginsButton();
     expect(plugins).not.toHaveClass('launcher-btn--icon');
-    expect(plugins.textContent).toBe('Plugins');
+    // A chevron on screen, the drawer's name for assistive tech and the search.
+    expect(plugins.textContent).toBe('>>');
+    expect(plugins).toHaveAttribute('aria-label', 'Plugins');
     expect(plugins.parentElement?.style.left).toBe(`${765 - 4 - CORNER_WIDTH}px`);
     expect(plugins.parentElement?.style.top).toBe('4px');
     expect(plugins).toHaveAttribute('aria-pressed', 'false');

@@ -4,12 +4,13 @@ import { useDisplayTimeline } from '../contexts/DisplayTimelineContext';
 import type { XpSkill } from '../core/events/types';
 import type { ReplayDisplayFrame } from '../core/ReplayRecorder';
 import type { UIPosition } from '../hooks/usePersistedSettings';
+import { HITSPLAT_SPRITE_BY_TYPE } from '../render/components/hitsplatSprites';
 import { OSRS_TICK_MS } from '../types/simulation';
 import type { ExclusionRect } from './DraggablePanel';
 import { DraggablePanel } from './DraggablePanel';
 import { PixelSprite } from './PixelSprite';
 import { PanelContentScaleProvider, usePanelContentScale } from './panelContentScale';
-import { FADE_START_FRACTION, LIFETIME_MS, type XpDropEntry, XpDropProjection } from './xpDrops';
+import { FADE_START_FRACTION, LIFETIME_MS, STACK_SPACING_PX, type XpDropEntry, XpDropProjection } from './xpDrops';
 import './XpDropOverlay.css';
 
 /**
@@ -22,7 +23,11 @@ import './XpDropOverlay.css';
  *     skill (2px gaps, icons sized to the font height)
  *   - UNGROUPED: one drop per skill, released 400ms apart (the plugin's
  *     20-frame groupedDelay), predicted hit attached to the first drop
- *   - optional predicted hit appended as " (N)"
+ *   - the predicted hit, when shown, is a damage splat above the XP row
+ *     carrying the attack's estimated hit, as the client's own hitsplat does
+ *
+ * Drops are right-aligned on one fixed right edge (the overlay's anchor) and rise as a block, so
+ * a stack of them reads as one column with the numbers lining up.
  *
  * The sim emits one pre-grouped `xp_drop` event per player attack on the
  * ATTACK tick (see PlayerAutoAttackSystem). The drops on screen are a
@@ -44,6 +49,13 @@ export const XP_DROP_PANEL = { width: 170, height: 130 } as const;
 const PANEL_WIDTH = XP_DROP_PANEL.width;
 const PANEL_HEIGHT = XP_DROP_PANEL.height;
 const SPAWN_BOTTOM_OFFSET_PX = 24;
+
+/**
+ * A drop that carries the hit splat is two rows tall: a 23px splat and its number, 2px of gap,
+ * then the 25px skill-icon row. The next drop starts this far above the previous one so the two
+ * do not overlap on the way up.
+ */
+const HIT_STACK_SPACING_PX = 50;
 
 /** Default slot: left of the minimap/orb cluster. */
 const DEFAULT_POSITION: UIPosition = { x: 235, y: 96, anchorX: 'right', anchorY: 'top' };
@@ -69,7 +81,7 @@ interface XpDropOverlayProps {
   showIcons: boolean;
   /** Upward drift speed in px per second of displayed simulation time. */
   speed: number;
-  /** Where the drops appear, relative to the panel's bottom centre, in panel pixels. */
+  /** Where the drops appear, relative to the panel's bottom centre, in panel pixels. The block is right-aligned to that point. */
   offsetX?: number;
   offsetY?: number;
   /** Persisted panel position; null = DEFAULT_POSITION. */
@@ -103,17 +115,22 @@ function DropContent({
 }) {
   const appliedZoom = usePanelContentScale();
   const total = drop.skills.reduce((sum, skill) => sum + skill.amount, 0);
+  const showHit = showPredictedHit && drop.predictedHit > 0;
   return (
     <PanelContentScaleProvider value={appliedZoom * overlayOuterScale}>
       {/* Natural sprite dimensions preserve the original 1× layout. */}
-      {showIcons &&
-        drop.skills.map(({ skill }) => (
-          <PixelSprite key={skill} className="xp-drop__icon" src={SKILL_ICON_URL[skill]} alt={skill} />
-        ))}
-      <span className="xp-drop__text">
-        {showPredictedHit && drop.predictedHit > 0
-          ? `${XP_FORMAT.format(total)} (${drop.predictedHit})`
-          : XP_FORMAT.format(total)}
+      {showHit && (
+        <span className="xp-drop__row">
+          <PixelSprite className="xp-drop__splat" src={HITSPLAT_SPRITE_BY_TYPE.damage} alt="damage" />
+          <span className="xp-drop__damage">{XP_FORMAT.format(drop.predictedHit)}</span>
+        </span>
+      )}
+      <span className="xp-drop__row">
+        {showIcons &&
+          drop.skills.map(({ skill }) => (
+            <PixelSprite key={skill} className="xp-drop__icon" src={SKILL_ICON_URL[skill]} alt={skill} />
+          ))}
+        <span className="xp-drop__text">{XP_FORMAT.format(total)}</span>
       </span>
     </PanelContentScaleProvider>
   );
@@ -150,7 +167,7 @@ export const XpDropOverlay: React.FC<XpDropOverlayProps> = ({
   useLayoutEffect(() => {
     if (!enabled || !timeline) return;
     const projection = new XpDropProjection();
-    const options = { grouped, speed };
+    const options = { grouped, speed, stackSpacingPx: showPredictedHit ? HIT_STACK_SPACING_PX : STACK_SPACING_PX };
     // `XpDropEntry.key` is unique only within one recording: every run numbers
     // its events from the same seed, so a loaded replay's first attack shares a
     // key with the last run's and must not inherit its row data.
@@ -179,7 +196,8 @@ export const XpDropOverlay: React.FC<XpDropOverlayProps> = ({
           node.generation = generation;
           const ageMs = nowMs - drop.bornAtMs;
           const rise = (ageMs / 1000) * speed;
-          node.transform = `translate(-50%, ${(drop.startOffsetPx - rise).toFixed(2)}px)`;
+          // Right-aligned: the drop's own right edge is the anchor, so only the rise moves it.
+          node.transform = `translate(0, ${(drop.startOffsetPx - rise).toFixed(2)}px)`;
           node.opacity = dropOpacity(ageMs);
           if (node.el) {
             node.el.style.transform = node.transform;
@@ -203,7 +221,7 @@ export const XpDropOverlay: React.FC<XpDropOverlayProps> = ({
       unsubscribe();
       setRenderedNodes([]);
     };
-  }, [enabled, timeline, grouped, speed]);
+  }, [enabled, timeline, grouped, speed, showPredictedHit]);
 
   if (!enabled) return null;
 

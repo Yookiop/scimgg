@@ -18,7 +18,12 @@ import type { ObjTypeLoader } from '../rs/config/objtype/ObjTypeLoader';
 import { SpotAnimID } from '../rs/config/spotanimtype/SpotAnimID';
 import type { PlayerEquipment } from '../rs/model/PlayerModelLoader';
 import { packHsl } from '../rs/util/ColorUtil';
-import { getDefaultAttackStyleIndex, getWeaponCategory, getWeaponCategoryKey } from '../types/attackStyles';
+import {
+  getDefaultAttackStyleIndex,
+  getWeaponCategory,
+  getWeaponCategoryKey,
+  resolveActiveSpell,
+} from '../types/attackStyles';
 import type { CombatSupplies } from '../types/encounterLoadout';
 import { cloneCombatSupplies, createEmptyCombatSupplies } from '../types/encounterLoadout';
 import type { EquipmentStats } from '../types/equipmentStats';
@@ -113,7 +118,7 @@ import {
   clearPlayerAttackIntent,
   registerPlayerAttackIntent,
 } from './combat/player/playerAttackIntent';
-import { tickSoulreaperDecay } from './combat/player/soulreaper';
+import { soulreaperStrengthBonusPercent, tickSoulreaperDecay } from './combat/player/soulreaper';
 import {
   activateInstantSpecial,
   endPowerOfDeathOnDamage,
@@ -122,6 +127,7 @@ import {
 } from './combat/player/specialAttacks/instantSpecial';
 import { hasSpecialAttack } from './combat/player/specialAttacks/registry';
 import type { OnKillEffect } from './combat/player/specialAttacks/types';
+import { playerBaseMaxHit } from './combat/playerAttackRuntime';
 import { processNpcRetaliations } from './combat/retaliation';
 import { canCastSpell } from './combat/runeAvailability';
 import {
@@ -2995,6 +3001,53 @@ export class SimulationEngine {
       ),
       ...(thrustStrip === undefined ? {} : { obligatorRangeTiles: obligatorRangeTiles(thrustStrip, target) }),
     });
+  }
+
+  /**
+   * The player's max hit from their current levels, boosts, prayer and equipment alone: the
+   * ordinary attack's base maximum, with no target, accuracy roll or encounter multiplier. The Max
+   * Hit overlay reads it, so it answers in the lobby too, while gear is being changed. Null when
+   * there is no attack to make (no ammo, no runes).
+   */
+  public getPlayerMaxHit(): number | null {
+    const player = this.player();
+    const formulaStyle = getFormulaStyle(player.equipment.weapon, player.selectedAttackStyleIndex);
+    // The selected spell, not the Twinflame staff's weakness swap: that swap is a property of the
+    // target, and this number is the player's own.
+    const activeSpell = resolveActiveSpell({
+      weaponId: player.equipment.weapon,
+      selectedStyleIndex: player.selectedAttackStyleIndex,
+      selectedSpell: player.combatSupplies.selectedSpell,
+      spellbook: player.combatSupplies.spellbook,
+    });
+    const resources = resolveAttackResources({
+      weaponId: player.equipment.weapon,
+      equipment: player.equipment,
+      inventory: player.inventory,
+      formulaStyle,
+      supplies: player.combatSupplies,
+      magicLevel: player.stats.magic.current,
+      activeSpell: activeSpell?.name ?? null,
+    });
+    if (resources.kind === 'unavailable') return null;
+    const soulreaperPercent = soulreaperStrengthBonusPercent(player.equipment.weapon, player.soulreaper, false);
+    return playerBaseMaxHit({
+      player,
+      formulaStyle,
+      resources,
+      ...(soulreaperPercent === 0 ? {} : { meleeStrengthBonusPercent: soulreaperPercent }),
+      lookupItemStats: (itemId): EquipmentStats | null => this.lookupItemStats(itemId),
+    });
+  }
+
+  /**
+   * The highest hit the current attack can land. A live target makes the difference: the
+   * projection's maximum includes target effects (a Twisted bow scales with the target's Magic
+   * level, a weakness adds damage, a hit cap limits it). With no target, as in the lobby, the
+   * player's own gear and boosts answer instead.
+   */
+  public getCurrentMaxHit(): number | null {
+    return this.getAdjustedTheoreticalDps()?.maxHit ?? this.getPlayerMaxHit();
   }
 
   public setAttackTarget(targetId: ActorId | null): void {

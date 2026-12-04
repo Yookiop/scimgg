@@ -192,6 +192,7 @@ export function createHarnessControls(
   const enable = (
     key:
       | 'showDetailedDps'
+      | 'showMaxHit'
       | 'prayerFlickEnabled'
       | 'statusBarsEnabled'
       | 'showFps'
@@ -341,6 +342,7 @@ export function createHarnessControls(
       });
     },
     'dps-overlay': () => enable('showDetailedDps'),
+    'max-hit': () => enable('showMaxHit'),
     'prayer-flick': () => enable('prayerFlickEnabled'),
     'status-bars': () => enable('statusBarsEnabled'),
     fps: () => enable('showFps'),
