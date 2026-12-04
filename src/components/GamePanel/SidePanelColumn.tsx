@@ -21,9 +21,9 @@ import { type LayerSprite, PixelSpriteLayer } from '../PixelSpriteLayer';
  *
  * The two 241x37 row sprites already have seven stone slots painted into them,
  * exactly as the client's own `tabsTopRow`/`tabsBottomRow` graphics do, so the
- * buttons layered over them are hit targets and nothing else. Empty slots are
- * deliberate: this simulator has 7 of the client's 14 tabs, and leaving the
- * others as bare stone is what the real column looks like.
+ * buttons layered over them are hit targets and nothing else. A slot with no
+ * `node` is a tab this simulator has no panel for: its icon is painted on its
+ * stone, and nothing over it takes a press.
  *
  * Every placed sprite paints into ONE canvas. Classic and fixed put the tab rows
  * and the panel body in a single zoom-scaled `DraggablePanel`, and an `<img>`

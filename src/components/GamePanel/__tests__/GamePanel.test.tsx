@@ -869,6 +869,56 @@ describe('GamePanel tab bar', () => {
   });
 });
 
+// The client's column has fourteen slots; this simulator has a panel for seven of them. The rest
+// are painted on their stone, so the rows read as the client's own rather than as gaps.
+describe('GamePanel client-only tabs', () => {
+  const CLIENT_ONLY_ICONS = [
+    TAB_ICONS.quests,
+    TAB_ICONS.clanChannel,
+    TAB_ICONS.friends,
+    TAB_ICONS.accountManagement,
+    TAB_ICONS.logout,
+    TAB_ICONS.emotes,
+    TAB_ICONS.music,
+  ];
+
+  it.each([
+    'fixed',
+    'classic',
+  ] as const)('paints the client’s other tabs on their slots in %s, with no button behind them', (clientLayoutMode) => {
+    const { container } = renderWithProviders(
+      <GamePanel
+        activePrayer={null}
+        onPrayerChange={vi.fn()}
+        clientLayoutMode={clientLayoutMode}
+        transparentSidePanel={false}
+      />,
+    );
+    const sprites: LayerSprite[] = JSON.parse(
+      container.querySelector('canvas[data-sprites]')?.getAttribute('data-sprites') ?? '[]',
+    );
+    const icons = sprites.map((sprite) => sprite.src);
+    for (const icon of CLIENT_ONLY_ICONS) expect(icons).toContain(icon);
+
+    // Painted, never pressed: the column's buttons are the panel's own seven tabs.
+    const tabButtons = Array.from(container.querySelectorAll<HTMLElement>('[data-tab]'))
+      .map((element) => element.dataset.tab)
+      .sort();
+    expect(tabButtons).toEqual(['combat', 'equipment', 'inventory', 'prayer', 'settings', 'skills', 'spellbook']);
+  });
+
+  it('leaves modern’s bar to the real tabs, which lays out no empty slots', () => {
+    const { container } = renderWithProviders(
+      <GamePanel activePrayer={null} onPrayerChange={vi.fn()} clientLayoutMode="modern" />,
+    );
+    const sprites: LayerSprite[] = JSON.parse(
+      container.querySelector('canvas[data-sprites]')?.getAttribute('data-sprites') ?? '[]',
+    );
+    const icons = sprites.map((sprite) => sprite.src);
+    for (const icon of CLIENT_ONLY_ICONS) expect(icons).not.toContain(icon);
+  });
+});
+
 // A browser page translation rewriting text nodes React owns tears the live HUD down
 // mid-render. Every layout's body comes through one `panelBody`, so one opt-out covers them all,
 // including the Mobile layout's.

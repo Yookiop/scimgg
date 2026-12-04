@@ -471,9 +471,9 @@ interface TabIconProps {
 /**
  * A tab plus the slot it occupies in the real client's two tab rows.
  *
- * Classic and fixed honor those slots, so the tabs this app does not ship read
- * as the bare stone the client shows there, rather than packing ours into a
- * shorter row.
+ * Classic and fixed honor those slots; the slots this app has no panel for are painted from the
+ * client's own icons without a button, so the rows read as the client's fourteen slots
+ * (`CLIENT_ONLY_TABS`).
  */
 interface GamePanelTabSpec {
   readonly tab: GamePanelTab;
@@ -488,6 +488,26 @@ interface GamePanelTabSpec {
     readonly onPointerDownCapture: React.PointerEventHandler<HTMLButtonElement> | undefined;
   };
 }
+
+/**
+ * The client's other tabs, on the stone slots this simulator leaves bare: Quests between Skills and
+ * Inventory, and the bottom row's clan, friends, account, logout, emotes and music around the
+ * Keybinds launcher (Options, bottom slot 4 — the one bottom tab that does something).
+ *
+ * They are painted and never pressed: they carry no button, no name and no panel, so the column
+ * reads as the client's fourteen-slot column rather than as a gap where a tab should be. Only
+ * classic and fixed draw the row sprites with all seven slots; modern's bar lays out the real tabs
+ * alone.
+ */
+const CLIENT_ONLY_TABS: readonly { readonly row: 'top' | 'bottom'; readonly slot: number; readonly icon: string }[] = [
+  { row: 'top', slot: 2, icon: TAB_ICONS.quests },
+  { row: 'bottom', slot: 0, icon: TAB_ICONS.clanChannel },
+  { row: 'bottom', slot: 1, icon: TAB_ICONS.friends },
+  { row: 'bottom', slot: 2, icon: TAB_ICONS.accountManagement },
+  { row: 'bottom', slot: 3, icon: TAB_ICONS.logout },
+  { row: 'bottom', slot: 5, icon: TAB_ICONS.emotes },
+  { row: 'bottom', slot: 6, icon: TAB_ICONS.music },
+];
 
 /**
  * Where the column opens before the user drags it: flush with the bottom-right
@@ -1245,9 +1265,9 @@ export const GamePanel: React.FC<GamePanelProps> = ({
   }, [exclusionRects, viewportWidth, viewportHeight, uiScale]);
 
   /**
-   * Slot numbers are the client's own: six of ours are top-row tabs (slot 2 is Quests,
-   * which this app has no use for) and Options is bottom-row slot 4. Modern ignores
-   * them and lays the buttons out in one line, which is what its own bar does.
+   * Slot numbers are the client's own: six of ours are top-row tabs (slot 2 is Quests, which is
+   * painted with no panel behind it — `CLIENT_ONLY_TABS`) and Options is bottom-row slot 4.
+   * Modern ignores the slots and lays the buttons out in one line, which is what its own bar does.
    */
   const tabs: readonly GamePanelTabSpec[] = useMemo(
     () => [
@@ -1319,6 +1339,16 @@ export const GamePanel: React.FC<GamePanelProps> = ({
           : undefined,
     };
   };
+
+  /**
+   * One row of the column: the real tabs plus the client's bare ones, in slot order. A bare slot
+   * carries its icon and no node, so it is painted and never reached by pointer or keyboard.
+   */
+  const columnRow = (row: 'top' | 'bottom') =>
+    [
+      ...tabs.filter((spec) => spec.row === row).map(columnSlot),
+      ...CLIENT_ONLY_TABS.filter((spec) => spec.row === row).map(({ slot, icon }) => ({ slot, icon, node: null })),
+    ].sort((a, b) => a.slot - b.slot);
 
   const statusBars = statusBarsEnabled ? (
     <StatusBars
@@ -1510,8 +1540,8 @@ export const GamePanel: React.FC<GamePanelProps> = ({
         <SidePanelColumn
           geometry={column}
           backgroundOpacity={clientLayoutMode === 'classic' ? sideBackgroundOpacity : 1}
-          topRow={tabs.filter((t) => t.row === 'top').map(columnSlot)}
-          bottomRow={tabs.filter((t) => t.row === 'bottom').map(columnSlot)}
+          topRow={columnRow('top')}
+          bottomRow={columnRow('bottom')}
           overlay={statusBars}
         >
           {panelBody('none')}

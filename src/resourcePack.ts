@@ -264,6 +264,28 @@ export const TAB_ICONS = {
   get settings() {
     return packSprite('tabs/options.png');
   },
+  // The client's other tabs: painted on their own stone slots, never pressed (GamePanel).
+  get quests() {
+    return packSprite('tabs/quests.png');
+  },
+  get clanChannel() {
+    return packSprite('tabs/clan_channel.png');
+  },
+  get friends() {
+    return packSprite('tabs/friends.png');
+  },
+  get accountManagement() {
+    return packSprite('tabs/account_management.png');
+  },
+  get logout() {
+    return packSprite('tabs/logout.png');
+  },
+  get emotes() {
+    return packSprite('tabs/emotes.png');
+  },
+  get music() {
+    return packSprite('tabs/music.png');
+  },
 };
 
 export const EQUIPMENT_SLOTS = {
