@@ -489,7 +489,9 @@ export const MinimapOrbs: React.FC<MinimapOrbsProps> = ({
         fillSprite={
           isVenomed ? MINIMAP.orbHitpointsVenom : isPoisoned ? MINIMAP.orbHitpointsPoison : MINIMAP.orbHitpoints
         }
-        iconSprite={currentHP <= 19 ? MINIMAP.orbHitpointsLowLifeIcon : MINIMAP.orbHitpointsIcon}
+        // The vanilla client swaps in a cracked "low life" heart at 19 hitpoints or less; the plain
+        // heart stays here, so the icon never reads as if it were breaking apart as HP drops.
+        iconSprite={MINIMAP.orbHitpointsIcon}
         hoverable={isPoisoned}
         cx={positionOf('hitpoints').x}
         cy={positionOf('hitpoints').y}

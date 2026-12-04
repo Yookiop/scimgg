@@ -121,6 +121,18 @@ describe('MinimapOrbs', () => {
     expect(screen.getByRole('img', { name: 'Special Attack' })).toBeTruthy();
   });
 
+  it('keeps the plain hitpoints heart below 20 HP instead of the cracked low-life icon', () => {
+    renderMinimapOrbs({ currentHP: 13, maxHP: 99 });
+
+    const container = screen.getByRole('img', { name: 'Hitpoints' }).closest('div');
+    const sprites = [...(container?.querySelectorAll('canvas[data-src]') ?? [])].map((canvas) =>
+      spriteName(canvas, 'hitpoints orb sprite'),
+    );
+
+    expect(sprites).toContain('minimap_orb_hitpoints_icon.png');
+    expect(sprites).not.toContain('minimap_orb_hitpoints_low_life_icon.png');
+  });
+
   it('left-click on Run orb fires onRunToggle', () => {
     const onRunToggle = vi.fn();
     renderMinimapOrbs({ isRunEnabled: false, onRunToggle });
