@@ -6,6 +6,7 @@ import type {
 } from '../../render/graphics/sceneObjectTypes';
 import { LocModelType } from '../../rs/config/loctype/LocModelType';
 import type { SimulationState } from '../../types/simulation';
+import { sandPoolSpecs } from '../solHeredit/sandPools';
 import { type ZukAlcoveLoc, zukAlcoveLocs } from '../zuk/alcoveScenery';
 import { PILLAR_MAX_HP } from './pillars';
 
@@ -51,7 +52,12 @@ export class InfernoSceneObjectController implements SceneObjectController<Simul
         },
       } satisfies SceneObjectSpec<SceneObjectLocData>;
     });
-    return [...pillars, ...zukAlcoveLocs(snapshot.visuals.zukControlTick, context.currentTick).map(alcoveSpec)];
+    return [
+      ...pillars,
+      ...zukAlcoveLocs(snapshot.visuals.zukControlTick, context.currentTick).map(alcoveSpec),
+      // A swapped-in Sol Heredit's molten-sand pools (Sol Molten Sand), as his own fight draws them.
+      ...sandPoolSpecs(snapshot.state.zuk?.solSandTiles ?? []),
+    ];
   }
 }
 

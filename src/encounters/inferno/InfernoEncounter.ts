@@ -36,6 +36,7 @@ import { emitEncounterVisual } from '../../core/events/encounterVisual';
 import { isNpcLiving } from '../../core/npcDeath';
 import { NpcDefinitionCollection, type NpcDefinitionContext } from '../../core/npcs';
 import type { WorldState } from '../../core/WorldState';
+import { BEAM_CRYSTAL_NPC_ID } from '../../npcs/colosseum/constants';
 import { ZUK_ACTOR_ID, ZUK_JAD_NPC_ID, ZUK_SHIELD_NPC_ID } from '../../npcs/inferno/constants';
 import {
   INFERNO_WAVE_JAD_SCHEDULE,
@@ -347,8 +348,8 @@ export class InfernoEncounter implements Encounter {
     this.arenaBase = base;
     return composePillarArena(base, this.intactPillarKeys());
   }
-  resolveHazards(ctx: EncounterContext): EnvironmentalDamage[] {
-    return this.zuk?.resolveHazards(ctx) ?? [];
+  resolveHazards(ctx: EncounterContext, mechanics: Partial<MechanicsConfig>): EnvironmentalDamage[] {
+    return this.zuk?.resolveHazards(ctx, mechanics) ?? [];
   }
   prepareNpcBand(ctx: EncounterContext, mechanics: Partial<MechanicsConfig>): void {
     if (this.zukControlTick !== null && this.phase === 'countdown') this.advanceZukIntro(ctx);
@@ -386,6 +387,10 @@ export class InfernoEncounter implements Encounter {
   }
   resolveNpcLocalEffects(actor: NpcActor, ctx: EncounterContext): EnvironmentalDamage[] {
     return this.definitions.resolveLocalEffects(actor, this.npcContext(ctx));
+  }
+  /** Wave 69's NPC band: a swapped-in Sol Heredit's beam rounds and sand land before the player moves. */
+  completeNpcBand(ctx: EncounterContext, mechanics: Partial<MechanicsConfig>): EnvironmentalDamage[] {
+    return this.zuk?.completeNpcBand(ctx, mechanics) ?? [];
   }
   processNpcTick(actor: NpcActor, ctx: EncounterContext): EncounterTickResult {
     return this.definitions.tick(actor, this.npcContext(ctx));
@@ -494,6 +499,8 @@ export class InfernoEncounter implements Encounter {
         const typeId = ctx.world.getNpc(targetId)?.npcTypeId;
         if (typeId === INFERNO_PILLAR_NPC_ID || typeId === INFERNO_PILLAR_COLLAPSE_NPC_ID) return false;
         if (typeId === ZUK_SHIELD_NPC_ID) return false;
+        // A swapped-in Sol's beam crystals (Sol Light Beams) are scenery, not targets.
+        if (typeId === BEAM_CRYSTAL_NPC_ID) return false;
         if (targetId === ZUK_ACTOR_ID && MELEE_KINDS.has(kind)) return false;
         return null;
       },

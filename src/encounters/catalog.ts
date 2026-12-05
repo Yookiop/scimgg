@@ -95,7 +95,10 @@ export const ENCOUNTER_CATALOG: readonly EncounterCatalogEntry[] = [
     slug: 'inferno',
     registered: true,
     retiredKinds: [{ kind: 'zuk', slug: 'zuk' }],
-    replayVersion: 1,
+    // 2: a Sol Heredit swapped in for JalTok-Jad brings his beam crystals, beam rounds and molten
+    // sand (Sol Light Beams / Molten Sand, on by default), which changes what wave 69's recorded
+    // inputs rebuild. Version 1 plays back only.
+    replayVersion: 2,
   },
   {
     kind: DUKE_KIND,

@@ -27,12 +27,15 @@ alcove's walls and static glyph per tick around C, drawn by the Inferno's scene 
 
 `zukJadReplacement` (default `jad`) is a deliberate non-faithful option: below 480 HP Zuk spawns
 Yama or Sol Heredit instead of JalTok-Jad. `zukJadReplacementRegistrations` registers their own
-definitions with the attack kits from their own encounters; their encounter extras (Yama's waves
-and void flares, Sol's beams, totems, sand and arena boundaries) are not ported. Sol's grapple is
-the exception, behind `zukSolGrapple` (on by default): his shout, the equipment-slot parry, the
-perfect-parry reward and his grapple clip are all wired into the Inferno, and switching it off
-cancels a grapple in flight and drops him back to his regular and triple attacks. The swap-in is a
-`minion` so the fight's existing cleanup (clear-spawns, practice presets, Zuk's death) handles it.
+definitions with the attack kits from their own encounters; their encounter extras without a switch
+of their own (Yama's waves and void flares, Sol's totems and arena boundaries) are not ported. Sol's
+four specials are: his spear and triple attacks always come along, `zukSolGrapple` (on by default)
+switches the shout, the equipment-slot parry, the perfect-parry reward and the grapple clip, and the
+shared `solHereditBeams` / `solHereditSand` switches bring his beam crystals and molten sand, with
+the same settings as his own fight. His beam round clock, crystals and sand run through the shared
+helpers in [`../solHeredit/`](../solHeredit/), and their transitions use Zuk's arena. The swap-in is
+a `minion` so the fight's existing cleanup (clear-spawns, practice presets, Zuk's death) handles it;
+his crystals, rounds, sand and phase are cleared alongside him.
 
 NPC-local state belongs to typed definitions under [`src/npcs/inferno`](../../npcs/inferno/), which
 must not import concrete encounters; the director injects what they need (for example the

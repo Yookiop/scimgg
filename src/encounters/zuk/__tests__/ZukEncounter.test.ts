@@ -18,6 +18,7 @@ import { ReplayRecorder } from '../../../core/ReplayRecorder';
 import { mulberry32 } from '../../../core/rng';
 import { SimulationEngine } from '../../../core/SimulationEngine';
 import { GRAPPLE_WINDOW_TICKS, PERFECT_PARRY_REWARD_TICKS, SOL_NPC_ID } from '../../../npcs/colosseum/constants';
+import { crystalDefinition } from '../../../npcs/colosseum/crystal';
 import { type SolActor, solDefinition } from '../../../npcs/colosseum/sol';
 import { isZukAttackEvent } from '../../../npcs/inferno/events';
 import { glyphDefinition } from '../../../npcs/inferno/glyph';
@@ -41,6 +42,7 @@ import { type Coordinate, type MechanicsConfig, PrayerType } from '../../../type
 import { InfernoEncounter } from '../../inferno/InfernoEncounter';
 import { npcDecisionSeed } from '../../inferno/layout';
 import { createSimulationEngineFromRunConfig, reconstructReplayPrefix } from '../../simulationEngineFactory';
+import { SAND_DAMAGE_ONSET_TICKS, SAND_POOL_DELAY_TICKS } from '../../solHeredit/constants';
 import { type ZukSparkVolleyCommand, ZukSparkVolleyCommandSchema } from '../commands';
 import { buildZukControls } from '../controls';
 import { zukTargetsPlayer } from '../targeting';
@@ -5150,6 +5152,80 @@ describe('Zuk spawn instead of Jad', () => {
     engine.setMechanicsConfig({ infiniteHealth: true, zukJadReplacement: 'sol', zukSolGrapple: true });
     advance(engine, engine.currentTick + 1);
     expect(sol.state.grappleReadyTick).toBeLessThanOrEqual(engine.currentTick);
+  });
+
+  it('brings his beam crystals and fires a round when Light Beams is on', () => {
+    const { engine, world, sol } = setupSolReplacement();
+    const player = world.getPlayer();
+    if (!player) throw new Error('missing player');
+    // The 90% threshold adds a crystal two ticks after the cut, as in his own fight.
+    hit(engine, sol.id, Math.floor(sol.vitals.maxHp * 0.85));
+    advance(engine, engine.currentTick + 3);
+    const crystals = world.getNpcs().filter(crystalDefinition.isActor);
+    expect(crystals).toHaveLength(1);
+
+    // In reach, his next attack warns the ready round; charge and fire follow on the shared clock.
+    player.position = [sol.position[0] + 5, sol.position[1] + 2];
+    sol.state.immobileUntilTick = 0;
+    sol.state.scheduler.nextAttackTick = engine.currentTick + 1;
+    let charged = false;
+    let fired = false;
+    const endTick = engine.currentTick + 20;
+    for (let tick = engine.currentTick + 1; tick <= endTick; tick++) {
+      engine.advanceTick(player.position);
+      for (const event of engine.getLastTickEvents()) {
+        if (!isEncounterVisualEvent(event)) continue;
+        for (const { clipId } of event.animations) {
+          if (clipId === 'charge') charged = true;
+          if (clipId === 'attack') fired = true;
+        }
+      }
+    }
+    expect({ charged, fired }).toEqual({ charged: true, fired: true });
+  });
+
+  it('leaves his beam crystals out when Light Beams is off', () => {
+    const { engine, world, sol } = setupSolReplacement({ solHereditBeams: false });
+    hit(engine, sol.id, Math.floor(sol.vitals.maxHp * 0.85));
+    advance(engine, engine.currentTick + 6);
+    expect(world.getNpcs().filter(crystalDefinition.isActor)).toEqual([]);
+  });
+
+  it('leaves molten sand that burns the player when Molten Sand is on', () => {
+    const { engine, world, sol } = setupSolReplacement({ solHereditBeams: false });
+    const player = world.getPlayer();
+    if (!player) throw new Error('missing player');
+    // The hit latches the phase on the next tick, and its strike is due one tick after that.
+    const strikeTick = engine.currentTick + 2;
+    hit(engine, sol.id, Math.floor(sol.vitals.maxHp * 0.85));
+    // Damage starts three ticks after the strike, while the pool is still forming.
+    advance(engine, strikeTick + SAND_DAMAGE_ONSET_TICKS);
+    expect(engine.getDamageHistory().some((hit) => hit.source === 'SolMoltenSand')).toBe(true);
+    advance(engine, strikeTick + SAND_POOL_DELAY_TICKS);
+    const state = zukWaveView(engine).state;
+    if (!state) throw new Error('missing Zuk state');
+    expect(state.solSandTiles).toContainEqual([...player.position]);
+  });
+
+  it('leaves no sand pools or damage when Molten Sand is off', () => {
+    const { engine, sol } = setupSolReplacement({ solHereditBeams: false, solHereditSand: false });
+    const strikeTick = engine.currentTick + 2;
+    hit(engine, sol.id, Math.floor(sol.vitals.maxHp * 0.85));
+    advance(engine, strikeTick + SAND_POOL_DELAY_TICKS);
+    expect(engine.getDamageHistory().filter((hit) => hit.source === 'SolMoltenSand')).toEqual([]);
+    expect(zukWaveView(engine).state?.solSandTiles).toEqual([]);
+  });
+
+  it('clears his crystals and sand when he is cleared', () => {
+    const { engine, encounter, world, sol } = setupSolReplacement();
+    hit(engine, sol.id, Math.floor(sol.vitals.maxHp * 0.85));
+    advance(engine, engine.currentTick + 3);
+    expect(world.getNpcs().filter(crystalDefinition.isActor)).toHaveLength(1);
+    engine.executeEncounterCommand({ encounter: 'zuk', type: 'clear-spawns' });
+    expect(world.getNpc(sol.id)).toBeNull();
+    expect(world.getNpcs().filter(crystalDefinition.isActor)).toEqual([]);
+    expect(zukWaveView(engine).state?.solSandTiles).toEqual([]);
+    expect(zukDirector(encounter)['replacement']).toBeNull();
   });
 
   it('keeps JalTok-Jad when the choice is Jad', () => {

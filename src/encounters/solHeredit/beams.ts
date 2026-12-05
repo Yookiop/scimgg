@@ -1,6 +1,18 @@
-import type { EnvironmentalDamage } from '../../core/encounters/types';
-import { type ColosseumRelentlessRank, RELENTLESS_MAX_HIT_BONUS } from '../../npcs/colosseum/constants';
-import { beamLineTiles, type CrystalActor } from '../../npcs/colosseum/crystal';
+import type { EncounterContext, EnvironmentalDamage } from '../../core/encounters/types';
+import { emitEncounterVisual } from '../../core/events/encounterVisual';
+import {
+  BEAM_CRYSTAL_ACTOR_PREFIX,
+  type ColosseumRelentlessRank,
+  RELENTLESS_MAX_HIT_BONUS,
+} from '../../npcs/colosseum/constants';
+import {
+  beamLineTiles,
+  type CrystalActor,
+  createCrystal,
+  crystalBeamDirection,
+  crystalDefinition,
+} from '../../npcs/colosseum/crystal';
+import { colosseumBeamGraphics } from '../../npcs/colosseum/visualEvents';
 import type { Coordinate } from '../../types/simulation';
 import {
   BEAM_CHARGE_TICKS,
@@ -218,4 +230,88 @@ export class SolBeamRounds {
     const [min, max] = BEAM_READY_DELAY_TICKS;
     return min + Math.floor(roll * (max - min + 1));
   }
+}
+
+/** The fight's living beam crystals, in index order: the order a warning and a round list them. */
+export function solBeamCrystals(world: EncounterContext['world']): CrystalActor[] {
+  return world
+    .getNpcs()
+    .filter(crystalDefinition.isActor)
+    .filter((actor) => actor.alive)
+    .sort((left, right) => left.state.index - right.state.index);
+}
+
+/** Adds the next free crystal (index 0-3), spawns it and enrolls it in the shared round clock. */
+export function addSolBeamCrystal(
+  ctx: Pick<EncounterContext, 'tick' | 'world' | 'spawnNpc'> & { tickEvents?: EncounterContext['tickEvents'] },
+  beams: SolBeamRounds,
+): void {
+  const existing = ctx.world.getNpcs().filter(crystalDefinition.isActor);
+  const index = [0, 1, 2, 3].find((candidate) => existing.every((actor) => actor.state.index !== candidate));
+  if (index === undefined) return;
+  const actor = createCrystal({
+    id: `${BEAM_CRYSTAL_ACTOR_PREFIX}_${index}`,
+    index,
+    tick: ctx.tick,
+    charging: beams.isHolding(),
+  });
+  beams.enroll(ctx.tick);
+  ctx.spawnNpc(actor);
+  if (ctx.tickEvents)
+    emitEncounterVisual(ctx.tickEvents, {
+      projectiles: [],
+      animations: [{ actorId: actor.id, clipId: 'spawn', delayCycles: 0 }],
+      graphics: [],
+    });
+}
+
+/**
+ * One tick of the shared beam clock: lands a hit owed by last tick's fire, starts a prepared round's
+ * charge, fires a charged round, and cues both rounds' directional graphics. Switched off, it drops
+ * the round in progress and returns nothing.
+ */
+export function runSolBeamRound(
+  ctx: Pick<EncounterContext, 'tick' | 'playerPos' | 'world' | 'tickEvents'>,
+  beams: SolBeamRounds,
+  input: {
+    readonly enabled: boolean;
+    readonly phase: SolPhase;
+    readonly random: () => number;
+    readonly relentless?: ColosseumRelentlessRank;
+  },
+): EnvironmentalDamage[] {
+  const crystals = solBeamCrystals(ctx.world);
+  if (!input.enabled) {
+    beams.cancelRound(crystals);
+    return [];
+  }
+  // Last tick's fire tested the tile the player started that tick on; its hit lands now.
+  const damages = beams.takeHitIfDue(ctx.tick, ctx.playerPos, {
+    random: input.random,
+    relentless: input.relentless ?? 0,
+  });
+  const charging = beams.startChargeIfDue(crystals, ctx.tick);
+  if (charging)
+    emitEncounterVisual(ctx.tickEvents, {
+      projectiles: [],
+      animations: charging.lines.map((line) => ({ actorId: line.actorId, clipId: 'charge', delayCycles: 0 })),
+      graphics: charging.lines.flatMap((line) =>
+        colosseumBeamGraphics(crystalBeamDirection(line.index), line.tiles, 'charge'),
+      ),
+    });
+  const fired = beams.fireIfDue(crystals, {
+    tick: ctx.tick,
+    playerPos: ctx.playerPos,
+    phase: input.phase,
+    random: input.random,
+  });
+  if (fired)
+    emitEncounterVisual(ctx.tickEvents, {
+      projectiles: [],
+      animations: fired.round.lines.map((line) => ({ actorId: line.actorId, clipId: 'attack', delayCycles: 0 })),
+      graphics: fired.round.lines.flatMap((line) =>
+        colosseumBeamGraphics(crystalBeamDirection(line.index), line.tiles, 'fire'),
+      ),
+    });
+  return damages;
 }

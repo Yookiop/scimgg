@@ -1,4 +1,3 @@
-import { MOLTEN_SAND_LOC_ID } from '../../npcs/colosseum/constants';
 import { FLOOR_EFFECT_DEPTH_BIAS } from '../../render/effects/spotAnimRenderPolicy';
 import type { SceneObjectLocData } from '../../render/graphics/SceneObjectRenderer';
 import type {
@@ -7,12 +6,13 @@ import type {
   SceneObjectSpec,
 } from '../../render/graphics/sceneObjectTypes';
 import { LocModelType } from '../../rs/config/loctype/LocModelType';
-import type { Coordinate, SimulationState } from '../../types/simulation';
+import type { SimulationState } from '../../types/simulation';
 import { COLOSSEUM_MOLTEN_POOL_LOC_ID } from '../colosseum/modifiers/moltenPools';
 import { colosseumRunState } from '../colosseum/waves/snapshot';
 import { SOL_BOUNDARY_WARRIORS } from './arenaBoundary';
 import { solThroneShown } from './arrivalCutscene';
 import { SOL_THRONE_LEVEL, SOL_THRONE_LOC_ID, SOL_THRONE_RAISE, SOL_THRONE_TILE } from './constants';
+import { sandPoolRotation, sandPoolSpecs } from './sandPools';
 
 /**
  * `vfx_colosseum_hot_sand_01_despawn_01`: 15 frames x 4 cycles = 60 cycles, so started on Sol's death
@@ -22,13 +22,6 @@ import { SOL_THRONE_LEVEL, SOL_THRONE_LOC_ID, SOL_THRONE_RAISE, SOL_THRONE_TILE 
 export const MOLTEN_SAND_DESPAWN_SEQ_ID = 10814;
 
 const IDENTITY = () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-
-/**
- * The captures turn pools 0-3 at random (Sol's sand, and capture A's 50743 pools). Deriving it from the
- * tile keeps a pool looking the same every frame and breaks up the tiling without spending encounter
- * RNG on something purely cosmetic.
- */
-const poolRotation = ([x, y]: Readonly<Coordinate>) => Math.abs(x * 3 + y * 7) % 4;
 
 /**
  * Draws each molten-sand pool as the game's own `colosseum_holy_fire` LOC.
@@ -107,28 +100,9 @@ export class SolHereditSceneObjectController implements SceneObjectController<Si
     // owned outside the encounter) the renderer anchors to the tick it first sees the despawn.
     const outcome = context.state.encounterOutcome;
     const animationStartTick = despawning && outcome.phase !== 'active' ? outcome.decisiveTick : undefined;
-    const pools = snapshot.state.sandTiles.map(([x, y]) => {
-      const id = `sol-sand-${x}-${y}`;
-      return {
-        id,
-        meshId: id,
-        materialId: 'osrs-npc',
-        modelMatrix: IDENTITY(),
-        lifecycle: { kind: 'sync' },
-        classification: 'groundDecal',
-        // The pool is coplanar with the arena floor; the default decal bias still lets it flicker.
-        style: { depthBias: FLOOR_EFFECT_DEPTH_BIAS },
-        data: {
-          kind: 'loc',
-          locId: MOLTEN_SAND_LOC_ID,
-          modelType: LocModelType.NORMAL,
-          rotation: poolRotation([x, y]),
-          seqId,
-          localX: x,
-          localY: y,
-          ...(animationStartTick !== undefined ? { animationStartTick } : {}),
-        },
-      } satisfies SceneObjectSpec<SceneObjectLocData>;
+    const pools = sandPoolSpecs(snapshot.state.sandTiles, {
+      seqId,
+      ...(animationStartTick !== undefined ? { animationStartTick } : {}),
     });
     // The modifiers' pools (Volatility III, Reentry), in waves and Sol's fight; they have no despawn here.
     const modifierPools = (snapshot.state.moltenPoolTiles ?? []).map(([x, y]) => {
@@ -145,7 +119,7 @@ export class SolHereditSceneObjectController implements SceneObjectController<Si
           kind: 'loc',
           locId: COLOSSEUM_MOLTEN_POOL_LOC_ID,
           modelType: LocModelType.NORMAL,
-          rotation: poolRotation([x, y]),
+          rotation: sandPoolRotation([x, y]),
           seqId: -1,
           localX: x,
           localY: y,

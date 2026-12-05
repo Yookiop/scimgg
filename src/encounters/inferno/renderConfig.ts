@@ -1,4 +1,4 @@
-import { COLOSSEUM_SEQS, COLOSSEUM_SPOTANIMS, SOL_NPC_ID } from '../../npcs/colosseum/constants';
+import { BEAM_CRYSTAL_NPC_ID, COLOSSEUM_SEQS, COLOSSEUM_SPOTANIMS, SOL_NPC_ID } from '../../npcs/colosseum/constants';
 import {
   INFERNO_SPOT_ANIM_IDS,
   INFERNO_WAVE_NPC_IDS,
@@ -27,13 +27,18 @@ const YT_HURKOT_DEATH_SEQ = 2638;
 // (YAMA_ENCOUNTER_RENDER_CONFIG); the cache NpcType supplies his idle and walk.
 const YAMA_SEQS = { attack: 12144, secondaryAttack: 12146, death: 12161 } as const;
 /**
- * A swapped-in Sol Heredit's attack graphics (`zukJadReplacement`): his regular attacks' ground
- * effects and the two triple-telegraph warnings. Their ids live with his own encounter.
+ * A swapped-in Sol Heredit's graphics (`zukJadReplacement`): his regular attacks' ground effects,
+ * the two triple-telegraph warnings, his beam crystals' charge/fire/impact and his sand's lightning.
+ * Their ids live with his own encounter.
  */
 export const ZUK_JAD_REPLACEMENT_SPOT_ANIM_IDS: readonly number[] = [
   ...COLOSSEUM_SPOTANIMS.solMelee,
   COLOSSEUM_SPOTANIMS.tripleTelegraphShort,
   COLOSSEUM_SPOTANIMS.tripleTelegraphLong,
+  ...COLOSSEUM_SPOTANIMS.crystalCharge,
+  ...COLOSSEUM_SPOTANIMS.crystalFire,
+  COLOSSEUM_SPOTANIMS.crystalImpact,
+  COLOSSEUM_SPOTANIMS.sunfireLightning,
 ];
 
 const ids = INFERNO_WAVE_NPC_IDS;
@@ -159,6 +164,18 @@ export const INFERNO_RENDER_CONFIG: AuthoredEncounterRenderConfig = {
         tripleShort: COLOSSEUM_SEQS.sol.tripleShort,
       },
       deathSeqId: COLOSSEUM_SEQS.sol.death,
+      depthBias: ground,
+    },
+    // Sol's beam crystals, when Sol Light Beams is on for that swap-in.
+    {
+      npcTypeId: BEAM_CRYSTAL_NPC_ID,
+      idleSeqId: COLOSSEUM_SEQS.crystal.idle,
+      attackClips: {
+        charge: COLOSSEUM_SEQS.crystal.charge,
+        attack: COLOSSEUM_SEQS.crystal.attack,
+        spawn: COLOSSEUM_SEQS.crystal.spawn,
+      },
+      deathSeqId: COLOSSEUM_SEQS.crystal.despawn,
       depthBias: ground,
     },
     // `inferno_invisible_3x3`: its cache model is scaled to width 1, so it draws nothing visible.

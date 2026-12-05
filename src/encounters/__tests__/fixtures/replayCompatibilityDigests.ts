@@ -27,11 +27,13 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=21,inferno=1': '9208b313',
     'engine=22,inferno=1': '9208b313',
     'engine=23,inferno=1': '9208b313',
+    'engine=23,inferno=2': '9208b313',
   },
   'inferno/wave1-greater-ghost-thrall': {
     'engine=21,inferno=1': '8d0c69c6',
     'engine=22,inferno=1': '8d0c69c6',
     'engine=23,inferno=1': '8d0c69c6',
+    'engine=23,inferno=2': '8d0c69c6',
   },
   'inferno/wave61': {
     'engine=17,inferno=1': 'ba546cf1',
@@ -41,6 +43,7 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=21,inferno=1': 'dd45e38f',
     'engine=22,inferno=1': 'dd45e38f',
     'engine=23,inferno=1': 'dd45e38f',
+    'engine=23,inferno=2': 'dd45e38f',
   },
   'inferno/wave67-jad': {
     'engine=17,inferno=1': '09f83926',
@@ -50,6 +53,7 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=21,inferno=1': '09f83926',
     'engine=22,inferno=1': '09f83926',
     'engine=23,inferno=1': '09f83926',
+    'engine=23,inferno=2': '09f83926',
   },
   'inferno/wave69': {
     'engine=17,inferno=1': 'af6f9eca',
@@ -59,6 +63,8 @@ export const REPLAY_COMPATIBILITY_DIGESTS: Readonly<Record<string, Readonly<Reco
     'engine=21,inferno=1': 'af6f9eca',
     'engine=22,inferno=1': 'af6f9eca',
     'engine=23,inferno=1': 'af6f9eca',
+    // The wave-69 snapshot gained the swapped-in Sol's sand tiles (absent in 1).
+    'engine=23,inferno=2': '80b837ed',
   },
   'yama_p3/no-contract': {
     'engine=17,yama_p3=1': '51f528fe',

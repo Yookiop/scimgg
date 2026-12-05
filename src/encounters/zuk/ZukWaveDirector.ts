@@ -26,6 +26,7 @@ import type { NpcDefinitionCollection, NpcDefinitionContext, NpcDefinitionRegist
 import { calculateLinearPatrolMove, type LinearPatrolRoute } from '../../core/npcs/linearPatrol';
 import { fmix32, mulberry32 } from '../../core/rng';
 import { getMonsterHp } from '../../data/monsterData';
+import { crystalDefinition } from '../../npcs/colosseum/crystal';
 import { acceptsSolParry, grappleTauntEvents } from '../../npcs/colosseum/grapple';
 import {
   consumeSolParryReward,
@@ -34,6 +35,7 @@ import {
   resolveSolParries,
   type SolActor,
   solDefinition,
+  solLaunchesThisTick,
 } from '../../npcs/colosseum/sol';
 import { createInfernoActor, type InfernoActorKind } from '../../npcs/inferno/actors';
 import { ZUK_HEALER_NPC_ID, ZUK_MAGER_NPC_ID, ZUK_RANGER_NPC_ID } from '../../npcs/inferno/constants';
@@ -48,7 +50,18 @@ import { createZuk, zukCastTickSyncedToShield, zukDefinition } from '../../npcs/
 import { DEFAULT_YAMA_ATTACK_PATTERN } from '../../npcs/yama/timing';
 import { createYamaActor, YAMA_NPC_ID, yamaDefinition } from '../../npcs/yama/yama';
 import type { Coordinate, MechanicsConfig } from '../../types/simulation';
-import { phaseForHp, type SolPhase } from '../solHeredit/phases';
+import { addSolBeamCrystal, runSolBeamRound, SolBeamRounds, solBeamCrystals } from '../solHeredit/beams';
+import {
+  ENRAGE_SAND_BATCH_SIZE,
+  ENRAGE_SAND_FIRST_SINGLE_DELAY_TICKS,
+  ENRAGE_SAND_INTERVAL_TICKS,
+  SAND_BATCH_SIZE,
+  SOL_BEAM_PREPARED_EVENT,
+  TRANSITION_CRYSTAL_DELAY_TICKS,
+  TRANSITION_SAND_DELAY_TICKS,
+} from '../solHeredit/constants';
+import { MoltenSand, type SandStrike, sandVisualEvent } from '../solHeredit/moltenSand';
+import { isEnraged, phaseForHp, SOL_PHASE_TRANSITIONS, type SolPhase } from '../solHeredit/phases';
 import type { ZukEncounterCommand } from './commands';
 import { ZUK_ARENA_BOUNDS, ZUK_INTRO, ZUK_INTRO_GLYPH_TILE, ZUK_VICTORY_COMPLETION_DELAY_TICKS } from './constants';
 import { ZukSetScheduler } from './setScheduler';
@@ -169,6 +182,8 @@ export function zukJadReplacementRegistrations(director: () => ZukWaveDirector):
       getMechanics: () => ({ meleeEnabled: true, rangedMagicEnabled: true }),
     }),
     solDefinition.register({ arena: ZUK_ARENA_BOUNDS }),
+    // A swapped-in Sol's beam crystals (Sol Light Beams), so they take their own turn and patrol.
+    crystalDefinition.register(undefined),
   ];
 }
 
@@ -197,8 +212,17 @@ export class ZukWaveDirector {
   private jadReplacement: ZukJadReplacement = 'jad';
   /** `zukSolGrapple`: a swapped-in Sol's grapple and its parry. */
   private solGrappleEnabled = true;
-  /** Sol's HP thresholds passed; his extras (beams, sand, crystals) stay with his own encounter. */
+  /** Sol's HP thresholds passed; his transition schedule and enrage drip follow them. */
   private solPhase: SolPhase = 0;
+  /** `solHereditBeams` / `solHereditSand`, shared with his own encounter: `prepareNpcBand` reads them. */
+  private solBeamsEnabled = true;
+  private solSandEnabled = true;
+  /** The shared beam clock and its crystals, and his sand, active only while a Sol replacement lives. */
+  private readonly solBeams = new SolBeamRounds();
+  private readonly solSand = new MoltenSand(ZUK_ARENA_BOUNDS);
+  /** A crossed transition's sand strike and new crystal, due a tick or two after the phase latched. */
+  private solTransitions: { readonly tick: number; readonly kind: 'sand' | 'crystal' }[] = [];
+  private solEnrageSandTick: number | null = null;
   private replacementRandom: () => number;
   private initialGlyphTargetEndpoint: 0 | 1;
   private readonly seed: number;
@@ -257,8 +281,14 @@ export class ZukWaveDirector {
     return this.outcome;
   }
 
-  resolveHazards(ctx: EncounterContext): EnvironmentalDamage[] {
-    return this.sparks.resolve(ctx);
+  resolveHazards(ctx: EncounterContext, mechanics: Partial<MechanicsConfig>): EnvironmentalDamage[] {
+    const damages = this.sparks.resolve(ctx);
+    // Sand checks the tile the player starts the tick on, before movement, as in Sol's own fight.
+    this.solSand.advance(ctx.tick);
+    const replacement = this.replacement;
+    if (replacement?.kind === 'sol' && replacement.actor.alive && mechanics.solHereditSand !== false)
+      damages.push(...this.solSand.resolve(ctx));
+    return damages;
   }
 
   prepareNpcBand(ctx: EncounterContext, mechanics: Partial<MechanicsConfig>): void {
@@ -268,6 +298,10 @@ export class ZukWaveDirector {
     this.attacksEnabled = mechanics.zukAttacks !== false;
     this.jadReplacement = resolveJadReplacement(mechanics.zukJadReplacement);
     this.setSolGrapple(mechanics.zukSolGrapple !== false, ctx.tick);
+    // Sol's own toggles, shared with his encounter: a round switched off is canceled before anything moves.
+    this.solBeamsEnabled = mechanics.solHereditBeams !== false;
+    this.solSandEnabled = mechanics.solHereditSand !== false;
+    if (!this.solBeamsEnabled) this.solBeams.cancelRound(solBeamCrystals(ctx.world));
   }
 
   /**
@@ -300,11 +334,10 @@ export class ZukWaveDirector {
     const { kind, actor } = replacement;
     if (ctx.world.getNpc(actor.id) !== actor || !actor.alive) {
       this.replacement = null;
+      this.clearSolSpecials(ctx);
       return [];
     }
     if (kind === 'sol') {
-      const phase = phaseForHp(actor.vitals.hp, actor.vitals.maxHp);
-      if (phase > this.solPhase) this.solPhase = phase;
       // The pending grapple's parry and its closing tick resolve before his next launch, as in his
       // own fight; the damage goes back to the caller, which applies it.
       const damages = resolveSolParries(actor, ctx, this.replacementRandom);
@@ -317,9 +350,106 @@ export class ZukWaveDirector {
       if (launch.taunt !== null && grappleTarget) {
         for (const event of grappleTauntEvents(actor.id, grappleTarget)) ctx.tickEvents.emit(event);
       }
+      // A beam round is ready at his next attack: its warning goes out on that same telegraph.
+      if (launch.launched && this.solBeamsEnabled) {
+        const fireInTicks = this.solBeams.prepare(solBeamCrystals(ctx.world), ctx.tick, isEnraged(this.solPhase));
+        if (fireInTicks !== null) ctx.tickEvents.emit({ type: SOL_BEAM_PREPARED_EVENT, fireInTicks });
+      }
       return damages;
     }
     return definitions.postTick(actor, this.npcContext(ctx));
+  }
+
+  /**
+   * A swapped-in Sol's transition schedule, enrage drip and beam clock, in the NPC band so their
+   * damage lands before the player moves that tick, as in his own fight. His parry and launch stay
+   * in `processReplacementBoss`, after the player band. Phase thresholds latch on HP alone; the
+   * custom fight has no taunt that takes his attack slot.
+   */
+  completeNpcBand(ctx: EncounterContext, mechanics: Partial<MechanicsConfig>): EnvironmentalDamage[] {
+    const replacement = this.replacement;
+    if (replacement?.kind !== 'sol') return [];
+    if (!replacement.actor.alive || ctx.world.getNpc(replacement.actor.id) !== replacement.actor) {
+      this.replacement = null;
+      this.clearSolSpecials(ctx);
+      return [];
+    }
+    this.advanceSolPhase(replacement.actor, ctx.tick);
+    this.runSolTransitionSchedule(ctx, mechanics);
+    this.runSolEnrageSand(ctx, mechanics);
+    return runSolBeamRound(ctx, this.solBeams, {
+      enabled: this.solBeamsEnabled,
+      phase: this.solPhase,
+      random: this.replacementRandom,
+    });
+  }
+
+  /** Latch crossed phase thresholds and schedule each one's sand +1, crystal +2, as his own fight does. */
+  private advanceSolPhase(actor: SolActor, tick: number): void {
+    const phase = phaseForHp(actor.vitals.hp, actor.vitals.maxHp);
+    if (phase <= this.solPhase) return;
+    for (let next = this.solPhase + 1; next <= phase; next++) {
+      const transition = SOL_PHASE_TRANSITIONS[next - 1];
+      if (!transition) continue;
+      this.solTransitions.push({ tick: tick + TRANSITION_SAND_DELAY_TICKS, kind: 'sand' });
+      if (transition.addsCrystal)
+        this.solTransitions.push({ tick: tick + TRANSITION_CRYSTAL_DELAY_TICKS, kind: 'crystal' });
+    }
+    this.solPhase = phase;
+    if (isEnraged(this.solPhase))
+      this.solEnrageSandTick = tick + TRANSITION_SAND_DELAY_TICKS + this.rollFirstSolEnrageSandDelay();
+  }
+
+  private runSolTransitionSchedule(ctx: EncounterContext, mechanics: Partial<MechanicsConfig>): void {
+    const due = this.solTransitions.filter((entry) => entry.tick === ctx.tick);
+    this.solTransitions = this.solTransitions.filter((entry) => entry.tick > ctx.tick);
+    for (const entry of due) {
+      switch (entry.kind) {
+        case 'sand':
+          this.strikeSolSand(
+            ctx,
+            mechanics,
+            this.solSand.strike(
+              ctx.playerPos,
+              isEnraged(this.solPhase) ? ENRAGE_SAND_BATCH_SIZE : SAND_BATCH_SIZE,
+              ctx.tick,
+              this.replacementRandom,
+            ),
+          );
+          break;
+        case 'crystal':
+          if (this.solBeamsEnabled) addSolBeamCrystal(ctx, this.solBeams);
+          break;
+        default:
+          assertNever(entry.kind);
+      }
+    }
+  }
+
+  private rollFirstSolEnrageSandDelay(): number {
+    const [min, max] = ENRAGE_SAND_FIRST_SINGLE_DELAY_TICKS;
+    return min + Math.floor(this.replacementRandom() * (max - min + 1));
+  }
+
+  private runSolEnrageSand(ctx: EncounterContext, mechanics: Partial<MechanicsConfig>): void {
+    if (this.solEnrageSandTick === null || ctx.tick < this.solEnrageSandTick) return;
+    this.solEnrageSandTick = ctx.tick + ENRAGE_SAND_INTERVAL_TICKS;
+    this.strikeSolSand(ctx, mechanics, this.solSand.strike(ctx.playerPos, 1, ctx.tick, this.replacementRandom, false));
+  }
+
+  /** A strike always rolls and forms; only the toggle hides its bolt and its damage. */
+  private strikeSolSand(ctx: EncounterContext, mechanics: Partial<MechanicsConfig>, strike: SandStrike): void {
+    if (mechanics.solHereditSand !== false) ctx.tickEvents.emit(sandVisualEvent(strike));
+  }
+
+  /** Removes everything a swapped-in Sol brought: his beam rounds, crystals, sand and phase. */
+  private clearSolSpecials(ctx: Pick<EncounterContext, 'world' | 'despawnNpc'>): void {
+    this.solBeams.reset();
+    this.solSand.clear();
+    this.solTransitions = [];
+    this.solEnrageSandTick = null;
+    this.solPhase = 0;
+    for (const crystal of ctx.world.getNpcs().filter(crystalDefinition.isActor)) ctx.despawnNpc(crystal.id);
   }
 
   /** The grapple's parry claims equipment-slot clicks only while a swapped-in Sol has one pending. */
@@ -365,6 +495,14 @@ export class ZukWaveDirector {
     if (actor === this.glyph && walk >= ZUK_INTRO.glyphWalkFrom && walk <= ZUK_INTRO.glyphWalkTo) {
       return [{ npcId: actor.id, path: [[actor.position[0], actor.position[1] - 1]] }];
     }
+    // A ready beam round's crystals hold from the warning tick, so they stop before they move.
+    const replacement = this.replacement;
+    if (this.solBeamsEnabled && replacement?.kind === 'sol' && actor === replacement.actor) {
+      const crystals = solBeamCrystals(ctx.world);
+      const start = ctx.npcMovements?.get(actor.id)?.from ?? actor.position;
+      if (this.solBeams.isReady(crystals, ctx.tick) && solLaunchesThisTick(replacement.actor, ctx, start))
+        this.solBeams.holdForWarning(crystals);
+    }
     return definitions.move(actor, this.npcContext(ctx));
   }
 
@@ -383,6 +521,7 @@ export class ZukWaveDirector {
       shieldX: this.glyph?.position[0] ?? GLYPH_START.position[0],
       shieldMovingEast: (this.glyph?.state.targetEndpoint ?? this.initialGlyphTargetEndpoint) === 1,
       shieldNextX: glyph === null ? null : (nextStep?.[0] ?? glyph.position[0]),
+      solSandTiles: this.solSandEnabled ? this.solSand.getActivePools() : [],
     };
   }
 
@@ -434,9 +573,16 @@ export class ZukWaveDirector {
     ownership: EncounterCompletionOwnership,
     definitions: NpcDefinitionCollection,
   ): void {
+    if (this.replacement?.kind === 'sol' && defeat.npcId === this.replacement.actor.id) {
+      // His own hazards stop with him, as in his fight; Zuk's fight carries on.
+      this.replacement = null;
+      this.clearSolSpecials(ctx);
+      return;
+    }
     if (defeat.npcId !== ZUK_ID) return;
     this.sparks.clear();
     this.sets.stop();
+    this.clearSolSpecials(ctx);
     const completionActorIds = [ZUK_ID];
     for (const npc of ctx.world.getNpcs()) {
       if (npc.role !== 'minion' || !npc.alive) continue;
@@ -604,8 +750,9 @@ export class ZukWaveDirector {
       sol.state.grappleReadyTick = this.solGrappleEnabled ? 0 : Number.MAX_SAFE_INTEGER;
       sol.role = 'minion';
       sol.spawnTick = ctx.tick;
+      // A fresh Sol starts with no crystals, sand or phase from a previous swap-in.
+      this.clearSolSpecials(ctx);
       ctx.spawnNpc(sol);
-      this.solPhase = 0;
       this.replacement = { kind: 'sol', actor: sol };
       return sol;
     }
@@ -731,6 +878,11 @@ export class ZukWaveDirector {
   private clearMinions(ctx: SpawnContext, types?: readonly number[]): void {
     for (const npc of ctx.world.getNpcs()) {
       if (npc.role === 'minion' && (!types || types.includes(npc.npcTypeId))) ctx.despawnNpc(npc.id);
+    }
+    // Clearing every minion also clears a swapped-in Sol and what he brought; a typed clear leaves him.
+    if (types === undefined) {
+      this.replacement = null;
+      this.clearSolSpecials(ctx);
     }
   }
 }

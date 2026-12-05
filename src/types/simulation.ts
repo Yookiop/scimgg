@@ -47,7 +47,9 @@ export interface MechanicsConfig {
   zulrahClouds?: boolean;
   zulrahSnakelings?: boolean;
   zulrahVenom?: boolean;
+  /** Sol Heredit's molten sand, in his own fight and when he is swapped in for JalTok-Jad (`zukJadReplacement`). */
   solHereditSand?: boolean;
+  /** Sol Heredit's beam crystals, in his own fight and when he is swapped in for JalTok-Jad (`zukJadReplacement`). */
   solHereditBeams?: boolean;
   solHereditTelegraph?: boolean;
   /** The Inferno: the start wave, '1'..'69' (a choice, so string-valued; 69 is TzKal-Zuk). */

@@ -8,7 +8,10 @@
  * candidates against existing pools produces.
  */
 import type { EncounterContext, EnvironmentalDamage } from '../../core/encounters/types';
-import { isInsideArena } from '../../npcs/colosseum/solAttacks';
+import { encounterVisual } from '../../core/events/encounterVisual';
+import type { EmittableGameEvent } from '../../core/events/TickEvents';
+import { COLOSSEUM_SPOTANIMS } from '../../npcs/colosseum/constants';
+import { type ArenaRect, isInsideArena } from '../../npcs/colosseum/solAttacks';
 import type { Coordinate } from '../../types/simulation';
 import {
   SAND_DAMAGE_ONSET_TICKS,
@@ -28,11 +31,17 @@ export interface SandStrike {
 
 export class MoltenSand {
   /**
+   * `arena` is the effect and boundary domain, Sol's own by default; a Sol Heredit swapped in for
+   * JalTok-Jad below Zuk's 480 HP passes Zuk's walkable floor.
+   *
    * `isCoveredElsewhere`: a tile under the Colosseum modifiers' own sand (Volatility III, Reentry),
    * which a strike treats as covered: W-Mod rev 15163385, Sol's sand on a pooled tile "has no
    * additional effect". It is checked after the roll, so it never shifts the seeded stream.
    */
-  constructor(private readonly isCoveredElsewhere: (tile: Readonly<Coordinate>) => boolean = () => false) {}
+  constructor(
+    private readonly arena: ArenaRect = SOL_ARENA,
+    private readonly isCoveredElsewhere: (tile: Readonly<Coordinate>) => boolean = () => false,
+  ) {}
 
   /**
    * Tiles showing a pool LOC. A subset of `burning`: struck tiles burn before the pool appears.
@@ -99,7 +108,7 @@ export class MoltenSand {
       const key = tileKey(tile);
       // Burning includes every pool. A struck tile not yet burning (E+1/E+2) can be chosen again:
       // no permitted source settles that case.
-      if (seen.has(key) || this.burning.has(key) || !isInsideArena(tile, SOL_ARENA) || this.isCoveredElsewhere(tile))
+      if (seen.has(key) || this.burning.has(key) || !isInsideArena(tile, this.arena) || this.isCoveredElsewhere(tile))
         return;
       seen.add(key);
       chosen.push(tile);
@@ -146,4 +155,18 @@ export class MoltenSand {
       },
     ];
   }
+}
+
+/** A sand strike's lightning on each struck tile; emitted even when it struck none, as it always was. */
+export function sandVisualEvent(strike: SandStrike): EmittableGameEvent {
+  return encounterVisual({
+    animations: [],
+    projectiles: [],
+    graphics: strike.tiles.map(([x, y]) => ({
+      spotAnimId: COLOSSEUM_SPOTANIMS.sunfireLightning,
+      target: { kind: 'tile', position: [x, y] },
+      delayCycles: 30,
+      height: 0,
+    })),
+  });
 }

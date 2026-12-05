@@ -14,19 +14,14 @@ import type {
   EnvironmentalDamage,
   NpcMovementRequest,
 } from '../../core/encounters/types';
-import { emitEncounterVisual, encounterVisual } from '../../core/events/encounterVisual';
+import { emitEncounterVisual } from '../../core/events/encounterVisual';
 import { CHAT_HIGHLIGHT_COLORS } from '../../core/events/gameMessages';
 import type { EmittableGameEvent } from '../../core/events/TickEvents';
 import type { OverheadTextSegment } from '../../core/events/types';
 import type { NpcDefinitionCollection } from '../../core/npcs';
 import { solAttackReady, solGroundTiles } from '../../npcs/colosseum/attackScheduler';
-import {
-  BEAM_CRYSTAL_ACTOR_PREFIX,
-  COLOSSEUM_SPOTANIMS,
-  SOL_ACTOR_ID,
-  SOL_CHAT_NAME,
-} from '../../npcs/colosseum/constants';
-import { createCrystal, crystalBeamDirection, crystalDefinition } from '../../npcs/colosseum/crystal';
+import { SOL_ACTOR_ID, SOL_CHAT_NAME } from '../../npcs/colosseum/constants';
+import { crystalDefinition } from '../../npcs/colosseum/crystal';
 import { acceptsSolParry, grappleTauntEvents } from '../../npcs/colosseum/grapple';
 import {
   cancelSolAttacks,
@@ -41,13 +36,12 @@ import {
   solLaunchesThisTick,
 } from '../../npcs/colosseum/sol';
 import type { SolAttackStyle } from '../../npcs/colosseum/solAttacks';
-import { colosseumBeamGraphics } from '../../npcs/colosseum/visualEvents';
 import { warbanderDefinition } from '../../npcs/colosseum/warband';
 import type { Coordinate, MechanicsConfig } from '../../types/simulation';
 import { beesDefinition } from '../colosseum/modifiers/bees';
 import type { ColosseumMoltenPools } from '../colosseum/modifiers/moltenPools';
 import { solarflareDefinition } from '../colosseum/modifiers/solarflare';
-import { SolBeamRounds } from './beams';
+import { addSolBeamCrystal, runSolBeamRound, SolBeamRounds, solBeamCrystals } from './beams';
 import type { SolHereditEncounterCommand } from './commands';
 import {
   ENRAGE_SAND_BATCH_SIZE,
@@ -70,7 +64,7 @@ import {
 } from './constants';
 import { SOL_HEREDIT_ATTACK_STYLE_KEY } from './controls';
 import { SolModifierEffects } from './modifierEffects';
-import { MoltenSand, type SandStrike } from './moltenSand';
+import { MoltenSand, type SandStrike, sandVisualEvent } from './moltenSand';
 import {
   isEnraged,
   phaseForHp,
@@ -135,7 +129,7 @@ export class SolWaveDirector {
     this.modifiers = input.modifiers;
     this.definitions = input.definitions;
     this.pools = input.pools;
-    this.sand = new MoltenSand((tile) => this.pools.isCovered(tile));
+    this.sand = new MoltenSand(SOL_ARENA, (tile) => this.pools.isCovered(tile));
     this.modifierEffects = new SolModifierEffects(this.modifiers, this.controlTick, {
       pools: this.pools,
       isCoveredElsewhere: (tile) => this.sand.claims(tile),
@@ -185,7 +179,7 @@ export class SolWaveDirector {
    */
   prepareNpcBand(ctx: EncounterContext, mechanics: Partial<MechanicsConfig>): void {
     // A round switched off is canceled before anything moves, Sol or no Sol.
-    if (mechanics.solHereditBeams === false) this.beams.cancelRound(this.crystals(ctx.world));
+    if (mechanics.solHereditBeams === false) this.beams.cancelRound(solBeamCrystals(ctx.world));
   }
 
   /** In each NPC's own turn: the dead Quartet warbander's removal, and its Volatility explosion. */
@@ -202,7 +196,7 @@ export class SolWaveDirector {
       // A pending transition's taunt takes Sol's attack slot, so no warning goes out on that tick
       // (M 8501: enrage taunt where the warning was due, crystals keep patrolling). Asked from the tile
       // Sol starts his turn on, before his own step.
-      const crystals = this.crystals(ctx.world);
+      const crystals = solBeamCrystals(ctx.world);
       if (
         mechanics.solHereditBeams !== false &&
         !phasePending &&
@@ -274,7 +268,14 @@ export class SolWaveDirector {
     this.advancePhase(ctx, boss);
     this.runTransitionSchedule(ctx, mechanics);
     this.runEnrageSand(ctx, mechanics);
-    environmentalDamages.push(...this.runBeams(ctx, mechanics));
+    environmentalDamages.push(
+      ...runSolBeamRound(ctx, this.beams, {
+        enabled: mechanics.solHereditBeams !== false,
+        phase: this.phase,
+        random: this.random,
+        relentless: this.modifiers.relentless ?? 0,
+      }),
+    );
     environmentalDamages.push(...resolveSolParries(boss, ctx, this.random));
     environmentalDamages.push(...this.definitions.resolveLocalEffects(boss, context));
     const launch = launchSolIfReady(boss, ctx, {
@@ -289,7 +290,7 @@ export class SolWaveDirector {
     } else if (launch.taunt !== null) this.say(ctx, launch.taunt);
     // With his attacks switched off there is no telegraph to key to, so a ready round warns at once.
     if (mechanics.solHereditBeams !== false && (launch.launched || !attacksEnabled)) {
-      const fireInTicks = this.beams.prepare(this.crystals(ctx.world), ctx.tick, isEnraged(this.phase));
+      const fireInTicks = this.beams.prepare(solBeamCrystals(ctx.world), ctx.tick, isEnraged(this.phase));
       if (fireInTicks !== null) ctx.tickEvents.emit({ type: SOL_BEAM_PREPARED_EVENT, fireInTicks });
     }
     return environmentalDamages;
@@ -313,7 +314,7 @@ export class SolWaveDirector {
     // The crystals play their despawn on the death tick and are removed at the cleanup tick.
     emitEncounterVisual(ctx.tickEvents, {
       projectiles: [],
-      animations: this.crystals(ctx.world).map((crystal) => ({
+      animations: solBeamCrystals(ctx.world).map((crystal) => ({
         actorId: crystal.id,
         clipId: 'despawn',
         delayCycles: 0,
@@ -361,7 +362,7 @@ export class SolWaveDirector {
         ? { slot: grapple.target.slot, taunt: grapple.target.taunt, resolveTick: grapple.startTick + 4 }
         : null,
       tripleHitTicks: state?.scheduler.pendingTriple.map((hit) => hit.tick) ?? [],
-      crystalCount: this.crystals(ctx.world).length,
+      crystalCount: solBeamCrystals(ctx.world).length,
     };
   }
 
@@ -374,7 +375,7 @@ export class SolWaveDirector {
     if (!this.boss?.alive || ctx.world.actors.get(this.boss.id) !== this.boss) return {};
     switch (command.type) {
       case 'spawn-crystal':
-        this.addCrystal(ctx);
+        addSolBeamCrystal(ctx, this.beams);
         break;
       // Queued for his next ready, in-reach slot so the special keeps his real cadence, telegraph and
       // bookkeeping and never overlaps an attack in flight. The latest request replaces a queued one.
@@ -419,7 +420,7 @@ export class SolWaveDirector {
     this.modifierEffects.resetTotemic(ctx);
     this.beams.reset();
     const count = SOL_PHASE_TRANSITIONS.slice(0, this.phase).filter((transition) => transition.addsCrystal).length;
-    for (let index = 0; index < count; index++) this.addCrystal(ctx);
+    for (let index = 0; index < count; index++) addSolBeamCrystal(ctx, this.beams);
     // The engine syncs the HP first. A drip that sync started on this tick is already a fresh preset
     // roll; any other running drip is restarted so the same preset always lands on the same state.
     if (!isEnraged(this.phase)) this.enrageSandTick = null;
@@ -489,7 +490,7 @@ export class SolWaveDirector {
           );
           break;
         case 'crystal':
-          if (mechanics.solHereditBeams !== false) this.addCrystal(ctx);
+          if (mechanics.solHereditBeams !== false) addSolBeamCrystal(ctx, this.beams);
           break;
         default:
           assertNever(entry.kind);
@@ -512,71 +513,9 @@ export class SolWaveDirector {
   private strikeSand(ctx: EncounterContext, mechanics: Partial<MechanicsConfig>, strike: SandStrike): void {
     if (mechanics.solHereditSand !== false) ctx.tickEvents.emit(sandVisualEvent(strike));
   }
-  private crystals(world: EncounterContext['world']) {
-    return world
-      .getNpcs()
-      .filter(crystalDefinition.isActor)
-      .filter((actor) => actor.alive)
-      .sort((left, right) => left.state.index - right.state.index);
-  }
   /** Whether Sol attacks this tick, asked before his launch runs; see `solLaunchesThisTick`. */
   private solAttacks(boss: SolActor, ctx: EncounterContext, mechanics: Partial<MechanicsConfig>): boolean {
     return mechanics.solHereditAttacks === false || solLaunchesThisTick(boss, ctx, boss.position);
-  }
-  private runBeams(ctx: EncounterContext, mechanics: Partial<MechanicsConfig>): EnvironmentalDamage[] {
-    const crystals = this.crystals(ctx.world);
-    if (mechanics.solHereditBeams === false) {
-      this.beams.cancelRound(crystals);
-      return [];
-    }
-    // Last tick's fire tested the tile the player started that tick on; its hit lands now.
-    const damages = this.beams.takeHitIfDue(ctx.tick, ctx.playerPos, {
-      random: this.random,
-      relentless: this.modifiers.relentless ?? 0,
-    });
-    const charging = this.beams.startChargeIfDue(crystals, ctx.tick);
-    if (charging)
-      emitEncounterVisual(ctx.tickEvents, {
-        projectiles: [],
-        animations: charging.lines.map((line) => ({ actorId: line.actorId, clipId: 'charge', delayCycles: 0 })),
-        graphics: charging.lines.flatMap((line) =>
-          colosseumBeamGraphics(crystalBeamDirection(line.index), line.tiles, 'charge'),
-        ),
-      });
-    const fired = this.beams.fireIfDue(crystals, {
-      tick: ctx.tick,
-      playerPos: ctx.playerPos,
-      phase: this.phase,
-      random: this.random,
-    });
-    if (fired)
-      emitEncounterVisual(ctx.tickEvents, {
-        projectiles: [],
-        animations: fired.round.lines.map((line) => ({ actorId: line.actorId, clipId: 'attack', delayCycles: 0 })),
-        graphics: fired.round.lines.flatMap((line) =>
-          colosseumBeamGraphics(crystalBeamDirection(line.index), line.tiles, 'fire'),
-        ),
-      });
-    return damages;
-  }
-  private addCrystal(ctx: SpawnContext): void {
-    const existing = ctx.world.getNpcs().filter(crystalDefinition.isActor);
-    const index = [0, 1, 2, 3].find((candidate) => existing.every((actor) => actor.state.index !== candidate));
-    if (index === undefined) return;
-    const actor = createCrystal({
-      id: `${BEAM_CRYSTAL_ACTOR_PREFIX}_${index}`,
-      index,
-      tick: ctx.tick,
-      charging: this.beams.isHolding(),
-    });
-    this.beams.enroll(ctx.tick);
-    ctx.spawnNpc(actor);
-    if (ctx.tickEvents)
-      emitEncounterVisual(ctx.tickEvents, {
-        projectiles: [],
-        animations: [{ actorId: actor.id, clipId: 'spawn', delayCycles: 0 }],
-        graphics: [],
-      });
   }
 }
 
@@ -609,16 +548,3 @@ function solHereditStylePin(mechanics: Readonly<Partial<MechanicsConfig>>): SolA
 export const SOL_ENTRY_MESSAGE: readonly OverheadTextSegment[] = [
   { text: `${SOL_CHAT_NAME} jumps down from his seat...`, color: CHAT_HIGHLIGHT_COLORS.red },
 ];
-/** A sand strike's lightning on each struck tile; emitted even when it struck none, as it always was. */
-function sandVisualEvent(strike: SandStrike): EmittableGameEvent {
-  return encounterVisual({
-    animations: [],
-    projectiles: [],
-    graphics: strike.tiles.map(([x, y]) => ({
-      spotAnimId: COLOSSEUM_SPOTANIMS.sunfireLightning,
-      target: { kind: 'tile', position: [x, y] },
-      delayCycles: 30,
-      height: 0,
-    })),
-  });
-}

@@ -449,7 +449,7 @@ describe('molten sand', () => {
       return { strike, count };
     };
     const plain = draws(new MoltenSand());
-    const pooled = draws(new MoltenSand(([x, y]) => x === player[0] && y === player[1]));
+    const pooled = draws(new MoltenSand(SOL_ARENA, ([x, y]) => x === player[0] && y === player[1]));
     expect(pooled.count).toBe(plain.count);
     expect(pooled.strike.tiles).toEqual(plain.strike.tiles.filter(([x, y]) => !(x === player[0] && y === player[1])));
     expect(plain.strike.tiles).toContainEqual(player);
