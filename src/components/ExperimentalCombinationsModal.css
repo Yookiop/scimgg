@@ -1,0 +1,212 @@
+/* The picker's "?" shell (ExperimentalCombinationsModal.tsx): a small reference card in the same
+   language as the Modifiers dialog, opened over the encounter picker. */
+.experimental-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.experimental-modal-overlay,
+.experimental-modal-overlay * {
+  box-sizing: border-box;
+}
+
+.experimental-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--modal-backdrop);
+}
+
+.experimental-modal-card {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: min(88vh, 720px);
+  /* biome-ignore lint/suspicious/noDuplicateProperties: deliberate progressive-enhancement pair. Browsers without dvh keep the vh value; the cascade is the fallback mechanism. */
+  max-height: min(88dvh, 720px);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg-solid);
+  border: 1px solid var(--modal-card-border);
+  border-radius: var(--modal-radius);
+  /* The shadow is on ::before and overflow stays visible: an outer box-shadow on the element that
+     paints behind the text, or a clipped card, would cost the text its LCD antialiasing. */
+  overflow: visible;
+}
+
+/* As the Modifiers card: -1px puts the outer shadow on the card's border box, and the transparent
+   border puts --modal-card-shadow's inset ring back on its padding box. */
+.experimental-modal-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 1px solid transparent;
+  border-radius: var(--modal-radius);
+  box-shadow: var(--modal-card-shadow);
+  pointer-events: none;
+}
+
+.experimental-modal-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 12px 12px 16px;
+  background: var(--color-bg-elevated);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* Level with the 20px title rather than the heading block's top. The phone sheet re-centers it. */
+.experimental-modal-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.experimental-modal-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.experimental-modal-heading h2 {
+  margin: 0;
+  font-family: "RuneScape Bold 12", sans-serif;
+  font-size: 16px;
+  font-weight: normal;
+  line-height: 20px;
+  color: var(--color-heading);
+  text-shadow: 1px 1px 0 #000;
+}
+
+.experimental-modal-heading p {
+  margin: 0;
+  font-family: "RuneScape Plain 11", sans-serif;
+  font-size: 16px;
+  line-height: 18px;
+  color: var(--color-text-muted);
+}
+
+/* Its own opaque fill keeps the scrolling text on LCD antialiasing; the card's fill does not count. */
+.experimental-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 16px;
+  background: var(--color-bg-solid);
+}
+
+.experimental-modal-body::-webkit-scrollbar {
+  width: 8px;
+}
+
+.experimental-modal-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.experimental-modal-body::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 2px;
+  border: 2px solid var(--color-bg-solid);
+}
+
+.experimental-modal-body::-webkit-scrollbar-thumb:hover {
+  background: var(--color-primary-structure);
+}
+
+.experimental-modal-note {
+  margin: 0;
+  color: var(--color-text-body);
+  font:
+    16px / 20px "RuneScape Plain 12",
+    sans-serif;
+}
+
+.experimental-modal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.experimental-modal-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 2px;
+  background: var(--color-surface-inset);
+}
+
+.experimental-modal-name {
+  font:
+    16px / 20px "RuneScape Bold 12",
+    sans-serif;
+  color: var(--color-secondary);
+}
+
+.experimental-modal-description {
+  grid-column: 1;
+  font:
+    16px / 20px "RuneScape Plain 12",
+    sans-serif;
+  color: var(--color-text-body);
+}
+
+.experimental-modal-badge {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font:
+    16px / 20px "RuneScape Plain 11",
+    sans-serif;
+  color: var(--color-text-muted);
+}
+
+.experimental-modal-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--color-bg-elevated);
+  border-top: 1px solid var(--color-border);
+}
+
+@media (max-width: 600px), (max-height: 540px), (pointer: coarse) {
+  .experimental-modal-overlay {
+    padding: 8px;
+  }
+  .experimental-modal-card {
+    max-height: 100%;
+  }
+  .experimental-modal-footer .osrs-btn {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .experimental-modal-card {
+    animation: experimental-modal-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes experimental-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

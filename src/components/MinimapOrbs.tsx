@@ -32,8 +32,6 @@ import { pressOrb, specialAttackShownActive } from './orbActions';
 import { PixelSprite } from './PixelSprite';
 import { PrayerOrbFlickSweep } from './PrayerOrbFlickSweep';
 import { isPrayerFlickOrbVisible } from './prayerFlickOrb';
-import { buildSpecialAttackTooltip, buildToggleRunTooltip, useTooltip } from './Tooltip';
-import type { TooltipAPIContextType } from './Tooltip/tooltipTypes';
 
 /**
  * - `arc`: the vanilla resizable layout — four orbs on an arc hugging the
@@ -118,7 +116,6 @@ interface OrbProps {
   overlaySize?: number;
   flickSweep?: boolean;
   contextMenuProps?: ReturnType<ContextMenuContextType['bindContextMenu']>;
-  tooltipProps?: ReturnType<TooltipAPIContextType['bindTooltip']>;
   'data-tutorial'?: string;
 }
 
@@ -175,7 +172,6 @@ const Orb: React.FC<OrbProps> = ({
   overlaySize = ORB_CIRCLE_SIZE - 6,
   flickSweep = false,
   contextMenuProps,
-  tooltipProps,
   'data-tutorial': dataTutorial,
 }) => {
   const [hovered, setHovered] = useState(false);
@@ -379,15 +375,10 @@ const Orb: React.FC<OrbProps> = ({
           // clip-path also clips hit-testing, so clicks on those strips fall through.
           clipPath: `inset(${circleTop}px ${frame.width - (circleLeft + ORB_CIRCLE_SIZE)}px ${frame.height - (circleTop + ORB_CIRCLE_SIZE)}px 0)`,
         }}
-        {...tooltipProps}
-        onMouseEnter={(e) => {
-          tooltipProps?.onMouseEnter?.(e);
+        onMouseEnter={() => {
           if (hoverable) setHovered(true);
         }}
-        onMouseLeave={() => {
-          tooltipProps?.onMouseLeave?.();
-          setHovered(false);
-        }}
+        onMouseLeave={() => setHovered(false)}
       />
     </div>
   );
@@ -422,7 +413,6 @@ export const MinimapOrbs: React.FC<MinimapOrbsProps> = ({
   onSpecialAttackToggle,
   onReplayCursorClick,
 }) => {
-  const { bindTooltip } = useTooltip();
   const { bindContextMenu } = useContextMenu();
 
   const specVisuallyActive = specialAttackShownActive(isSpecialAttackActive, pendingSpecialAttackToggles);
@@ -520,7 +510,6 @@ export const MinimapOrbs: React.FC<MinimapOrbsProps> = ({
         cy={positionOf('run').y}
         onClick={(event) => pressOrb(onRunToggle, onReplayCursorClick, event)}
         contextMenuProps={bindContextMenu(() => buildRunOrbContextMenu(isRunEnabled, onRunToggle))}
-        tooltipProps={bindTooltip(buildToggleRunTooltip)}
       />
 
       <Orb
@@ -541,7 +530,6 @@ export const MinimapOrbs: React.FC<MinimapOrbsProps> = ({
             ? bindContextMenu(() => buildSpecialOrbContextMenu(specVisuallyActive, onSpecialAttackToggle))
             : undefined
         }
-        tooltipProps={hasSpecialAttack ? bindTooltip(buildSpecialAttackTooltip) : undefined}
       />
     </div>
   );

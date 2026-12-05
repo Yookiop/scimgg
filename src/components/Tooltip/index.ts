@@ -9,9 +9,7 @@ export {
   buildMenuEntryTooltip,
   buildNpcTooltip,
   buildPrayerTooltip,
-  buildSpecialAttackTooltip,
   buildSpellTooltip,
-  buildToggleRunTooltip,
 } from './tooltipBuilders';
 export {
   TOOLTIP_COLORS,

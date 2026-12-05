@@ -195,6 +195,24 @@ describe('EncounterPicker', () => {
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('opens the experimental combinations shell from the "?" rail entry instead of a fight', () => {
+    const props = renderPicker();
+    const experimental = within(rail()).getByText('?', { selector: '.picker-boss-name' }).closest('.picker-boss');
+    fireEvent.click(experimental as HTMLElement);
+
+    expect(within(detail()).getByText('Experimental combinations')).toBeInTheDocument();
+    fireEvent.click(within(detail()).getByRole('button', { name: 'Open' }));
+
+    expect(screen.getByRole('heading', { name: 'Experimental combinations' })).toBeInTheDocument();
+    expect(screen.getByText(/Nothing is set up here yet/)).toBeInTheDocument();
+    expect(props.onEnter).not.toHaveBeenCalled();
+    expect(props.onConfigure).not.toHaveBeenCalled();
+
+    const footer = document.querySelector('.experimental-modal-footer') as HTMLElement;
+    fireEvent.click(within(footer).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText(/Nothing is set up here yet/)).toBeNull();
+  });
+
   it('shows a work-in-progress boss as Beta while keeping it enterable', () => {
     const props = renderPicker();
     const betaBoss = screen.getByText('Beta Boss').closest('.picker-boss') as HTMLElement;

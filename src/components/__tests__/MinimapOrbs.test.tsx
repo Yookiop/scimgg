@@ -516,8 +516,9 @@ describe('MinimapOrbs hover', () => {
     expect(frameSprite('Special Attack')).toBe('minimap_orb_frame_hovered.png');
   });
 
-  /** The hover handlers wrap the bound tooltip's, so overwriting them silently kills it. */
-  it('still shows the run orb tooltip while hovered', () => {
+  // The run and special orbs deliberately have no hover tooltip either: "Toggle Run" and "Use
+  // Special Attack" covered the orb. Their right-click menus keep both actions.
+  it('shows no run or special attack orb tooltip while hovered', () => {
     render(
       <TooltipProvider>
         <ContextMenuProvider>
@@ -528,7 +529,12 @@ describe('MinimapOrbs hover', () => {
     );
 
     fireEvent.mouseEnter(buttonForAltText('Run Energy'));
-    expect(screen.getByText('Toggle')).toBeTruthy();
+    expect(screen.queryByText(/Toggle/)).toBeNull();
+    expect(screen.queryByText(/Run$/)).toBeNull();
+
+    fireEvent.mouseEnter(buttonForAltText('Special Attack'));
+    expect(screen.queryByText(/Use/)).toBeNull();
+    expect(screen.queryByText(/Special Attack$/)).toBeNull();
   });
 
   // The prayer orb deliberately has no tooltip: "Activate/Deactivate Quick-prayers" covered the orb.

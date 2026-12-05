@@ -123,32 +123,6 @@ export function buildEquipmentStatsTooltip(): TooltipContent {
   };
 }
 
-export function buildToggleRunTooltip(): TooltipContent {
-  return {
-    lines: [
-      {
-        spans: [
-          { text: 'Toggle ', color: TOOLTIP_COLORS.action },
-          { text: 'Run', color: TOOLTIP_COLORS.ui },
-        ],
-      },
-    ],
-  };
-}
-
-export function buildSpecialAttackTooltip(): TooltipContent {
-  return {
-    lines: [
-      {
-        spans: [
-          { text: 'Use ', color: TOOLTIP_COLORS.action },
-          { text: 'Special Attack', color: TOOLTIP_COLORS.ui },
-        ],
-      },
-    ],
-  };
-}
-
 /**
  * @param targetColor NPC Highlights paints the hover text in the NPC's highlight
  * color, so the left-click target reads as tagged before the menu is ever opened.

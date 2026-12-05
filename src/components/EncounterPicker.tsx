@@ -11,6 +11,7 @@ import { ESC_PRIORITY, useEscapeLayer } from '../hooks/useEscapeLayer';
 import { hasTutorialsForEncounter } from '../tutorial/content';
 import { ReportIssues } from './CommunityLinks';
 import { EncounterCredits } from './EncounterCredits';
+import { ExperimentalCombinationsModal } from './ExperimentalCombinationsModal';
 import {
   type EncounterPresentation,
   encounterPresentationModuleForKind,
@@ -71,6 +72,19 @@ interface BossCard {
 
 const LOBBY_KIND = 'lobby';
 
+/**
+ * Picker-only rail entry for fights that pair bosses the game never pairs. It is not an encounter
+ * kind: it never reaches the registry, has no scene, and its single row opens the shell panel
+ * instead of entering a fight.
+ */
+const EXPERIMENTAL_KIND = 'experimental-combinations';
+const EXPERIMENTAL_PRESENTATION: EncounterPresentation = {
+  title: '?',
+  entryName: 'Experimental combinations',
+  tagline: 'Boss combinations',
+  blurb: 'Fight bosses in combinations the game never offers.',
+};
+
 /** Neutral glyph for contracts that grant no reward (e.g. "No Contract"). */
 function RewardGlyph() {
   return (
@@ -112,6 +126,7 @@ export function EncounterPicker({
   const [search, setSearch] = useState('');
   const [selectedKind, setSelectedKind] = useState<string | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [experimentalOpen, setExperimentalOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const selectedRailRef = useRef<HTMLButtonElement | null>(null);
   const selectedContractRef = useRef<HTMLDivElement | null>(null);
@@ -149,6 +164,19 @@ export function EncounterPicker({
         credits: desc.credits,
       });
     }
+    cards.push({
+      kind: EXPERIMENTAL_KIND,
+      title: EXPERIMENTAL_PRESENTATION.title ?? '?',
+      description: EXPERIMENTAL_PRESENTATION.blurb ?? '',
+      subtitle: EXPERIMENTAL_PRESENTATION.tagline ?? '',
+      // Its own words plus the question mark, which its empty thumb also shows.
+      searchText: '? experimental combinations duo triple multiple bosses',
+      isWorkInProgress: false,
+      tutorialKind: null,
+      variants: [],
+      presentation: EXPERIMENTAL_PRESENTATION,
+      credits: undefined,
+    });
     return cards;
   }, [encounterRegistry]);
 
@@ -164,6 +192,7 @@ export function EncounterPicker({
   useEffect(() => {
     if (isOpen) {
       setSearch('');
+      setExperimentalOpen(false);
       // Resolve through the registry before matching: contract variants are
       // registered as kinds but carry no descriptor of their own, so they never
       // appear as rail cards. A user inside `yama_forfeit_breath` must still land
@@ -238,10 +267,22 @@ export function EncounterPicker({
 
   const detailVariants = selectedBoss ? matchBoss(selectedBoss).variants : [];
 
+  const isExperimental = selectedBoss?.kind === EXPERIMENTAL_KIND;
+
   // Bosses with no variants still render as a single "base" entry row so the
   // detail layout is identical to multi-contract bosses; it routes to the boss kind.
-  const entries: EncounterVariant[] =
-    selectedBoss && selectedBoss.variants.length === 0
+  // The experimental entry borrows that one row for its single panel action.
+  const entries: EncounterVariant[] = isExperimental
+    ? [
+        {
+          id: EXPERIMENTAL_KIND,
+          encounterKind: EXPERIMENTAL_KIND,
+          name: EXPERIMENTAL_PRESENTATION.entryName ?? 'Experimental combinations',
+          subtitle: 'Nothing to choose yet; the panel shows what the experiments will cover.',
+          available: true,
+        },
+      ]
+    : selectedBoss && selectedBoss.variants.length === 0
       ? [
           {
             id: selectedBoss.kind,
@@ -263,6 +304,14 @@ export function EncounterPicker({
     onConfigure(v.encounterKind, v.name, v.subtitle);
     onClose();
   };
+  // The experimental entry has no fight to configure or enter; its row opens the shell panel.
+  const chooseVariant = (v: EncounterVariant) => {
+    if (v.encounterKind === EXPERIMENTAL_KIND) {
+      setExperimentalOpen(true);
+      return;
+    }
+    configureVariant(v);
+  };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (entries.length === 0) return;
@@ -275,7 +324,7 @@ export function EncounterPicker({
     } else if (e.key === 'Enter') {
       e.preventDefault();
       const v = entries[selectedIndex];
-      if (v?.available) configureVariant(v);
+      if (v?.available) chooseVariant(v);
     }
   };
 
@@ -298,197 +347,206 @@ export function EncounterPicker({
   const showTrain = !!onTutorialMode && tutorialKind !== null;
 
   return (
-    <div className="picker-overlay" {...sheet.overlay} {...backdropDismiss}>
-      <div className="picker-backdrop" />
-      <div
-        className="picker centered-modal-snap"
-        {...sheet.card}
-        ref={cardRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Encounters"
-        onMouseDown={(event) => {
-          if ((event.target as HTMLElement).closest('button')) event.preventDefault();
-        }}
-      >
-        <CloseButton className="picker-close" {...sheet.close} onClick={onClose} aria-label="Close" />
-        <aside className="picker-rail">
-          <div className="picker-rail-head">
-            <h2>Encounters</h2>
-            <div className="picker-search">
-              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1.5" />
-                <path d="M11 11l3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-              </svg>
-              <input
-                ref={inputRef}
-                type="text"
-                aria-label="Search encounters"
-                placeholder="Search encounters..."
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setSelectedIndex(0);
-                }}
-                onKeyDown={handleKeyDown}
-              />
+    <>
+      <div className="picker-overlay" {...sheet.overlay} {...backdropDismiss}>
+        <div className="picker-backdrop" />
+        <div
+          className="picker centered-modal-snap"
+          {...sheet.card}
+          ref={cardRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Encounters"
+          onMouseDown={(event) => {
+            if ((event.target as HTMLElement).closest('button')) event.preventDefault();
+          }}
+        >
+          <CloseButton className="picker-close" {...sheet.close} onClick={onClose} aria-label="Close" />
+          <aside className="picker-rail">
+            <div className="picker-rail-head">
+              <h2>Encounters</h2>
+              <div className="picker-search">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1.5" />
+                  <path d="M11 11l3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                </svg>
+                <input
+                  ref={inputRef}
+                  type="text"
+                  aria-label="Search encounters"
+                  placeholder="Search encounters..."
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setSelectedIndex(0);
+                  }}
+                  onKeyDown={handleKeyDown}
+                />
+              </div>
             </div>
-          </div>
 
-          <label className="picker-mobile-select">
-            <span>Encounter</span>
-            <select
-              value={selectedBoss?.kind ?? ''}
-              onChange={(event) => {
-                setSelectedKind(event.target.value);
-                setSelectedIndex(0);
-              }}
-            >
-              {railBosses.length === 0 && <option value="">No encounters found</option>}
-              {railBosses.map((boss) => (
-                <option key={boss.kind} value={boss.kind}>
-                  {boss.title}
-                  {boss.isWorkInProgress ? ' (Beta)' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <div className="picker-rail-scroll">
-            {railBosses.length > 0 && <div className="picker-rail-section">Bosses</div>}
-            {railBosses.map((boss) => (
-              <button
-                key={boss.kind}
-                type="button"
-                tabIndex={-1}
-                aria-pressed={boss.kind === selectedBoss?.kind}
-                ref={boss.kind === selectedBoss?.kind ? selectedRailRef : null}
-                className={`picker-boss${boss.kind === selectedBoss?.kind ? ' active' : ''}`}
-                onClick={() => {
-                  setSelectedKind(boss.kind);
+            <label className="picker-mobile-select">
+              <span>Encounter</span>
+              <select
+                value={selectedBoss?.kind ?? ''}
+                onChange={(event) => {
+                  setSelectedKind(event.target.value);
                   setSelectedIndex(0);
                 }}
               >
-                {renderThumb(boss)}
-                <span className="picker-boss-meta">
-                  <span className="picker-boss-heading">
-                    <span className="picker-boss-name">{boss.title}</span>
-                    {boss.isWorkInProgress && <BetaBadge compact />}
-                  </span>
-                  <span className="picker-boss-sub">{boss.subtitle}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </aside>
+                {railBosses.length === 0 && <option value="">No encounters found</option>}
+                {railBosses.map((boss) => (
+                  <option key={boss.kind} value={boss.kind}>
+                    {boss.title}
+                    {boss.isWorkInProgress ? ' (Beta)' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-        <section className="picker-detail" ref={detailRef}>
-          {selectedBoss && presentation ? (
-            <div className="picker-detail-scroll">
-              <div className="picker-hero">
-                {presentation.heroArt && (
-                  <div className={`picker-hero-art${presentation.heroArtFull ? ' picker-hero-art--full' : ''}`}>
-                    <img crossOrigin="anonymous" src={presentation.heroArt} alt={selectedBoss.title} />
-                  </div>
-                )}
-                <div className="picker-hero-text">
-                  <div className="picker-hero-title">
-                    <h1>{selectedBoss.title}</h1>
-                    {selectedBoss.isWorkInProgress && <BetaBadge />}
-                  </div>
-                  <EncounterCredits key={selectedBoss.kind} credits={selectedBoss.credits} frameRef={detailRef} />
-                  {presentation.tagline && <span className="picker-hero-tag">{presentation.tagline}</span>}
-                  {(presentation.blurb || selectedBoss.isWorkInProgress) && (
-                    /* One paragraph, so the note adds no gap to the hero column. */
-                    <p>
-                      {presentation.blurb}
-                      {selectedBoss.isWorkInProgress && (
-                        <>
-                          {presentation.blurb && ' '}
-                          <ReportIssues />
-                        </>
-                      )}
-                    </p>
+            <div className="picker-rail-scroll">
+              {railBosses.length > 0 && <div className="picker-rail-section">Bosses</div>}
+              {railBosses.map((boss) => (
+                <button
+                  key={boss.kind}
+                  type="button"
+                  tabIndex={-1}
+                  aria-pressed={boss.kind === selectedBoss?.kind}
+                  ref={boss.kind === selectedBoss?.kind ? selectedRailRef : null}
+                  className={`picker-boss${boss.kind === selectedBoss?.kind ? ' active' : ''}`}
+                  onClick={() => {
+                    setSelectedKind(boss.kind);
+                    setSelectedIndex(0);
+                  }}
+                >
+                  {renderThumb(boss)}
+                  <span className="picker-boss-meta">
+                    <span className="picker-boss-heading">
+                      <span className="picker-boss-name">{boss.title}</span>
+                      {boss.isWorkInProgress && <BetaBadge compact />}
+                    </span>
+                    <span className="picker-boss-sub">{boss.subtitle}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </aside>
+
+          <section className="picker-detail" ref={detailRef}>
+            {selectedBoss && presentation ? (
+              <div className="picker-detail-scroll">
+                <div className="picker-hero">
+                  {presentation.heroArt && (
+                    <div className={`picker-hero-art${presentation.heroArtFull ? ' picker-hero-art--full' : ''}`}>
+                      <img crossOrigin="anonymous" src={presentation.heroArt} alt={selectedBoss.title} />
+                    </div>
                   )}
-                  {showTrain && (
-                    /* One action, not a block. The callout that lived here ran 94px
+                  <div className="picker-hero-text">
+                    <div className="picker-hero-title">
+                      <h1>{selectedBoss.title}</h1>
+                      {selectedBoss.isWorkInProgress && <BetaBadge />}
+                    </div>
+                    <EncounterCredits key={selectedBoss.kind} credits={selectedBoss.credits} frameRef={detailRef} />
+                    {presentation.tagline && <span className="picker-hero-tag">{presentation.tagline}</span>}
+                    {(presentation.blurb || selectedBoss.isWorkInProgress) && (
+                      /* One paragraph, so the note adds no gap to the hero column. */
+                      <p>
+                        {presentation.blurb}
+                        {selectedBoss.isWorkInProgress && (
+                          <>
+                            {presentation.blurb && ' '}
+                            <ReportIssues />
+                          </>
+                        )}
+                      </p>
+                    )}
+                    {showTrain && (
+                      /* One action, not a block. The callout that lived here ran 94px
                        tall inside a 190px hero column — half the hero — and its
                        headline only repeated the Tutorial chip sitting beside the
                        boss name above it. The chip announces; this offers. */
-                    <div className="picker-hero-actions">
-                      <button
-                        type="button"
-                        className="picker-btn picker-btn--train"
-                        onClick={() => {
-                          if (tutorialKind) onTutorialMode?.(tutorialKind);
-                          onClose();
-                        }}
-                      >
-                        Start Tutorial
-                      </button>
-                    </div>
+                      <div className="picker-hero-actions">
+                        <button
+                          type="button"
+                          className="picker-btn picker-btn--train"
+                          onClick={() => {
+                            if (tutorialKind) onTutorialMode?.(tutorialKind);
+                            onClose();
+                          }}
+                        >
+                          Start Tutorial
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="picker-contracts">
+                  {entries.length > 0 ? (
+                    groupVariants(entries).map((group) => (
+                      <div key={group.group ?? 'ungrouped'} className="picker-contract-group">
+                        {group.group && <div className="picker-cg-label">{group.group} contracts</div>}
+                        {group.items.map((variant) => {
+                          const idx = entries.indexOf(variant);
+                          const selected = idx === selectedIndex;
+                          const reward = VARIANT_REWARD_ICON[variant.id];
+                          return (
+                            <div
+                              key={variant.id}
+                              ref={selected ? selectedContractRef : null}
+                              className={`picker-contract${selected ? ' selected' : ''}${
+                                variant.available ? '' : ' soon'
+                              }`}
+                            >
+                              <span className="picker-contract-icon">
+                                {reward ? <PixelSprite src={reward} alt="" width={32} height={32} /> : <RewardGlyph />}
+                              </span>
+                              <span className="picker-contract-body">
+                                <span className="picker-contract-heading">
+                                  <span className="picker-contract-name">{variant.name}</span>
+                                  {variant.isWorkInProgress && <BetaBadge />}
+                                </span>
+                                <span className="picker-contract-effect">{variant.subtitle}</span>
+                              </span>
+                              {!variant.available && <span className="picker-badge">Soon</span>}
+                              {variant.available && (
+                                <div className="picker-contract-actions">
+                                  {isExperimental ? (
+                                    <OsrsButton onClick={() => setExperimentalOpen(true)}>Open</OsrsButton>
+                                  ) : (
+                                    <>
+                                      <OsrsButton onClick={() => configureVariant(variant)}>Configure</OsrsButton>
+                                      <OsrsButton variant="ghost" onClick={() => enterKind(variant.encounterKind)}>
+                                        Enter
+                                      </OsrsButton>
+                                    </>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ))
+                  ) : (
+                    <div className="picker-empty">No contracts found.</div>
                   )}
                 </div>
               </div>
-
-              <div className="picker-contracts">
-                {entries.length > 0 ? (
-                  groupVariants(entries).map((group) => (
-                    <div key={group.group ?? 'ungrouped'} className="picker-contract-group">
-                      {group.group && <div className="picker-cg-label">{group.group} contracts</div>}
-                      {group.items.map((variant) => {
-                        const idx = entries.indexOf(variant);
-                        const selected = idx === selectedIndex;
-                        const reward = VARIANT_REWARD_ICON[variant.id];
-                        return (
-                          <div
-                            key={variant.id}
-                            ref={selected ? selectedContractRef : null}
-                            className={`picker-contract${selected ? ' selected' : ''}${
-                              variant.available ? '' : ' soon'
-                            }`}
-                          >
-                            <span className="picker-contract-icon">
-                              {reward ? <PixelSprite src={reward} alt="" width={32} height={32} /> : <RewardGlyph />}
-                            </span>
-                            <span className="picker-contract-body">
-                              <span className="picker-contract-heading">
-                                <span className="picker-contract-name">{variant.name}</span>
-                                {variant.isWorkInProgress && <BetaBadge />}
-                              </span>
-                              <span className="picker-contract-effect">{variant.subtitle}</span>
-                            </span>
-                            {!variant.available && <span className="picker-badge">Soon</span>}
-                            {variant.available && (
-                              <div className="picker-contract-actions">
-                                <OsrsButton onClick={() => configureVariant(variant)}>Configure</OsrsButton>
-                                <OsrsButton variant="ghost" onClick={() => enterKind(variant.encounterKind)}>
-                                  Enter
-                                </OsrsButton>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ))
-                ) : (
-                  <div className="picker-empty">No contracts found.</div>
-                )}
-              </div>
+            ) : (
+              <div className="picker-empty">No encounters found.</div>
+            )}
+          </section>
+          {hasLobby && (
+            <div className="picker-navigation-foot">
+              <OsrsButton className="picker-lobby-link" fullWidth onClick={() => enterKind(LOBBY_KIND)}>
+                Return to Lobby
+              </OsrsButton>
             </div>
-          ) : (
-            <div className="picker-empty">No encounters found.</div>
           )}
-        </section>
-        {hasLobby && (
-          <div className="picker-navigation-foot">
-            <OsrsButton className="picker-lobby-link" fullWidth onClick={() => enterKind(LOBBY_KIND)}>
-              Return to Lobby
-            </OsrsButton>
-          </div>
-        )}
+        </div>
       </div>
-    </div>
+      {experimentalOpen && <ExperimentalCombinationsModal onClose={() => setExperimentalOpen(false)} />}
+    </>
   );
 }

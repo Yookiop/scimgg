@@ -26,6 +26,11 @@ export const ESC_PRIORITY = {
   CACHE_EXPLORER: 30,
   COLOR_PICKER: 40,
   ENCOUNTER_PICKER: 50,
+  /**
+   * The picker's experimental-combinations shell, opened over the picker itself: above it so one
+   * press closes the shell rather than the list behind it.
+   */
+  EXPERIMENTAL_COMBINATIONS: 55,
   /** The Ctrl+K quick search, which opens over everything, the encounter picker included. */
   QUICK_SEARCH: 60,
 } as const;
