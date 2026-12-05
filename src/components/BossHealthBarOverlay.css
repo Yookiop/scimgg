@@ -2,9 +2,14 @@
    pattern: a left-aligned name + right-aligned
    readout in an info row, above a thin, clean, text-free track.
 
-   Colors come entirely from the semantic tokens (--hud-bg,
-   --color-secondary, --color-success, --color-error, text ramp). DraggablePanel owns the Alt-held
-   grab footprint shared by movable panels. */
+   The panel's sides sit on the track's own start and end: there is no horizontal
+   padding, so the glass never shows as a black strip beside the bar. Its fill and
+   border follow the plugin's Background opacity setting (the text keeps its own
+   hard shadow at every opacity), and the whole bar scales with its Size setting.
+
+   Health colours are the game-faithful pair (`--color-health-fill/-empty`), not
+   the muted UI status tokens: hitpoints should read at a glance. DraggablePanel
+   owns the Alt-held grab footprint shared by movable panels. */
 
 .boss-hp {
   /* Text ramp mirrors the practice panel's (PracticePanel.css). On this translucent,
@@ -20,14 +25,16 @@
   flex-direction: column;
   justify-content: center;
   gap: 4px;
-  padding: calc(6px + var(--border-give, 0px)) calc(8px + var(--border-give, 0px));
+  padding: calc(6px + var(--border-give, 0px)) var(--border-give, 0px);
   /* The `--hud-*` overlay surface: translucent pack background + hairline border
-     + backdrop blur. No bevels, no drop shadow. */
-  background: var(--hud-bg);
-  border: var(--unscaled-px, 1px) solid var(--hud-border);
+     + backdrop blur. The RGB channels let the plugin fade the fill without touching
+     the text; the border and blur fade with it. No bevels, no drop shadow. */
+  background: rgb(var(--hud-bg-rgb) / var(--boss-hp-bg-alpha, 0.88));
+  border: var(--unscaled-px, 1px) solid
+    color-mix(in srgb, var(--hud-border) var(--boss-hp-bg-percent, 88%), transparent);
   border-radius: calc(2 * var(--unscaled-px, 1px));
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(var(--boss-hp-backdrop-blur, 8px));
+  -webkit-backdrop-filter: blur(var(--boss-hp-backdrop-blur, 8px));
   user-select: none;
 }
 
@@ -127,10 +134,11 @@
   height: 10px;
   overflow: hidden;
   border-radius: calc(2 * var(--unscaled-px, 1px));
-  /* Missing-health backing: a muted, pack-derived oxblood (error token blended
-     into the inset surface) — keeps the OSRS red read without the loud crimson. */
-  background: color-mix(in srgb, var(--color-error) 20%, var(--color-surface-inset));
-  border: var(--unscaled-px, 1px) solid rgba(255, 255, 255, 0.04);
+  /* Missing-health backing: the clear red of the game's own health bar. */
+  background: var(--color-health-empty);
+  /* The frame is the inset surface, not the red track: a near-transparent border let the
+     track's red show through as a 1px outline around the green fill. */
+  border: var(--unscaled-px, 1px) solid var(--color-surface-inset);
 }
 
 .boss-hp__fill {
@@ -138,9 +146,10 @@
   left: 0;
   top: 0;
   height: 100%;
-  border-radius: var(--unscaled-px, 1px);
-  background-color: var(--color-success);
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0.05) 100%);
+  /* Square: the track's opaque frame and rounded clip own the outer edge. A rounded fill
+     left red slivers in its corners, which read as a red outline around the hitpoints. */
+  border-radius: 0;
+  background-color: var(--color-health-fill);
   transition: width 0.3s cubic-bezier(0.25, 1, 0.5, 1);
 }
 

@@ -98,6 +98,11 @@
   --color-text-dim: #625340;
   --color-error: #cf715f;
   --color-success: #86b46e;
+  /* Game-faithful health pair: a clear green over a clear red. Deliberately more
+     saturated than the muted success/error status tokens; health must read at a
+     glance. Kept in the mono palette too: health is semantic. */
+  --color-health-fill: #22b14c;
+  --color-health-empty: #ed1c24;
   --color-warning: #e0b04a;
   --color-info: #85a3bd;
   --color-limited-notice: #8c8c8c;
@@ -162,8 +167,11 @@
   --modal-card-border: var(--color-border);
   --modal-card-shadow: var(--shadow-lg), inset 0 0 0 1px var(--color-border-translucent);
 
-  /* HUD tokens */
-  --hud-bg: rgba(34, 28, 20, 0.88);
+  /* HUD tokens. The channels are the single home of the glass colour: the boss bar's
+     Background opacity control rebuilds its fill from them so it can reach fully
+     opaque, while every other overlay keeps the composed token. */
+  --hud-bg-rgb: 34 28 20;
+  --hud-bg: rgb(var(--hud-bg-rgb) / 0.88);
   --hud-border: rgba(62, 52, 40, 0.25);
 
   --color-surface-translucent: rgba(24, 20, 14, 0.92);
@@ -196,7 +204,8 @@
   --color-accent-text: #ffffff;
   --color-surface-translucent: rgba(0, 0, 0, 0.92);
   --color-border-translucent: rgba(120, 120, 120, 0.5);
-  --hud-bg: rgba(0, 0, 0, 0.88);
+  --hud-bg-rgb: 0 0 0;
+  --hud-bg: rgb(var(--hud-bg-rgb) / 0.88);
   --hud-border: rgba(120, 120, 120, 0.35);
   --infobox-tint: rgba(0, 0, 0, 0.75);
   --modal-backdrop: rgba(0, 0, 0, 0.78);

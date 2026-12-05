@@ -121,6 +121,8 @@ type BossHealthBarTestProps = {
   simplified?: boolean;
   beta?: boolean;
   width?: number;
+  sizePercent?: number;
+  backgroundOpacity?: number;
 };
 
 const BOSS_BASE_PROPS: BossHealthBarTestProps = {
@@ -378,6 +380,21 @@ describe('BossHealthBarOverlay', () => {
     const { container } = renderBossHealthBar(simulationState);
 
     expect(container.querySelector<HTMLElement>('.boss-hp__fill')?.style.width).toBe('50%');
+  });
+
+  it('scales the panel from the plugin size and fades its own glass', () => {
+    const simulationState = makeSimulationState([
+      makeNpc({ id: 'boss', archetypeId: 'yama', role: 'boss', hp: 250, maxHp: 500 }),
+    ]);
+
+    const { container } = renderBossHealthBar(simulationState, { sizePercent: 150, backgroundOpacity: 40 });
+
+    const panel = container.querySelector<HTMLElement>('[data-tutorial="boss-health-bar-panel"]');
+    expect(panel?.style.width).toBe('312px');
+    const glass = container.querySelector<HTMLElement>('.boss-hp');
+    expect(glass?.style.getPropertyValue('--boss-hp-bg-alpha')).toBe('0.4');
+    expect(glass?.style.getPropertyValue('--boss-hp-bg-percent')).toBe('40%');
+    expect(glass?.style.getPropertyValue('--boss-hp-backdrop-blur')).toBe('3.2px');
   });
 
   // The slot is computed for the frame at the bar's scaled size; the registry must take it as it is.

@@ -128,4 +128,42 @@ describe('XP drop sprite lifecycle', () => {
     expect(overlay?.style.left).toBe('calc(50% - 64px)');
     expect(overlay?.style.top).toBe('78px');
   });
+
+  it('anchors the drops beside the orbs, ignoring the offsets and the saved position', () => {
+    vi.stubGlobal('devicePixelRatio', 1);
+    const state = new SimulationEngine({ encounter: encounterRegistry.create('yama_p3') }).getState();
+    timeline.snapshot = {
+      tick: 0,
+      frameIndex: 0,
+      state,
+      history: [{ state, events: [] }],
+    };
+    const props = { enabled: true, showPredictedHit: true, showIcons: false, grouped: true, speed: 44 };
+    const { container } = render(
+      <XpDropOverlay
+        {...props}
+        overlayScale={1}
+        anchorToOrbs
+        orbSlot={{ x: 500, startY: 300, fadeY: 200 }}
+        offsetX={-40}
+        offsetY={12}
+        position={{ x: 1, y: 2, anchorX: 'left', anchorY: 'top' }}
+        viewportWidth={1280}
+        viewportHeight={800}
+      />,
+    );
+    const overlay = container.querySelector<HTMLElement>('.xp-drop-overlay');
+    // The slot owns the position; the nudges and the saved panel position are ignored. The panel
+    // top is the fade line, so the block starts 100px below it, at the white strip's bottom.
+    expect(overlay?.style.left).toBe('calc(50% + 0px)');
+    expect(overlay?.style.top).toBe('100px');
+    expect(container.querySelector('.xp-drop-clip--anchored')).not.toBeNull();
+
+    const panel = container.querySelector<HTMLElement>('[data-tutorial="xp-drops-panel"]');
+    const placed = /translate3d\(([-\d.e]+)px, ([-\d.e]+)px/.exec(panel?.style.transform ?? '');
+    // The drop column's right edge is the orb column at x=500, a 170x130 panel sits at left
+    // 500 - 85, and its top is the fade line at y=200.
+    expect(placed && { x: Number(placed[1]), y: Number(placed[2]) }).toEqual({ x: 415, y: 200 });
+    expect(panel?.getAttribute('data-locked')).toBe('true');
+  });
 });

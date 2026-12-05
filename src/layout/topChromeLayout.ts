@@ -117,6 +117,32 @@ export function fpsPosition(
   return { right: window.width - (plugins.x + plugins.width), top: plugins.y + plugins.height + HUD_TOOL_GAP * zoom };
 }
 
+/**
+ * The XP drops' live slot beside the orb column. `startY` is where the block's top starts;
+ * `fadeY` is the red line: the drops are clipped there as they rise, so they disappear before
+ * reaching the XP/HP orbs. Both are fractions of the minimap block's height, measured from its
+ * top.
+ */
+export const XP_DROPS_ORB_START_RATIO = 0.6;
+export const XP_DROPS_ORB_FADE_RATIO = 0.2;
+
+export interface XpDropsOrbSlot {
+  /** The orb column's left edge: the drops' right edge. */
+  readonly x: number;
+  /** The block's top at spawn, in frame pixels. */
+  readonly startY: number;
+  /** The clip line the drops rise into and disappear at, in frame pixels. */
+  readonly fadeY: number;
+}
+
+export function xpDropsOrbSlot(minimap: Rect): XpDropsOrbSlot {
+  return {
+    x: minimap.x,
+    startY: Math.round(minimap.y + minimap.height * XP_DROPS_ORB_START_RATIO),
+    fadeY: Math.round(minimap.y + minimap.height * XP_DROPS_ORB_FADE_RATIO),
+  };
+}
+
 /** The boss bar's compact form's height at its overlay's zoom 1: name, then HP, then the track. */
 export const BOSS_BAR_COMPACT_HEIGHT = 56;
 

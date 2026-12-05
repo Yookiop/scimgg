@@ -836,6 +836,14 @@ const PLUGIN_ENTRIES: SearchEntry[] = [
     description: 'The boss\u2019s name above one tall bar, with the hitpoints inside it.',
     keywords: ['simple bar', 'health bar style', 'look', 'compact bar'],
   }),
+  pluginOption('bossHealthBar', 'Boss Health Bar', 'Size', {
+    description: 'Scales the whole bar, name and hitpoints included.',
+    keywords: ['scale', 'resize', 'smaller', 'larger', 'bigger', 'bar size'],
+  }),
+  pluginOption('bossHealthBar', 'Boss Health Bar', 'Background opacity', {
+    description: 'How solid the panel behind the track is; 0% leaves only the text.',
+    keywords: ['opacity', 'transparent', 'transparency', 'background', 'glass', 'solid'],
+  }),
 
   plugin('camera', 'Camera', {
     description: 'Modeled on the RuneLite camera plugin: zoom and pitch limits, camera speed, inverted controls.',
@@ -1049,6 +1057,11 @@ const PLUGIN_ENTRIES: SearchEntry[] = [
   pluginOption('entityHider', 'Entity Hider', 'Hide dead NPCs', {
     description: 'Stops drawing an NPC from the tick it dies, death animation included.',
     keywords: ['hide dead', 'hide corpses', 'death animation', 'dying npcs'],
+  }),
+
+  plugin('fpsCounter', 'FPS Counter', {
+    description: 'The rendered frame rate, drawn in the corner of the game window.',
+    keywords: ['fps', 'frame rate', 'framerate', 'frames per second', 'performance', 'hide fps'],
   }),
 
   plugin('instantInventory', 'Instant Inventory', {
@@ -1315,9 +1328,13 @@ const PLUGIN_ENTRIES: SearchEntry[] = [
     description: 'Scales the drops and their numbers.',
     keywords: ['drop size', 'bigger drops', 'larger', 'font size', 'zoom'],
   }),
+  pluginOption('xpDrops', 'XP Drops', 'Anchor left of the orbs', {
+    description: 'Keeps the drops beside the HP and prayer orbs, through restarts and resizes.',
+    keywords: ['anchor', 'pin', 'orbs', 'minimap', 'default position', 'snap', 'keep in place'],
+  }),
   pluginOption('xpDrops', 'XP Drops', 'Position', {
     resultTitle: 'XP drop position',
-    description: 'Moves the drops relative to the panel.',
+    description: 'Moves the drops relative to the panel when they are not anchored beside the orbs.',
     keywords: ['offset', 'move', 'coordinate', 'coordinates', 'location'],
   }),
 ];

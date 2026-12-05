@@ -525,9 +525,25 @@ Use it **only** when collapsing genuinely improves scanability or reduces repeti
 
 `src/components/VictoryModal.tsx` is the one terminal screen shared by every boss. It is driven by encounter descriptor data, so new bosses supply metadata, not components. It shows a fixed five-row fight record. The accent tints only the heading and emblem, using the palette tokens. The overlay is not dismissible: it clears when the outcome changes.
 
+### Death overlay
+
+`src/components/DeathModal.tsx` is the lost-run counterpart, and it deliberately says less: one framed card carries a single `YOU DIED` heading with the crest emblem in the palette's brass, and the outcome actions sit directly below. It shows no failure copy and no damage record. The overlay shares the victory screen's vignette, type scale and entrance timings; only the card and the controls are opaque. It appears two seconds after the run is lost, so the death animation plays before the popup takes over.
+
+### Boss health bar
+
+`src/components/BossHealthBarOverlay.tsx` is the movable boss bar. Its track uses the game-faithful health pair, `--color-health-fill` over `--color-health-empty` (a clear green and a clear red, deliberately more saturated than the muted status tokens), because hitpoints are read under pressure. The panel's sides sit on the track's own start and end, with no horizontal padding, so the glass never reads as a black strip beside the bar. The Boss Health Bar plugin scales the whole bar with Size and fades the fill, border and backdrop blur together with Background opacity; the text keeps its hard 1px shadow at every level.
+
 ### Status bars (client-faithful)
 
 `src/components/GamePanel/StatusBars.tsx` reproduces RuneLite's `statusbars` plugin. It uses RuneLite's literal RGBA fills, pinned by `statusBarsPaint.test.ts`, and current-value counters in 16px RuneScape Small with the client's 1px `#000` shadow. It is an overlay on the panel, never a column that makes the panel reflow, and it is decorative to assistive technology.
+
+### FPS readout
+
+The FPS counter is a client-faithful readout: 16px RuneScape Plain 12 in literal client white over its opaque backing, with the client's 1px black shadow. Its Plugins row, or Ctrl+Shift+F, hides it.
+
+### XP drops
+
+`src/components/XpDropOverlay.tsx` is the RuneScape XP-drop column, right-aligned to the orb column's left edge. Anchored beside the orbs, its block top starts at 60% of the minimap block's height and a clip at 20% cuts it off as it rises, so a drop never reaches the XP/HP orbs. The anchor is live: it is measured from the minimap on every resize rather than saved as a pixel position, and the plugin's Position fields are disabled while it is on.
 
 ## Do's and Don'ts
 

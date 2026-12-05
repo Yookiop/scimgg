@@ -48,6 +48,7 @@ describe('useXpDropSettings', () => {
     expect(result.current.showIcons).toBe(XP_DROP_DEFAULTS.showIcons);
     expect(result.current.speed).toBe(XP_DROP_DEFAULTS.speed);
     expect(result.current.scale).toBe(1.75);
+    expect(result.current.anchorToOrbs).toBe(XP_DROP_DEFAULTS.anchorToOrbs);
     expect(result.current.offsetX).toBe(-58);
     expect(result.current.offsetY).toBe(0);
     expect(result.current.position).toBe(XP_DROP_DEFAULTS.position);
@@ -66,6 +67,7 @@ describe('useXpDropSettings', () => {
     expect(result.current.grouped).toBe(XP_DROP_DEFAULTS.grouped);
     expect(result.current.showIcons).toBe(false);
     expect(result.current.speed).toBe(XP_DROP_DEFAULTS.speed);
+    expect(result.current.anchorToOrbs).toBe(XP_DROP_DEFAULTS.anchorToOrbs);
     expect(result.current.position).toBe(XP_DROP_DEFAULTS.position);
   });
 
@@ -163,12 +165,14 @@ describe('useXpDropSettings', () => {
       result.current.togglePredictedHit();
       result.current.toggleGrouped();
       result.current.toggleIcons();
+      result.current.toggleAnchorToOrbs();
     });
 
     expect(result.current.enabled).toBe(!XP_DROP_DEFAULTS.enabled);
     expect(result.current.showPredictedHit).toBe(!XP_DROP_DEFAULTS.showPredictedHit);
     expect(result.current.grouped).toBe(!XP_DROP_DEFAULTS.grouped);
     expect(result.current.showIcons).toBe(!XP_DROP_DEFAULTS.showIcons);
+    expect(result.current.anchorToOrbs).toBe(!XP_DROP_DEFAULTS.anchorToOrbs);
   });
 
   it('updates and persists the position setter', () => {

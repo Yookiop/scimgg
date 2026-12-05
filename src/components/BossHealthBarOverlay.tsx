@@ -1,6 +1,7 @@
 import type React from 'react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { npcDisplayName } from '../data/npcDisplayName';
+import { BOSS_HEALTH_BAR_DEFAULT_OPACITY } from '../hooks/useBossHealthBarSettings';
 import type { UIPosition } from '../hooks/usePersistedSettings';
 import { BOSS_BAR_COMPACT_HEIGHT, bossBarDefault, type Rect } from '../layout/topChromeLayout';
 import type { NpcSnapshot, SimulationState } from '../types/simulation';
@@ -54,6 +55,10 @@ interface BossHealthBarOverlayProps {
   locked?: boolean;
   /** Unscaled width; the mobile client's bar is 150. Defaults to the desktop 208. */
   width?: number;
+  /** Whole-bar size in percent (the plugin's Size setting); 100 is the authored size. */
+  sizePercent?: number;
+  /** The panel background's opacity in percent: 0 is invisible, 100 is fully opaque. */
+  backgroundOpacity?: number;
   /**
    * Where the bar goes until the user moves it, in the frame's pixels: the scene's top inset,
    * centered, beside the launcher row and clear of the minimap and Plugins; else the next line under
@@ -85,6 +90,8 @@ export const BossHealthBarOverlay: React.FC<BossHealthBarOverlayProps> = ({
   onPositionChange,
   locked,
   width = PANEL_WIDTH,
+  sizePercent = 100,
+  backgroundOpacity = BOSS_HEALTH_BAR_DEFAULT_OPACITY,
   defaultSlot,
   viewportWidth,
   viewportHeight,
@@ -92,6 +99,8 @@ export const BossHealthBarOverlay: React.FC<BossHealthBarOverlayProps> = ({
 }) => {
   const targetNpc = useMemo(() => selectTargetNpc(simulationState), [simulationState]);
   const bossName = useMemo(() => (targetNpc ? npcDisplayName(targetNpc) : ''), [targetNpc]);
+  // The plugin's size multiplies the layout scale, so the name, hitpoints and track scale together.
+  const renderedScale = overlayScale * (sizePercent / 100);
   // The desktop bar shows the whole name: it widens by what the name would otherwise lose to its
   // ellipsis. The mobile bar keeps the client's fixed width.
   const nameRef = useRef<HTMLSpanElement>(null);
@@ -106,14 +115,17 @@ export const BossHealthBarOverlay: React.FC<BossHealthBarOverlayProps> = ({
       defaultSlot
         ? bossBarDefault({
             scene: defaultSlot.scene,
-            bar: { width: panelWidth * overlayScale, height: PANEL_HEIGHT * overlayScale },
+            bar: { width: panelWidth * renderedScale, height: PANEL_HEIGHT * renderedScale },
             row: defaultSlot.row,
             zoom: defaultSlot.zoom,
-            compact: { maxWidth: PANEL_WIDTH * overlayScale, height: BOSS_BAR_COMPACT_HEIGHT * overlayScale },
+            compact: {
+              maxWidth: PANEL_WIDTH * renderedScale,
+              height: BOSS_BAR_COMPACT_HEIGHT * renderedScale,
+            },
             chrome: defaultSlot.chrome,
           })
         : null,
-    [defaultSlot, panelWidth, overlayScale],
+    [defaultSlot, panelWidth, renderedScale],
   );
   const atDefault = slot !== null && !position;
   const compact = !simplified && atDefault && slot.compact;
@@ -130,7 +142,7 @@ export const BossHealthBarOverlay: React.FC<BossHealthBarOverlayProps> = ({
     () => (slot ? { x: Math.round(slot.x), y: Math.round(slot.y), anchorX: 'left', anchorY: 'top' } : DEFAULT_POSITION),
     [slot],
   );
-  const shownWidth = compact ? Math.floor(slot.width / overlayScale) : panelWidth;
+  const shownWidth = compact ? Math.floor(slot.width / renderedScale) : panelWidth;
   const shownHeight = simplified ? PANEL_HEIGHT_SIMPLIFIED : compact ? BOSS_BAR_COMPACT_HEIGHT : PANEL_HEIGHT;
   if (!enabled || !targetNpc) return null;
 
@@ -139,6 +151,14 @@ export const BossHealthBarOverlay: React.FC<BossHealthBarOverlayProps> = ({
   const maxHp = Math.max(1, values.maxHp);
   const ratio = Math.max(0, Math.min(1, hp / maxHp));
   const pct = ratio * 100;
+
+  // The panel's own glass, at the plugin's opacity. The text keeps its hard shadow throughout;
+  // the blur fades with the fill so 0% leaves nothing painted behind the readout.
+  const panelStyle = {
+    '--boss-hp-bg-alpha': backgroundOpacity / 100,
+    '--boss-hp-bg-percent': `${backgroundOpacity}%`,
+    '--boss-hp-backdrop-blur': `${(backgroundOpacity / 100) * 8}px`,
+  } as React.CSSProperties;
 
   // The mobile bar (150 against the desktop 208) fits the name and one readout, not two: with
   // both, the name was cut to its first letter. The values carry the percentage's information
@@ -159,9 +179,9 @@ export const BossHealthBarOverlay: React.FC<BossHealthBarOverlayProps> = ({
       position={position ?? undefined}
       width={shownWidth}
       height={shownHeight}
-      scale={overlayScale}
-      // Sized by Auto alone: Alt+scroll over it is taken and does nothing, so it never
-      // reaches the camera or a panel underneath.
+      scale={renderedScale}
+      // Sized by Auto and the plugin's Size setting: Alt+scroll over it is taken and does
+      // nothing, so it never reaches the camera or a panel underneath.
       scaleLocked
       onPositionChange={onPositionChange}
       locked={locked}
@@ -175,7 +195,7 @@ export const BossHealthBarOverlay: React.FC<BossHealthBarOverlayProps> = ({
       {/* A browser page translation rewriting text nodes React owns tears the live game HUD
           down mid-render. The name and the readout change through the fight, so they opt out. */}
       {simplified ? (
-        <div className="boss-hp boss-hp--simplified" role="presentation" translate="no">
+        <div className="boss-hp boss-hp--simplified" role="presentation" translate="no" style={panelStyle}>
           {showName && (
             <div className="boss-hp__simplified-name">
               <span className="boss-hp__name">{bossName}</span>
@@ -188,7 +208,12 @@ export const BossHealthBarOverlay: React.FC<BossHealthBarOverlayProps> = ({
           </div>
         </div>
       ) : (
-        <div className={`boss-hp${compact ? ' boss-hp--compact' : ''}`} role="presentation" translate="no">
+        <div
+          className={`boss-hp${compact ? ' boss-hp--compact' : ''}`}
+          role="presentation"
+          translate="no"
+          style={panelStyle}
+        >
           {(showName || showReadout) && (
             <div className="boss-hp__info">
               {showName && (

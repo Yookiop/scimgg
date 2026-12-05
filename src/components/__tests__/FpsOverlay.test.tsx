@@ -152,6 +152,8 @@ describe('FpsOverlay', () => {
     expect(style.fontSize).toBe('16px');
     expect(style.lineHeight).toBe('16px');
     expect(style.fontFamily).toContain('RuneScape Plain 12');
+    // RuneLite's own counter is plain white; the readout is client-faithful chrome.
+    expect(style.color).toBe('#ffffff');
   });
 
   it('ends above the top-right Plugins button, which Auto zooms downward from a fixed top', () => {

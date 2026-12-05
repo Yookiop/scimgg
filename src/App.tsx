@@ -92,6 +92,7 @@ import { useAntiDrag } from './hooks/useAntiDrag';
 import { useAutoOverlayScales } from './hooks/useAutoOverlayScale';
 import { useBossHealthBarSettings } from './hooks/useBossHealthBarSettings';
 import { useCacheBootstrap } from './hooks/useCacheBootstrap';
+import { useDeathDialogDelay } from './hooks/useDeathDialogDelay';
 import { useDevicePixelRatio } from './hooks/useDevicePixelRatio';
 import { useEncounterEquipment } from './hooks/useEncounterEquipment';
 import { type EncounterManagerBindings, tutorialSetup, useEncounterManager } from './hooks/useEncounterManager';
@@ -1631,6 +1632,9 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
     isReplaying: replay.replayMode,
     hasVictoryDescriptor: victoryDescriptor !== undefined,
   });
+  // The popup waits out the death animation; `terminalDialog` already holds the rest of the
+  // terminal UI (run prompt, quick search) back from the moment the player fails.
+  const deathDialogReady = useDeathDialogDelay(simulationState.failedCondition !== null);
   useLeaveSiteGuard({
     sceneKind: sceneState.kind,
     outcomePhase: simulationState.encounterOutcome.phase,
@@ -3317,6 +3321,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                             xpDropsScale={xpDropState.scale}
                             xpDropsOffsetX={xpDropState.offsetX}
                             xpDropsOffsetY={xpDropState.offsetY}
+                            xpDropsAnchorToOrbs={xpDropState.anchorToOrbs}
                             xpDropsPosition={xpDropState.position}
                             onXpDropsPositionChange={xpDropState.setPosition}
                             bossHealthBarEnabled={bossHealthBarState.enabled}
@@ -3324,6 +3329,8 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                             bossHealthBarShowValues={bossHealthBarState.showValues}
                             bossHealthBarShowPercentage={bossHealthBarState.showPercentage}
                             bossHealthBarSimplified={bossHealthBarState.simplified}
+                            bossHealthBarSize={bossHealthBarState.size}
+                            bossHealthBarBackgroundOpacity={bossHealthBarState.backgroundOpacity}
                             sessionBarOffsetX={sessionBarOffsetX}
                             sessionBarOffsetY={sessionBarOffsetY}
                             onSessionBarOffsetChange={(offset) => {
@@ -3411,9 +3418,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                 <DeathModal
                   replayPractice={replay.replayPractice}
                   encounterSession={encounterSession}
-                  visible={terminalDialog === 'death'}
-                  failedCondition={simulationState.failedCondition ?? ''}
-                  damageHistory={simulationState.damageHistory}
+                  visible={terminalDialog === 'death' && deathDialogReady}
                   onRestart={handleReset}
                   onEnterReplay={replay.controlProps.hasRecording ? replay.controlProps.onEnterReplay : undefined}
                   isReplaying={replay.replayMode}
@@ -3598,6 +3603,8 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
             xpDropsOffsetX={xpDropState.offsetX}
             xpDropsOffsetY={xpDropState.offsetY}
             onXpDropsOffsetChange={xpDropState.setOffset}
+            xpDropsAnchorToOrbs={xpDropState.anchorToOrbs}
+            onXpDropsAnchorToggle={xpDropState.toggleAnchorToOrbs}
             bossHealthBarEnabled={bossHealthBarState.enabled}
             onBossHealthBarToggle={bossHealthBarState.toggleEnabled}
             bossHealthBarShowName={bossHealthBarState.showName}
@@ -3608,6 +3615,12 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
             onBossHealthBarShowPercentageToggle={bossHealthBarState.togglePercentage}
             bossHealthBarSimplified={bossHealthBarState.simplified}
             onBossHealthBarSimplifiedToggle={bossHealthBarState.toggleSimplified}
+            bossHealthBarSize={bossHealthBarState.size}
+            onBossHealthBarSizeChange={bossHealthBarState.setSize}
+            bossHealthBarBackgroundOpacity={bossHealthBarState.backgroundOpacity}
+            onBossHealthBarBackgroundOpacityChange={bossHealthBarState.setBackgroundOpacity}
+            showFps={showFps}
+            onToggleShowFps={() => updateSetting('showFps', !showFps)}
             cameraPluginEnabled={cameraPluginEnabled}
             onCameraPluginToggle={() => updateSetting('cameraPluginEnabled', !cameraPluginEnabled)}
             cameraHoldRotateEnabled={cameraHoldRotateEnabled}

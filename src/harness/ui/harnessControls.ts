@@ -461,8 +461,20 @@ export async function applyHarnessOptions(
     if (signal?.aborted) return;
     // Boot surfaces were seeded before the app mounted (installHarnessEnvironment).
     if (isBootSurface(surface)) continue;
-    if (isTerminalSurface(surface)) await controls.showOutcome(surface, options.practice, signal);
-    else await controls.open(requests[index] ?? surface, signal);
+    if (isTerminalSurface(surface)) {
+      await controls.showOutcome(surface, options.practice, signal);
+      // The terminal popups are not all synchronous with the fixture: the death screen waits out
+      // the death animation, so the harness's "surface is up" contract has to wait with it. A
+      // fixture that did not install never reaches the state; the final check reports it.
+      const state = controls.getState();
+      const reached =
+        surface === 'death' ? state.failedCondition !== null : state.encounterOutcome?.phase === 'victory';
+      if (signal?.aborted) return;
+      const entry: HarnessSurfaceEntry = HARNESS_SURFACES[surface];
+      if (reached && !entry.transient) {
+        await waitFor(() => entry.find() !== null, `'${surface}' to open`, OPEN_TIMEOUT_MS, signal);
+      }
+    } else await controls.open(requests[index] ?? surface, signal);
   }
   if (signal?.aborted) return;
   // Every surface listed must still be up, terminal dialogs included: a fixture that stood down,

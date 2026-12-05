@@ -64,7 +64,7 @@ import {
   type Size,
   scaleRect,
 } from '../layout/osrsClientLayout';
-import { chatboxInfoboxAnchor } from '../layout/topChromeLayout';
+import { chatboxInfoboxAnchor, xpDropsOrbSlot } from '../layout/topChromeLayout';
 import {
   createCanvas2DRenderer,
   createPicoGLRenderer,
@@ -495,6 +495,8 @@ export interface GridProps {
   /** Where the drops appear, relative to the panel's bottom centre, in panel pixels. */
   xpDropsOffsetX?: number;
   xpDropsOffsetY?: number;
+  /** Keep the drops on a live slot beside the orb column; the offsets and saved position are ignored. */
+  xpDropsAnchorToOrbs?: boolean;
   xpDropsPosition?: UIPosition | null;
   onXpDropsPositionChange?: (position: UIPosition) => void;
   bossHealthBarEnabled?: boolean;
@@ -503,6 +505,10 @@ export interface GridProps {
   bossHealthBarShowPercentage?: boolean;
   /** Simplified layout: centred name above one tall bar with the hitpoints inside it. */
   bossHealthBarSimplified?: boolean;
+  /** Whole-bar size in percent, from the Boss Health Bar plugin. */
+  bossHealthBarSize?: number;
+  /** The bar panel's background opacity in percent. */
+  bossHealthBarBackgroundOpacity?: number;
   /** The session bar's Alt-drag offset from its slot, in window pixels. */
   sessionBarOffsetX?: number;
   sessionBarOffsetY?: number;
@@ -1274,6 +1280,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     xpDropsScale = 1,
     xpDropsOffsetX = 0,
     xpDropsOffsetY = 0,
+    xpDropsAnchorToOrbs = true,
     xpDropsPosition,
     onXpDropsPositionChange,
     bossHealthBarEnabled = false,
@@ -1281,6 +1288,8 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     bossHealthBarShowValues = true,
     bossHealthBarShowPercentage = true,
     bossHealthBarSimplified = false,
+    bossHealthBarSize = 100,
+    bossHealthBarBackgroundOpacity = 88,
     sessionBarOffsetX = 0,
     sessionBarOffsetY = 0,
     onSessionBarOffsetChange,
@@ -1908,6 +1917,13 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
         .filter((rect): rect is Rect => rect !== null)
         .map((rect) => windowToFrame(rect, framePlacement)),
     [minimapInWindow, pluginsInWindow, framePlacement],
+  );
+  // The XP drops' live slot: the orb column's left edge and the bottom of the strip its first
+  // orbs occupy, in frame pixels. Recomputed with the measured minimap, so a restart, a layout
+  // switch or a resize cannot strand the drops at an old pixel offset.
+  const xpDropsSlot = useMemo(
+    () => (minimapInWindow ? xpDropsOrbSlot(windowToFrame(minimapInWindow, framePlacement)) : undefined),
+    [minimapInWindow, framePlacement],
   );
 
   // Viewer drawers bound the window-level dock, not the recording's frame-local
@@ -3583,6 +3599,8 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                       speed={xpDropsSpeed}
                       offsetX={xpDropsOffsetX}
                       offsetY={xpDropsOffsetY}
+                      anchorToOrbs={!mobileHud && xpDropsAnchorToOrbs}
+                      orbSlot={mobileHud ? undefined : xpDropsSlot}
                       position={mobileHud?.xpDrops ?? xpDropsPosition}
                       onPositionChange={mobileHud ? undefined : onXpDropsPositionChange}
                       locked={mobileHud !== null}
@@ -3600,6 +3618,10 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                         showValues={bossHealthBarShowValues}
                         showPercentage={bossHealthBarShowPercentage}
                         simplified={bossHealthBarSimplified}
+                        // The mobile client's bar keeps its native size; the plugin's Size
+                        // applies to the movable desktop bar.
+                        sizePercent={mobileHud ? 100 : bossHealthBarSize}
+                        backgroundOpacity={bossHealthBarBackgroundOpacity}
                         beta={encounterIsBeta}
                         position={mobileHud?.bossBar ?? bossHealthBarPosition}
                         defaultSlot={

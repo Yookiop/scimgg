@@ -144,7 +144,7 @@ These routes mount the real App and its normal terminal-dialog arbitration, not 
 
 Wait for `data-harness-ready="true"` as usual. All four stop at tick **12**, overriding `ticks` and leaving auto-advance off even if requested. A small deterministic, cacheless Yama prefix uses real engine ticks and a real replay bootstrap; choosing tick **10** adopts the state just before it (tick 9) through the exact-state-validated replay takeover, so tick 10 is the first tick played. Ticks 10–12 are then recorded normally, with an explicitly authored terminal ending at tick 12 (a lethal fixture HP change/completed outcome, not simulated or researched Yama kill/death behavior).
 
-The authored ending belongs to App's committed simulation state and its recording; no private engine state or modal-visible flag is changed. `getState()` reports that committed state; `getEngine()` is the real playable engine behind the fixture. Restart fight resets to 0, practice restart reconstructs the state just before tick 10 (so tick 10 is played again), Watch replay enters the real transport, and Return to Lobby follows the real scene transition. Leaving replay also leaves the authored ending. Reset/navigation/user input cancels pending initial setup so an old asynchronous fixture cannot repaint over a user action; setup is not automatically reapplied.
+The authored ending belongs to App's committed simulation state and its recording; no private engine state or modal-visible flag is changed. `getState()` reports that committed state; `getEngine()` is the real playable engine behind the fixture. The death dialog itself is held back for 2 seconds after the failure, so the real death animation reads first; a boot named `death` (or `?outcome=death`) signals ready only once that dialog is on screen. `showOutcome('death')` still resolves when the failure is committed, so a caller that needs the dialog waits for `.death-modal-overlay`. Restart fight resets to 0, practice restart reconstructs the state just before tick 10 (so tick 10 is played again), Watch replay enters the real transport, and Return to Lobby follows the real scene transition. Leaving replay also leaves the authored ending. Reset/navigation/user input cancels pending initial setup so an old asynchronous fixture cannot repaint over a user action; setup is not automatically reapplied.
 
 ## Control API
 
@@ -160,7 +160,7 @@ Wait for `document.body.dataset.harnessReady === 'true'`, never a timeout. A fai
 | `setBossHp(hp)` | Practice's boss HP control. |
 | `await open(surface)` | Open a live surface, `name` or `name:arg` (see [Surfaces](#surfaces)); resolves once it is on screen, throws with the reason otherwise. |
 | `getState()` / `getEngine()` / `getEncounterKind()` | Live state, engine, and encounter. |
-| `await showOutcome('death' \| 'victory', practice = false)` | Reinstall a named terminal fixture in a settled base Yama encounter, with auto-advance stopped. No arbitrary-state injection. |
+| `await showOutcome('death' \| 'victory', practice = false)` | Reinstall a named terminal fixture in a settled base Yama encounter, with auto-advance stopped. Resolves when the fixture's state is committed; the death dialog follows 2 seconds later. No arbitrary-state injection. |
 | `options` | Parsed URL options. |
 
 App knows nothing about this API: it fills a `DevHarnessSource` ref ([`devHarnessTypes.ts`](../../src/harness/devHarnessTypes.ts), type-only) with its own callbacks, so harness actions take the same path as user actions.
@@ -178,7 +178,7 @@ App knows nothing about this API: it fills a `DevHarnessSource` ref ([`devHarnes
 
 | Surface | Kind | Reached through | Conflicts / caveats |
 |---|---|---|---|
-| `death`, `victory` | live | The [terminal fixture](#terminal-fixtures) (`showOutcome`), the same as `?outcome=`: deterministic, stopping at tick 12; `practice=1` applies. | Base `yama_p3` only; elsewhere it fails with the fixture's own error. Not with each other, nor with a surface that hides or replaces the ending: `replay`, `tutorial`, `tour`, `title-card`, `countdown`. |
+| `death`, `victory` | live | The [terminal fixture](#terminal-fixtures) (`showOutcome`), the same as `?outcome=`: deterministic, stopping at tick 12; `practice=1` applies. The death dialog appears 2 seconds after the fixture. | Base `yama_p3` only; elsewhere it fails with the fixture's own error. Not with each other, nor with a surface that hides or replaces the ending: `replay`, `tutorial`, `tour`, `title-card`, `countdown`. |
 | `hardware-warning` | boot | The probe reports a software renderer (`Google SwiftShader (ui-harness)`); its own dismiss button gives the strip. | |
 | `webgl2-gate` | boot | The probe reports no WebGL2, so the real `WebGL2Gate` replaces the app. | Opens alone; ready with no `window.uiHarness`. |
 | `settings`, `plugins` | live | The drawers' own setters (the Menu item and the Plugins button). | |

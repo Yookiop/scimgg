@@ -128,6 +128,8 @@ const baseProps: React.ComponentProps<typeof PluginsPanel> = {
   xpDropsOffsetX: XP_DROP_DEFAULTS.offsetX,
   xpDropsOffsetY: XP_DROP_DEFAULTS.offsetY,
   onXpDropsOffsetChange: noop,
+  xpDropsAnchorToOrbs: XP_DROP_DEFAULTS.anchorToOrbs,
+  onXpDropsAnchorToggle: noop,
   bossHealthBarEnabled: BOSS_HEALTH_BAR_DEFAULTS.enabled,
   onBossHealthBarToggle: noop,
   bossHealthBarShowName: BOSS_HEALTH_BAR_DEFAULTS.showName,
@@ -138,6 +140,12 @@ const baseProps: React.ComponentProps<typeof PluginsPanel> = {
   onBossHealthBarShowPercentageToggle: noop,
   bossHealthBarSimplified: BOSS_HEALTH_BAR_DEFAULTS.simplified,
   onBossHealthBarSimplifiedToggle: noop,
+  bossHealthBarSize: BOSS_HEALTH_BAR_DEFAULTS.size,
+  onBossHealthBarSizeChange: noop,
+  bossHealthBarBackgroundOpacity: BOSS_HEALTH_BAR_DEFAULTS.backgroundOpacity,
+  onBossHealthBarBackgroundOpacityChange: noop,
+  showFps: PERSISTED_SETTINGS_DEFAULTS.showFps,
+  onToggleShowFps: noop,
   showInventoryTags: false,
   onToggleShowInventoryTags: noop,
   inventoryTagCount: 0,
@@ -736,6 +744,46 @@ describe('PluginsPanel Entity Hider', () => {
     fireEvent.click(checkboxByLabel(row, 'Hide attackers'));
 
     expect(onEntityHiderOptionToggle).toHaveBeenCalledExactlyOnceWith('hideAttackers');
+  });
+});
+
+describe('PluginsPanel Boss Health Bar appearance', () => {
+  it('reports the size and background opacity from their number fields', () => {
+    const onSize = vi.fn();
+    const onOpacity = vi.fn();
+    const { container } = render(
+      <PluginsPanel
+        {...baseProps}
+        bossHealthBarSize={120}
+        onBossHealthBarSizeChange={onSize}
+        bossHealthBarBackgroundOpacity={40}
+        onBossHealthBarBackgroundOpacityChange={onOpacity}
+      />,
+    );
+    const row = expandPluginRow(container, 'Boss Health Bar');
+    const size = settingInput(row, 'Size (%):');
+    const opacity = settingInput(row, 'Background opacity (%):');
+
+    expect(size.value).toBe('120');
+    expect(opacity.value).toBe('40');
+    fireEvent.change(size, { target: { value: '75' } });
+    fireEvent.change(opacity, { target: { value: '100' } });
+    expect(onSize).toHaveBeenCalledWith(75);
+    expect(onOpacity).toHaveBeenCalledWith(100);
+  });
+
+  it('hides the FPS counter from its own plugin row', () => {
+    const onToggleShowFps = vi.fn();
+    const { container } = render(<PluginsPanel {...baseProps} showFps onToggleShowFps={onToggleShowFps} />);
+    const row = Array.from(container.querySelectorAll<HTMLElement>('.plugin-row')).find(
+      (candidate) => candidate.querySelector('.plugin-name')?.textContent === 'FPS Counter',
+    );
+    if (!row) throw new Error('FPS Counter row not found');
+    const toggle = within(row).getByRole('switch', { name: 'FPS Counter' });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+
+    fireEvent.click(toggle);
+    expect(onToggleShowFps).toHaveBeenCalledOnce();
   });
 });
 
@@ -1832,6 +1880,7 @@ describe('PluginsPanel XP Drops size and position', () => {
     const { container } = render(
       <PluginsPanel
         {...baseProps}
+        xpDropsAnchorToOrbs={false}
         xpDropsOffsetX={-40}
         xpDropsOffsetY={18}
         onXpDropsOffsetChange={onXpDropsOffsetChange}
@@ -1852,5 +1901,26 @@ describe('PluginsPanel XP Drops size and position', () => {
     onXpDropsOffsetChange.mockClear();
     fireEvent.change(inputs[0], { target: { value: '4000' } });
     expect(onXpDropsOffsetChange).not.toHaveBeenCalled();
+  });
+
+  it('anchors the drops beside the orbs, greying out the manual position', () => {
+    const onXpDropsAnchorToggle = vi.fn();
+    const { container, rerender } = render(
+      <PluginsPanel {...baseProps} xpDropsAnchorToOrbs onXpDropsAnchorToggle={onXpDropsAnchorToggle} />,
+    );
+    const row = xpDropRow(container);
+    const anchor = checkboxByLabel(row, 'Anchor left of the orbs');
+    const position = () =>
+      row.querySelector<HTMLElement>(`[data-search-id="${pluginSearchId('xpDrops', 'Position')}"]`);
+    const inputs = position()?.querySelectorAll<HTMLInputElement>('input[type="number"]');
+
+    expect(anchor.getAttribute('aria-checked')).toBe('true');
+    expect([...(inputs ?? [])].every((input) => input.disabled)).toBe(true);
+    fireEvent.click(anchor);
+    expect(onXpDropsAnchorToggle).toHaveBeenCalledOnce();
+
+    rerender(<PluginsPanel {...baseProps} xpDropsAnchorToOrbs={false} />);
+    const editable = position()?.querySelectorAll<HTMLInputElement>('input[type="number"]');
+    expect([...(editable ?? [])].every((input) => !input.disabled)).toBe(true);
   });
 });

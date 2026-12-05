@@ -3,7 +3,11 @@ import { memo, useEffect, useId, useRef, useState } from 'react';
 import { ENCOUNTER_PLUGINS, encounterPluginSectionName, isEncounterPluginShown } from '../data/encounterPlugins';
 import { PLUGIN_KEYBINDS } from '../data/pluginKeybinds';
 import { ANTI_DRAG_DEFAULTS } from '../hooks/useAntiDrag';
-import { BOSS_HEALTH_BAR_DEFAULTS } from '../hooks/useBossHealthBarSettings';
+import {
+  BOSS_HEALTH_BAR_DEFAULTS,
+  BOSS_HEALTH_BAR_SIZE_MAX,
+  BOSS_HEALTH_BAR_SIZE_MIN,
+} from '../hooks/useBossHealthBarSettings';
 import { type FixedLayoutScale, PERSISTED_SETTINGS_DEFAULTS } from '../hooks/usePersistedSettings';
 import {
   XP_DROP_DEFAULTS,
@@ -260,6 +264,8 @@ interface PluginsPanelProps {
   xpDropsOffsetX: number;
   xpDropsOffsetY: number;
   onXpDropsOffsetChange: (axis: 'x' | 'y', v: number) => void;
+  xpDropsAnchorToOrbs: boolean;
+  onXpDropsAnchorToggle: () => void;
   bossHealthBarEnabled: boolean;
   onBossHealthBarToggle: () => void;
   bossHealthBarShowName: boolean;
@@ -270,6 +276,12 @@ interface PluginsPanelProps {
   onBossHealthBarShowPercentageToggle: () => void;
   bossHealthBarSimplified: boolean;
   onBossHealthBarSimplifiedToggle: () => void;
+  bossHealthBarSize: number;
+  onBossHealthBarSizeChange: (size: number) => void;
+  bossHealthBarBackgroundOpacity: number;
+  onBossHealthBarBackgroundOpacityChange: (opacity: number) => void;
+  showFps: boolean;
+  onToggleShowFps: () => void;
   showInventoryTags: boolean;
   onToggleShowInventoryTags: () => void;
   inventoryTagCount: number;
@@ -943,6 +955,8 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
   xpDropsOffsetX,
   xpDropsOffsetY,
   onXpDropsOffsetChange,
+  xpDropsAnchorToOrbs,
+  onXpDropsAnchorToggle,
   bossHealthBarEnabled,
   onBossHealthBarToggle,
   bossHealthBarShowName,
@@ -953,6 +967,12 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
   onBossHealthBarShowPercentageToggle,
   bossHealthBarSimplified,
   onBossHealthBarSimplifiedToggle,
+  bossHealthBarSize,
+  onBossHealthBarSizeChange,
+  bossHealthBarBackgroundOpacity,
+  onBossHealthBarBackgroundOpacityChange,
+  showFps,
+  onToggleShowFps,
   showInventoryTags,
   onToggleShowInventoryTags,
   inventoryTagCount,
@@ -1584,6 +1604,54 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
                   onChange={() => onBossHealthBarSimplifiedToggle()}
                 />
               </SettingRow>
+              <SettingRow
+                isModified={bossHealthBarSize !== BOSS_HEALTH_BAR_DEFAULTS.size}
+                onReset={() => {
+                  if (bossHealthBarSize !== BOSS_HEALTH_BAR_DEFAULTS.size)
+                    onBossHealthBarSizeChange(BOSS_HEALTH_BAR_DEFAULTS.size);
+                }}
+                searchId={pluginSearchId('bossHealthBar', 'Size')}
+                hint="Scales the whole bar, name and hitpoints included."
+              >
+                <div className="plugin-setting-row">
+                  <span className="plugin-setting-label">Size (%):</span>
+                  <OsrsNumberInput
+                    min={BOSS_HEALTH_BAR_SIZE_MIN}
+                    max={BOSS_HEALTH_BAR_SIZE_MAX}
+                    step={5}
+                    value={bossHealthBarSize}
+                    onMouseDown={blockNonLeftClick}
+                    onChange={(event) => {
+                      const percent = Number.parseInt(event.target.value, 10);
+                      if (!Number.isNaN(percent)) onBossHealthBarSizeChange(percent);
+                    }}
+                  />
+                </div>
+              </SettingRow>
+              <SettingRow
+                isModified={bossHealthBarBackgroundOpacity !== BOSS_HEALTH_BAR_DEFAULTS.backgroundOpacity}
+                onReset={() => {
+                  if (bossHealthBarBackgroundOpacity !== BOSS_HEALTH_BAR_DEFAULTS.backgroundOpacity)
+                    onBossHealthBarBackgroundOpacityChange(BOSS_HEALTH_BAR_DEFAULTS.backgroundOpacity);
+                }}
+                searchId={pluginSearchId('bossHealthBar', 'Background opacity')}
+                hint="0% leaves only the text; 100% is a solid panel."
+              >
+                <div className="plugin-setting-row">
+                  <span className="plugin-setting-label">Background opacity (%):</span>
+                  <OsrsNumberInput
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={bossHealthBarBackgroundOpacity}
+                    onMouseDown={blockNonLeftClick}
+                    onChange={(event) => {
+                      const percent = Number.parseInt(event.target.value, 10);
+                      if (!Number.isNaN(percent)) onBossHealthBarBackgroundOpacityChange(percent);
+                    }}
+                  />
+                </div>
+              </SettingRow>
             </PluginRow>
 
             <PluginRow
@@ -1944,6 +2012,8 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
                 </SettingRow>
               ))}
             </PluginRow>
+
+            <PluginRow label="FPS Counter" pluginKey="fpsCounter" isOn={showFps} onToggle={onToggleShowFps} />
 
             <PluginRow
               label="Instant Inventory"
@@ -3028,13 +3098,31 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
                 </div>
               </SettingRow>
               <SettingRow
+                isModified={xpDropsAnchorToOrbs !== XP_DROP_DEFAULTS.anchorToOrbs}
+                onReset={() => {
+                  if (xpDropsAnchorToOrbs !== XP_DROP_DEFAULTS.anchorToOrbs) onXpDropsAnchorToggle();
+                }}
+                searchId={pluginSearchId('xpDrops', 'Anchor left of the orbs')}
+                hint="Keeps the drops beside the HP and prayer orbs, through restarts and resizes."
+              >
+                <OsrsCheckbox
+                  label="Anchor left of the orbs"
+                  checked={xpDropsAnchorToOrbs}
+                  onChange={() => onXpDropsAnchorToggle()}
+                />
+              </SettingRow>
+              <SettingRow
                 isModified={xpDropsOffsetX !== XP_DROP_DEFAULTS.offsetX || xpDropsOffsetY !== XP_DROP_DEFAULTS.offsetY}
                 onReset={() => {
                   onXpDropsOffsetChange('x', XP_DROP_DEFAULTS.offsetX);
                   onXpDropsOffsetChange('y', XP_DROP_DEFAULTS.offsetY);
                 }}
                 searchId={pluginSearchId('xpDrops', 'Position')}
-                hint="Pixels from the panel's bottom centre. Alt+drag moves the whole panel."
+                hint={
+                  xpDropsAnchorToOrbs
+                    ? 'Turn off Anchor left of the orbs to move the panel.'
+                    : "Pixels from the panel's bottom centre. Alt+drag moves the whole panel."
+                }
               >
                 <div className="plugin-setting-row">
                   <span className="plugin-setting-label">Position:</span>
@@ -3054,6 +3142,7 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
                           max={XP_DROP_OFFSET_LIMIT}
                           fieldWidth={46}
                           value={value}
+                          disabled={xpDropsAnchorToOrbs}
                           onMouseDown={blockNonLeftClick}
                           onChange={(e) => {
                             const v = parseInt(e.target.value, 10);

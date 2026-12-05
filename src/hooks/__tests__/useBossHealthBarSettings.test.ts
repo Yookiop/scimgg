@@ -2,7 +2,12 @@
 
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BOSS_HEALTH_BAR_DEFAULTS, useBossHealthBarSettings } from '../useBossHealthBarSettings';
+import {
+  BOSS_HEALTH_BAR_DEFAULTS,
+  BOSS_HEALTH_BAR_SIZE_MAX,
+  BOSS_HEALTH_BAR_SIZE_MIN,
+  useBossHealthBarSettings,
+} from '../useBossHealthBarSettings';
 import type { UIPosition } from '../usePersistedSettings';
 
 const storageMocks = vi.hoisted(() => ({
@@ -41,6 +46,8 @@ describe('useBossHealthBarSettings', () => {
     expect(result.current.showValues).toBe(BOSS_HEALTH_BAR_DEFAULTS.showValues);
     expect(result.current.showPercentage).toBe(BOSS_HEALTH_BAR_DEFAULTS.showPercentage);
     expect(result.current.simplified).toBe(BOSS_HEALTH_BAR_DEFAULTS.simplified);
+    expect(result.current.size).toBe(BOSS_HEALTH_BAR_DEFAULTS.size);
+    expect(result.current.backgroundOpacity).toBe(BOSS_HEALTH_BAR_DEFAULTS.backgroundOpacity);
     expect(result.current.position).toBe(BOSS_HEALTH_BAR_DEFAULTS.position);
   });
 
@@ -57,6 +64,8 @@ describe('useBossHealthBarSettings', () => {
     expect(result.current.showValues).toBe(false);
     expect(result.current.showPercentage).toBe(BOSS_HEALTH_BAR_DEFAULTS.showPercentage);
     expect(result.current.simplified).toBe(BOSS_HEALTH_BAR_DEFAULTS.simplified);
+    expect(result.current.size).toBe(BOSS_HEALTH_BAR_DEFAULTS.size);
+    expect(result.current.backgroundOpacity).toBe(BOSS_HEALTH_BAR_DEFAULTS.backgroundOpacity);
     expect(result.current.position).toBe(BOSS_HEALTH_BAR_DEFAULTS.position);
   });
 
@@ -117,6 +126,25 @@ describe('useBossHealthBarSettings', () => {
     expect(storageMocks.saveSetting).toHaveBeenLastCalledWith(
       'osrs-boss-health-bar',
       expect.objectContaining({ position: nextPosition }),
+    );
+  });
+
+  it('clamps the size and background opacity on load and on every setter', () => {
+    storageMocks.loadSetting.mockReturnValue({ size: 5000, backgroundOpacity: -20 });
+    const { result } = renderBossHealthBarSettings();
+    expect(result.current.size).toBe(BOSS_HEALTH_BAR_SIZE_MAX);
+    expect(result.current.backgroundOpacity).toBe(0);
+
+    act(() => {
+      result.current.setSize(1);
+      result.current.setBackgroundOpacity(300);
+    });
+
+    expect(result.current.size).toBe(BOSS_HEALTH_BAR_SIZE_MIN);
+    expect(result.current.backgroundOpacity).toBe(100);
+    expect(storageMocks.saveSetting).toHaveBeenLastCalledWith(
+      'osrs-boss-health-bar',
+      expect.objectContaining({ size: BOSS_HEALTH_BAR_SIZE_MIN, backgroundOpacity: 100 }),
     );
   });
 

@@ -1,7 +1,6 @@
 import type React from 'react';
 import { useEffect, useRef } from 'react';
 import { fpsReporter } from '../render/core/fpsReporter';
-import { THEME } from '../theme';
 import './FpsOverlay.css';
 
 interface FpsOverlayProps {
@@ -89,7 +88,9 @@ export const FpsOverlay: React.FC<FpsOverlayProps> = ({ visible, position, backe
         fontFamily: '"RuneScape Plain 12", sans-serif',
         fontSize: 16,
         lineHeight: '16px',
-        color: THEME.colors.textSecondary,
+        // RuneLite's own counter is plain white; this readout is client-faithful chrome,
+        // so it takes the literal client colour rather than the warm app text ramp.
+        color: '#ffffff',
         pointerEvents: 'none',
         textShadow: '1px 1px 0 #000',
         userSelect: 'none',

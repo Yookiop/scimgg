@@ -25,6 +25,11 @@ interface XpDropStorage {
   speed: number;
   /** Multiplier on the panel's layout scale: bigger text, bigger icons, bigger box. */
   scale: number;
+  /**
+   * Keep the drops beside the orb column, on a live slot rather than a saved pixel position, so
+   * restarts and resizes cannot strand them. On, the position and offsets are ignored.
+   */
+  anchorToOrbs: boolean;
   /** Where the drops appear, relative to the panel's bottom centre (Alt+drag moves the panel). */
   offsetX: number;
   offsetY: number;
@@ -43,6 +48,7 @@ export const XP_DROP_DEFAULTS: XpDropStorage = {
   showIcons: true,
   speed: 44,
   scale: 1.75,
+  anchorToOrbs: true,
   offsetX: -58,
   offsetY: 0,
   position: null,
@@ -76,6 +82,7 @@ function load(): XpDropStorage {
     showIcons: typeof stored.showIcons === 'boolean' ? stored.showIcons : XP_DROP_DEFAULTS.showIcons,
     speed: typeof stored.speed === 'number' ? clampSpeed(stored.speed) : XP_DROP_DEFAULTS.speed,
     scale: numberOr(stored.scale, XP_DROP_DEFAULTS.scale, clampScale),
+    anchorToOrbs: typeof stored.anchorToOrbs === 'boolean' ? stored.anchorToOrbs : XP_DROP_DEFAULTS.anchorToOrbs,
     offsetX: numberOr(stored.offsetX, XP_DROP_DEFAULTS.offsetX, clampOffset),
     offsetY: numberOr(stored.offsetY, XP_DROP_DEFAULTS.offsetY, clampOffset),
     // The one stored-position reader (usePersistedSettings).
@@ -111,6 +118,10 @@ export function useXpDropSettings() {
     setState((prev) => ({ ...prev, showIcons: !prev.showIcons }));
   }, []);
 
+  const toggleAnchorToOrbs = useCallback(() => {
+    setState((prev) => ({ ...prev, anchorToOrbs: !prev.anchorToOrbs }));
+  }, []);
+
   const setSpeed = useCallback((speed: number) => {
     setState((prev) => ({ ...prev, speed: clampSpeed(speed) }));
   }, []);
@@ -136,6 +147,7 @@ export function useXpDropSettings() {
     showIcons: state.showIcons,
     speed: state.speed,
     scale: state.scale,
+    anchorToOrbs: state.anchorToOrbs,
     offsetX: state.offsetX,
     offsetY: state.offsetY,
     position: state.position,
@@ -143,6 +155,7 @@ export function useXpDropSettings() {
     togglePredictedHit,
     toggleGrouped,
     toggleIcons,
+    toggleAnchorToOrbs,
     setSpeed,
     setScale,
     setOffset,

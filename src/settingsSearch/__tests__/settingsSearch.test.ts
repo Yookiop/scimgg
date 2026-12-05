@@ -159,7 +159,7 @@ describe('search over the sidebar index', () => {
     ['brigh', 'settings.graphics-performance.brightness'],
     ['camera', 'plugins.camera'],
     ['zuk', 'plugins.setTimer'],
-    ['fps', 'settings.graphics-performance.fps-cap'],
+    ['fps', 'plugins.fpsCounter'],
     ['tile marker', 'plugins.tileMarkers'],
     ['xp drop', 'plugins.xpDrops'],
     ['pop out', popOut],

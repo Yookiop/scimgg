@@ -242,6 +242,10 @@ const STEPS: SpotlightStep[] = [
     'entityHider',
   ),
   pluginStep(
+    'FPS Counter',
+    'Shows the rendered frame rate in the top-right corner of the game window. Turn this row off to hide the readout.',
+  ),
+  pluginStep(
     'Instant Inventory',
     'Shows inventory and equipment changes straight away. Purely visual: the action still happens on the next game tick, as usual. <b>Instant prayer</b> immediately clears conflicting prayer highlights instead of waiting for server receipt.',
     'instantInventory',

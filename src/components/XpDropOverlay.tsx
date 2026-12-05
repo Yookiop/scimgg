@@ -1,9 +1,10 @@
 import type React from 'react';
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { useDisplayTimeline } from '../contexts/DisplayTimelineContext';
 import type { XpSkill } from '../core/events/types';
 import type { ReplayDisplayFrame } from '../core/ReplayRecorder';
 import type { UIPosition } from '../hooks/usePersistedSettings';
+import type { XpDropsOrbSlot } from '../layout/topChromeLayout';
 import { HITSPLAT_SPRITE_BY_TYPE } from '../render/components/hitsplatSprites';
 import { OSRS_TICK_MS } from '../types/simulation';
 import type { ExclusionRect } from './DraggablePanel';
@@ -84,6 +85,18 @@ interface XpDropOverlayProps {
   /** Where the drops appear, relative to the panel's bottom centre, in panel pixels. The block is right-aligned to that point. */
   offsetX?: number;
   offsetY?: number;
+  /**
+   * Keeps the drops beside the orb column: ignores `position` and both offsets, locks the panel
+   * and places the drop column on the live `orbSlot`. The Boss Health Bar's sibling: a live slot
+   * rather than a saved pixel position, so restarts and resizes cannot strand it.
+   */
+  anchorToOrbs?: boolean;
+  /**
+   * The drop column's live slot when `anchorToOrbs` is on: its right edge, the block's top at
+   * spawn, and the clip line it disappears at while rising. Derive it from the measured minimap
+   * with `topChromeLayout.ts` `xpDropsOrbSlot`.
+   */
+  orbSlot?: XpDropsOrbSlot;
   /** Persisted panel position; null = DEFAULT_POSITION. */
   position?: UIPosition | null;
   onPositionChange?: (position: UIPosition) => void;
@@ -153,6 +166,8 @@ export const XpDropOverlay: React.FC<XpDropOverlayProps> = ({
   speed,
   offsetX = 0,
   offsetY = 0,
+  anchorToOrbs = false,
+  orbSlot,
   position,
   onPositionChange,
   locked,
@@ -162,6 +177,26 @@ export const XpDropOverlay: React.FC<XpDropOverlayProps> = ({
 }) => {
   const [renderedNodes, setRenderedNodes] = useState<readonly DropNode[]>([]);
   const timeline = useDisplayTimeline();
+  const anchored = anchorToOrbs && orbSlot !== undefined;
+  // The orb slot owns the position; the per-panel nudges would only fight it.
+  const effectiveOffsetX = anchored ? 0 : offsetX;
+  const effectiveOffsetY = anchored ? 0 : offsetY;
+  // The drops' own right edge is the panel's bottom centre, so the panel is placed half a panel
+  // left of the orb column. The panel's top is the clip line; the block's top starts at the slot's
+  // start line and rises until the clip line cuts it off.
+  const travelLogical = anchored && orbSlot ? Math.max(0, (orbSlot.startY - orbSlot.fadeY) / overlayScale) : 0;
+  const defaultPosition = useMemo<UIPosition>(
+    () =>
+      anchored && orbSlot
+        ? {
+            x: Math.round(orbSlot.x - (PANEL_WIDTH / 2) * overlayScale),
+            y: orbSlot.fadeY,
+            anchorX: 'left',
+            anchorY: 'top',
+          }
+        : DEFAULT_POSITION,
+    [anchored, orbSlot, overlayScale],
+  );
 
   // Projection changes rebuild the rows; React updates their text and icons.
   useLayoutEffect(() => {
@@ -227,16 +262,17 @@ export const XpDropOverlay: React.FC<XpDropOverlayProps> = ({
 
   return (
     <DraggablePanel
-      defaultPosition={DEFAULT_POSITION}
-      position={position ?? undefined}
+      defaultPosition={defaultPosition}
+      defaultInFrame={anchored}
+      position={anchored ? undefined : (position ?? undefined)}
       width={PANEL_WIDTH}
       height={PANEL_HEIGHT}
       scale={overlayScale}
       // Sized by Auto alone: Alt+scroll over it is taken and does nothing, so it never
       // reaches the camera or a panel underneath.
       scaleLocked
-      onPositionChange={onPositionChange}
-      locked={locked}
+      onPositionChange={anchored ? undefined : onPositionChange}
+      locked={locked || anchored}
       viewportWidth={viewportWidth}
       viewportHeight={viewportHeight}
       exclusionRects={exclusionRects}
@@ -245,35 +281,37 @@ export const XpDropOverlay: React.FC<XpDropOverlayProps> = ({
       dataTutorial="xp-drops-panel"
     >
       <div className="xp-drop-panel">
-        <div
-          className="xp-drop-overlay"
-          style={{
-            left: `calc(50% ${offsetX < 0 ? '-' : '+'} ${Math.abs(offsetX)}px)`,
-            top: PANEL_HEIGHT - SPAWN_BOTTOM_OFFSET_PX + offsetY,
-          }}
-          aria-hidden="true"
-        >
-          {renderedNodes.map((node) => (
-            <div
-              key={node.drop.key}
-              className="xp-drop"
-              ref={(el) => {
-                node.el = el;
-                // Seed at the latest displayed age before paint, including a seek mid-flight.
-                if (el) {
-                  el.style.transform = node.transform;
-                  el.style.opacity = node.opacity;
-                }
-              }}
-            >
-              <DropContent
-                drop={node.drop}
-                showIcons={showIcons}
-                showPredictedHit={showPredictedHit}
-                overlayOuterScale={overlayOuterScale}
-              />
-            </div>
-          ))}
+        <div className={`xp-drop-clip${anchored ? ' xp-drop-clip--anchored' : ''}`}>
+          <div
+            className="xp-drop-overlay"
+            style={{
+              left: `calc(50% ${effectiveOffsetX < 0 ? '-' : '+'} ${Math.abs(effectiveOffsetX)}px)`,
+              top: anchored ? travelLogical : PANEL_HEIGHT - SPAWN_BOTTOM_OFFSET_PX + effectiveOffsetY,
+            }}
+            aria-hidden="true"
+          >
+            {renderedNodes.map((node) => (
+              <div
+                key={node.drop.key}
+                className="xp-drop"
+                ref={(el) => {
+                  node.el = el;
+                  // Seed at the latest displayed age before paint, including a seek mid-flight.
+                  if (el) {
+                    el.style.transform = node.transform;
+                    el.style.opacity = node.opacity;
+                  }
+                }}
+              >
+                <DropContent
+                  drop={node.drop}
+                  showIcons={showIcons}
+                  showPredictedHit={showPredictedHit}
+                  overlayOuterScale={overlayOuterScale}
+                />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </DraggablePanel>

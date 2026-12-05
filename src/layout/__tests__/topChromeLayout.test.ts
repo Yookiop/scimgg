@@ -16,6 +16,7 @@ import {
   pluginsClearOfRow,
   pluginsPosition,
   type Rect,
+  xpDropsOrbSlot,
 } from '../topChromeLayout';
 
 // The measured placement cases the chrome layout is pinned to.
@@ -132,6 +133,21 @@ describe('the FPS readout', () => {
 
   it('keeps its own corner while Plugins is hidden', () => {
     expect(fpsPosition(window765, null, 1, corner)).toEqual({ right: 8, top: 4 });
+  });
+});
+
+describe("the XP drops' orb slot", () => {
+  it('starts the block at the white strip bottom and clips at the red line inside it', () => {
+    expect(xpDropsOrbSlot({ x: 516, y: 4, width: 249, height: 163 })).toEqual({
+      x: 516,
+      startY: 102,
+      fadeY: 37,
+    });
+    expect(xpDropsOrbSlot({ x: 100, y: 0, width: 200, height: 100 })).toEqual({
+      x: 100,
+      startY: 60,
+      fadeY: 20,
+    });
   });
 });
 

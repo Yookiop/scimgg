@@ -1,7 +1,7 @@
 /* Timings, easings, glow ramp, spacing and breakpoints are deliberately identical
-   to the death crest (DeathModal.css) — keep them in lockstep, including the
-   layout contract described at the top of that file: the crest and actions never
-   scroll away; only the record panel may shrink, scrolling its own rows. */
+   to the death crest (DeathModal.css) — keep them in lockstep. The death screen is
+   a single framed card, so its layout contract differs; here the crest and actions
+   never scroll away and only the record panel may shrink, scrolling its own rows. */
 
 .victory-modal-overlay {
   /*
@@ -215,8 +215,8 @@
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text-muted);
   /* Plain 11 @16px lands every glyph edge on the pixel grid (unitsPerEm=16),
-     matching the death modal's damage table — Bold 12 @11px would fall
-     between pixels and antialias into blurry mush. */
+     so the record heading stays crisp; Bold 12 @11px would fall between
+     pixels and antialias into blurry mush. */
   font-family: "RuneScape Plain 11", sans-serif;
   font-size: 16px;
   font-weight: 400;
@@ -236,8 +236,8 @@
   margin: 0;
   padding: 0;
   background: var(--color-surface);
-  /* Native pixel grid (16px), same as the death modal's table, so the record
-     labels render crisp instead of antialiased at a fractional 14px. */
+  /* Native pixel grid (16px), so the record labels render crisp instead of
+     antialiased at a fractional 14px. */
   font-family: "RuneScape Plain 12", sans-serif;
   font-size: 16px;
   line-height: 20px;

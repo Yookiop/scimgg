@@ -375,7 +375,8 @@ describe('UiHarnessApp', () => {
       expect(screen.queryByRole('dialog', { name: dialogName })).toBeNull();
 
       await showCommittedOutcome(controls, outcome, practice);
-      expect(dialog()).toBeInTheDocument();
+      // The death screen waits out the death animation; victory shows at once.
+      await waitFor(() => expect(dialog()).toBeInTheDocument(), { timeout: 5000 });
       fireEvent.click(within(dialog()).getByRole('button', { name: 'Watch replay' }));
       await waitFor(() => expect(screen.getByRole('toolbar', { name: 'Replay controls' })).toBeInTheDocument());
       expect(screen.queryByRole('dialog', { name: dialogName })).toBeNull();
@@ -396,7 +397,7 @@ describe('UiHarnessApp', () => {
         });
       }
       await showCommittedOutcome(controls, outcome, practice);
-      expect(dialog()).toBeInTheDocument();
+      await waitFor(() => expect(dialog()).toBeInTheDocument(), { timeout: 5000 });
       fireEvent.click(within(dialog()).getByRole('button', { name: 'Return to Lobby' }));
       const fade = document.querySelector('.exit-fade-overlay');
       if (!fade) throw new Error('Missing actual return-to-lobby fade');

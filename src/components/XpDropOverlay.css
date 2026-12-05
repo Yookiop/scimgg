@@ -7,6 +7,22 @@
   pointer-events: none;
 }
 
+/* Anchored drops clip at the panel's top edge, which sits on the fade line beside the orbs.
+   The clip reaches far below the panel so the drop block's bottom is never cut off. */
+.xp-drop-clip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 1000px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.xp-drop-clip--anchored {
+  overflow: hidden;
+}
+
 .xp-drop-overlay {
   position: absolute;
   left: 50%;
