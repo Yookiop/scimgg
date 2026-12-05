@@ -200,7 +200,7 @@ describe('collectLocalAssetPaths', () => {
   it('covers both health bar styles at every width an NPC size can give', () => {
     const paths = new Set(collectLocalAssetPaths());
     for (const [size, w] of Object.entries(HEALTHBAR_WIDTH_BY_SIZE)) {
-      for (const sprite of ['default_back', 'default_front', 'dark_back', 'yellow_front']) {
+      for (const sprite of ['flat_back', 'flat_front', 'dark_back', 'yellow_front']) {
         const path = `/assets/ui/healthbar/${sprite}_${w}px.png`;
         expect(paths.has(path), `size ${size} ${path} is not preloaded`).toBe(true);
       }

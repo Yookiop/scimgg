@@ -224,7 +224,7 @@ export interface HealthBarOverlay {
 
 export function healthBarFillWidthPx(ratio: number, barWidthPx: number): number {
   if (ratio <= 0) return 0;
-  // The foreground sprites have a 1px dark border; 2px exposes one green column.
+  // A sliver reads as "still alive" when one hitpoint over a large pool rounds below a pixel.
   return Math.max(2, ratio * barWidthPx);
 }
 

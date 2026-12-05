@@ -101,11 +101,12 @@ export function collectLocalAssetPaths(): string[] {
     paths.push(sprite);
   }
 
-  // Health bars, at every width an NPC's size can give one (the player's is size 1's). Both bar
+  // Health bars, at every width an NPC's size can give one (the player's is size 1's): the cache's
+  // flat green front and red back, and the shaded pair the countdown bars under them draw. Both bar
   // styles are drawn at any width, so all four sprites go in for each.
   for (const w of new Set(Object.values(HEALTHBAR_WIDTH_BY_SIZE))) {
-    paths.push(`/assets/ui/healthbar/default_back_${w}px.png`);
-    paths.push(`/assets/ui/healthbar/default_front_${w}px.png`);
+    paths.push(`/assets/ui/healthbar/flat_back_${w}px.png`);
+    paths.push(`/assets/ui/healthbar/flat_front_${w}px.png`);
     paths.push(`/assets/ui/healthbar/dark_back_${w}px.png`);
     paths.push(`/assets/ui/healthbar/yellow_front_${w}px.png`);
   }

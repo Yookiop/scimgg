@@ -1,10 +1,11 @@
 /**
- * The overhead health bars: RuneLite's "2010" interface-style bars, fetched at setup from one pinned
- * RuneLite commit (BSD-2-Clause; see THIRD_PARTY_NOTICES.md), plus our two recolors of them.
+ * The countdown bars under the health bars: RuneLite's "2010" interface-style bars, fetched at setup
+ * from one pinned RuneLite commit (BSD-2-Clause; see THIRD_PARTY_NOTICES.md), plus our two recolors
+ * of them.
  *
- * The cache's own health-bar sprites are flat 5px bars, not the shaded 7px bars the game view
- * draws, so these are not derived from it. Nothing here is committed: setup downloads each original,
- * checks it against its SHA-256 pin, and computes the recolors from it.
+ * The health bars themselves draw the cache's own flat 5px sprites (sprite-manifest.json); these
+ * shaded 7px bars belong to the despawn/attack timers. Nothing here is committed: setup downloads
+ * each original, checks it against its SHA-256 pin, and computes the recolors from it.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -40,7 +41,7 @@ export const HEALTHBAR_PINS: Readonly<Record<string, string>> = {
 type Rgb = readonly [number, number, number];
 
 /**
- * The NPC bars: a dark back and a yellow front, recolored from RuneLite's red back and green
+ * The countdown bars' dark back and yellow front, recolored from RuneLite's red back and green
  * front. Alpha is kept; only opaque pixels change.
  */
 export const HEALTHBAR_RECOLOURS = [

@@ -465,16 +465,8 @@ export const MinimapOrbs: React.FC<MinimapOrbsProps> = ({
     }),
   );
 
-  const prayerTooltip = bindTooltip(() => ({
-    lines: [
-      {
-        spans: [
-          { text: `${isQuickPrayerActive ? 'Deactivate' : 'Activate'} `, color: '#ffffff' },
-          { text: 'Quick-prayers', color: '#f5c080' },
-        ],
-      },
-    ],
-  }));
+  // No hover tooltip on the prayer orb: its "Activate/Deactivate Quick-prayers" label pops up right
+  // under the orb and is in the way while praying. The right-click menu keeps both actions.
 
   const isPoisoned = poisonVarp !== undefined && poisonVarp > 0;
   const isVenomed = poisonVarp !== undefined && poisonVarp >= VENOM_THRESHOLD;
@@ -512,7 +504,6 @@ export const MinimapOrbs: React.FC<MinimapOrbsProps> = ({
         cy={positionOf('prayer').y}
         onClick={(event) => pressOrb(onQuickPrayerToggle, onReplayCursorClick, event)}
         contextMenuProps={prayerOrbContextMenu}
-        tooltipProps={prayerTooltip}
       />
 
       <Orb

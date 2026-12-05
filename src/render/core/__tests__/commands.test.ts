@@ -26,22 +26,25 @@ describe('healthBarFillWidthPx', () => {
     expect(healthBarFillWidthPx(2 / 99, barW)).toBe(2);
   });
 
-  it.skipIf(skipWithoutSetup('healthbars')).each([40, 60, 120])(
-    'exposes bright green beyond the border at 1 HP in the %ipx sprite',
+  it.skipIf(skipWithoutSetup('sprites')).each([40, 60, 120])(
+    'fills the 2px a 1 HP %ipx bar clamps to with the sprite’s bright green',
     async (width) => {
       const sprite = fileURLToPath(
-        new URL(`../../../../public/assets/ui/healthbar/default_front_${width}px.png`, import.meta.url),
+        new URL(`../../../../public/assets/ui/healthbar/flat_front_${width}px.png`, import.meta.url),
       );
       const clipWidth = healthBarFillWidthPx(1 / 1400, width);
 
       const { data, info } = await sharp(sprite)
-        .extract({ left: 0, top: 3, width: clipWidth, height: 1 })
+        .extract({ left: 0, top: 0, width: clipWidth, height: 5 })
         .ensureAlpha()
         .raw()
         .toBuffer({ resolveWithObject: true });
 
-      const greenChannels = Array.from({ length: info.width }, (_, x) => data[x * info.channels + 1]);
-      expect(Math.max(...greenChannels)).toBeGreaterThan(100);
+      for (let x = 0; x < info.width; x++) {
+        // The flat sprite has no border or bevel columns: the whole clip is the bar's green.
+        const pixel = Array.from(data.subarray(x * info.channels, x * info.channels + 4));
+        expect(pixel, `column ${x}`).toEqual([0, 255, 0, 255]);
+      }
     },
   );
 

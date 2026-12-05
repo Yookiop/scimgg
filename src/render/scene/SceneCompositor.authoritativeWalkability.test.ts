@@ -18,6 +18,8 @@ import { SpotAnimModelLoader } from '../../rs/model/SpotAnimModelLoader';
 import { ResidentMeshEmbedder } from '../../test/helpers/residentMeshDraws';
 import type { LineMarker } from '../../types/lineMarkers';
 import type { TileGridStyle } from '../../types/tileGrid';
+import { DEFAULT_TILE_INDICATOR_CONFIG, type TileIndicatorConfig } from '../../types/tileIndicators';
+import type { TileMarker } from '../../types/tileMarkers';
 import { classifyMesh3DCommands } from '../backends/picogl/commandClassifier';
 import type { Projection2D } from '../core/camera';
 import { createQueue, type RenderQueue } from '../core/commands';
@@ -492,6 +494,92 @@ describe('SceneCompositor tile grid', () => {
 
     expect(gridCommands(draw(null))).toEqual([]);
     expect(gridCommands(draw(style, '2d'))).toEqual([]);
+    scene.dispose();
+  });
+});
+
+describe('SceneCompositor tile markers under the true tile', () => {
+  const pinkTrueTile: TileIndicatorConfig = {
+    ...DEFAULT_TILE_INDICATOR_CONFIG,
+    trueTile: { ...DEFAULT_TILE_INDICATOR_CONFIG.trueTile, color: '#ff69b4' },
+  };
+
+  function markedTileScene(renderMode: '2d' | '3d', tileIndicatorConfig: TileIndicatorConfig) {
+    const { scene, draw } = shotScene();
+    setArenaConfig({ bounds: null, walkableTiles: new Set(), collisionMap: null }, true);
+    scene['terrainHeights'] = Array.from({ length: 65 }, (_, x) =>
+      Int32Array.from({ length: 65 }, (_, y) => -(x + y) * 128),
+    );
+    const tileMarkers: TileMarker[] = [
+      // The player's true tile (shotScene's playerPosition) and the tile beside it, both red.
+      { x: 0, y: 0, color: '#ff0000', opacity: 1, fillOpacity: 0.5 },
+      { x: 1, y: 0, color: '#ff0000', opacity: 1, fillOpacity: 0.5 },
+    ];
+    return {
+      scene,
+      draw: () =>
+        draw(0, [], {
+          tileMarkers,
+          options: {
+            renderMode,
+            showCoordinates: false,
+            showNpcClickbox: false,
+            showTileMarkers: true,
+            showTileMarkerLabels: false,
+            showLineMarkers: false,
+            showLineMarkerLabels: false,
+            smoothTerrain: false,
+            brightness: 1,
+            contrast: 1,
+            saturation: 1,
+            encounterDebugFlags: {},
+            tileIndicatorConfig,
+          },
+        }),
+    };
+  }
+
+  const meshIds = (queue: RenderQueue) =>
+    queue.commands.flatMap((command) => (command.kind === 'mesh3d' ? [command.meshId] : []));
+
+  it('leaves the marker, fill and border both, off the true tile in 3D', () => {
+    const { scene, draw } = markedTileScene('3d', pinkTrueTile);
+
+    const queue = draw();
+
+    expect(meshIds(queue).filter((id) => id.startsWith('tile-marker-fill-'))).toEqual(['tile-marker-fill-0.5-1-0']);
+    expect(meshIds(queue).filter((id) => id.startsWith('outline-1-0-1-0-'))).toHaveLength(1);
+    // Only the Tile Indicators true tile paints that tile, in its own colour and above the markers.
+    expect(
+      queue.commands.find((command) => command.kind === 'mesh3d' && command.meshId.startsWith('outline-0-0-0-0-')),
+    ).toMatchObject({ zIndex: Z_LAYERS.HOVER });
+    scene.dispose();
+  });
+
+  it('draws the marker on the player’s tile while the true tile indicator is off', () => {
+    const { scene, draw } = markedTileScene('3d', {
+      ...pinkTrueTile,
+      trueTile: { ...pinkTrueTile.trueTile, enabled: false },
+    });
+
+    const queue = draw();
+
+    expect(meshIds(queue).filter((id) => id.startsWith('tile-marker-fill-'))).toHaveLength(2);
+    expect(
+      queue.commands.filter((command) => command.kind === 'mesh3d' && command.zIndex === Z_LAYERS.TILE_MARKERS),
+    ).toHaveLength(2);
+    scene.dispose();
+  });
+
+  it('leaves the marker off the true tile in 2D too', () => {
+    const { scene, draw } = markedTileScene('2d', pinkTrueTile);
+
+    const queue = draw();
+
+    expect(
+      queue.commands.filter((command) => command.kind === 'poly2d' && command.zIndex === Z_LAYERS.TILE_MARKERS),
+    ).toHaveLength(1);
+    expect(queue.commands).toContainEqual(expect.objectContaining({ kind: 'poly2d', zIndex: Z_LAYERS.PLAYER - 1 }));
     scene.dispose();
   });
 });

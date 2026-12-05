@@ -530,6 +530,23 @@ describe('MinimapOrbs hover', () => {
     fireEvent.mouseEnter(buttonForAltText('Run Energy'));
     expect(screen.getByText('Toggle')).toBeTruthy();
   });
+
+  // The prayer orb deliberately has no tooltip: "Activate/Deactivate Quick-prayers" covered the orb.
+  it('shows no prayer orb tooltip while hovered', () => {
+    render(
+      <TooltipProvider>
+        <ContextMenuProvider>
+          <MinimapOrbs {...minimapOrbsProps()} />
+          <TooltipOverlay />
+        </ContextMenuProvider>
+      </TooltipProvider>,
+    );
+
+    fireEvent.mouseEnter(buttonForAltText('Prayer'));
+    expect(screen.queryByText(/Activate/)).toBeNull();
+    expect(screen.queryByText(/Deactivate/)).toBeNull();
+    expect(screen.queryByText(/Quick-prayers/)).toBeNull();
+  });
 });
 
 /**

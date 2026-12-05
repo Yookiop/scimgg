@@ -598,7 +598,7 @@ export const RenderViewport: React.FC<RenderViewportProps> = ({
         const bgImg = document.createElement('img');
         bgImg.crossOrigin = IMAGE_CROSS_ORIGIN;
         bgImg.setAttribute('data-role', 'bg');
-        bgImg.src = '/assets/ui/healthbar/default_back_40px.png';
+        bgImg.src = '/assets/ui/healthbar/flat_back_40px.png';
         bgImg.style.position = 'absolute';
         bgImg.style.top = '0';
         bgImg.style.left = '0';
@@ -620,7 +620,7 @@ export const RenderViewport: React.FC<RenderViewportProps> = ({
         const fgImg = document.createElement('img');
         fgImg.crossOrigin = IMAGE_CROSS_ORIGIN;
         fgImg.setAttribute('data-role', 'fg');
-        fgImg.src = '/assets/ui/healthbar/default_front_40px.png';
+        fgImg.src = '/assets/ui/healthbar/flat_front_40px.png';
         fgImg.style.display = 'block';
         fgImg.style.width = '0';
         fgImg.style.height = '100%';

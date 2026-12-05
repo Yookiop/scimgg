@@ -1562,7 +1562,7 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
       // Fixed child order (bg, fg-clip > fg), so index access replaces three
       // per-bar selector queries on every frame.
       const bgImg = wrapper.children[0] as HTMLImageElement | undefined;
-      const bgUrl = `/assets/ui/healthbar/default_back_${barW}px.png`;
+      const bgUrl = `/assets/ui/healthbar/flat_back_${barW}px.png`;
       // Compared through a data attribute, not `img.src`: the getter returns the
       // resolved absolute URL, so comparing it against this relative path would
       // never match and would re-assign `src` on every bar on every frame.
@@ -1574,7 +1574,7 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
       const fgClip = wrapper.children[1] as HTMLDivElement | undefined;
       const fgImg = fgClip?.children[0] as HTMLImageElement | undefined;
       if (fgClip && fgImg) {
-        const fgUrl = `/assets/ui/healthbar/default_front_${barW}px.png`;
+        const fgUrl = `/assets/ui/healthbar/flat_front_${barW}px.png`;
         if (fgImg.getAttribute('data-src') !== fgUrl) {
           fgImg.src = fgUrl;
           fgImg.setAttribute('data-src', fgUrl);

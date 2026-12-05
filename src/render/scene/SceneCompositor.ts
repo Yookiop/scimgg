@@ -2343,6 +2343,13 @@ export class SceneCompositor {
       options.encounterDebugFlags,
     );
     if (ctx.options.showTileMarkers && ctx.tileMarkers && ctx.tileMarkers.length > 0) {
+      const tileIndicatorConfig = ctx.options.tileIndicatorConfig ?? DEFAULT_TILE_INDICATOR_CONFIG;
+      // The true tile owns its tile: its colour is the only one drawn there, so the marker's fill and
+      // border are left out instead of blending under it. Only where the true tile is actually drawn.
+      const trueTile =
+        tileIndicatorConfig.trueTile.enabled && (is2D || this.isInArenaFootprint(playerPosition))
+          ? playerPosition
+          : null;
       this.buildTileMarkers(
         queue,
         projection,
@@ -2350,6 +2357,7 @@ export class SceneCompositor {
         is2D,
         ctx.options.showTileMarkerLabels,
         ctx.options.tileMarkerWidth,
+        trueTile,
       );
     }
     if (ctx.options.showLineMarkers && ctx.lineMarkers && ctx.lineMarkers.length > 0) {
@@ -3747,6 +3755,11 @@ export class SceneCompositor {
     }
   }
 
+  /**
+   * Tile markers, drawn on the tile they mark (border plus the optional black fill). A marker on the
+   * player's true tile is skipped when that tile is the Tile Indicators true tile's to paint: its
+   * colour is the one that must read there, not a blend of both. The label still draws.
+   */
   private buildTileMarkers(
     queue: RenderQueue,
     projection: Projection2D,
@@ -3754,12 +3767,15 @@ export class SceneCompositor {
     is2D: boolean,
     showLabels: boolean = true,
     uiWidth: number = DEFAULT_TILE_MARKER_WIDTH,
+    /** The player's true tile while the true tile indicator draws there, else null. */
+    trueTile: Coordinate | null = null,
   ): void {
     if (!is2D && !this.terrainHeights) return;
 
     const width = clampTileWidth(uiWidth);
 
     for (const marker of markers) {
+      if (trueTile && marker.x === trueTile[0] && marker.y === trueTile[1]) continue;
       const fillAlpha = marker.fillOpacity ?? 0;
       if (is2D) {
         queue.commands.push(
