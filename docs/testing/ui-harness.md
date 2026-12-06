@@ -184,20 +184,19 @@ App knows nothing about this API: it fills a `DevHarnessSource` ref ([`devHarnes
 | `settings`, `plugins` | live | The drawers' own setters (the Menu item and the Plugins button). | |
 | `menu`, `practice`, `actions` | live | The top chrome's launcher, pressed. | One pane at a time. Desktop only (not with `mobile`). `actions` is not available in replay. |
 | `replay` | live | The Replay launcher, pressed (one tick is recorded first when there is none). | Not with `death`, `victory`, `mobile`. |
-| `clip` | live | `replay`, then the replay bar's Clip, pressed: the clip editor on the whole recording. | As `replay`. |
 | `encounter-picker`, `quick-search`, `training`, `shortcuts`, `credits`, `cache-explorer` | live | The menu item's or hotkey's own handler. | Quick search closes the other modals. The cache explorer opens empty (no cache). |
 | `encounter-panel[:kind]` | live | The encounter picker's Configure (`handleConfigureEncounter`). | Defaults to the current encounter (`yama_p3` from the lobby). |
 | `modifiers` | live | The Modifiers launcher's handler. | Needs an encounter with run modifiers: `?encounter=sol_heredit`. |
 | `tutorial[:id]` | live | Training's start for the lesson (the current encounter's first by default), which enters its own scene. | Not with `tour`. An unknown id fails with the list of lesson ids (`src/tutorial/content`). |
 | `tour[:id]` | live | The same start for a spotlight tour (`main` by default), which goes to the lobby. | |
-| `title-card` | live | The current encounter entered again, which plays its arrival. | Not with `death`, `victory` (the fresh entry replaces the ending). |
+| `title-card` | live | The current encounter entered again, which plays its arrival. | Not with `death`, `victory` (the fresh entry replaces the ending). The Inferno has no arrival title card; use `countdown` for it. |
 | `countdown` | live | Fight-start countdown on, the live loop on, the encounter entered again. | Transient: up for the count only (about 2 s), and it leaves the live loop running, so the fight starts after. Not with `death`, `victory`. |
 | `hint-toast` | live | The quick-prayer orb pressed with no quick prayers chosen. | |
 | `hint-bar` | live | Alt pressed on the window, as the keyboard does. Held until a real key-up or blur. | |
 | `viewport-size-warning` | live | A locked resolution 200 px larger than the window each way. | Not with `settings` (App hides it while Settings is open). |
 | `dps-overlay`, `max-hit`, `prayer-flick`, `status-bars` | live | The plugin's own setting on. | XP drops and the boss bar are on already. |
 | `fps`, `tick-timing`, `modifier-keys` | live | The debug setting on. | `tick-timing` runs the live loop until it has samples, then stops it. |
-| `mobile` | live | Settings' Device choice set to Mobile, which gives the Mobile layout, its tool window and its first-run sheet. | Not with the desktop top chrome (`menu`, `practice`, `actions`, `replay`, `clip`). A modal listed after it takes its sheet form. |
+| `mobile` | live | Settings' Device choice set to Mobile, which gives the Mobile layout, its tool window and its first-run sheet. | Not with the desktop top chrome (`menu`, `practice`, `actions`, `replay`). A modal listed after it takes its sheet form. |
 | `mobile-edit-bar` | live | `mobile`, then Settings' Edit layout. | As `mobile`. |
 
 `?renderStatus=` is deliberately **not** in that list. The harness mounts no renderer, so no context can be lost and no app state reaches `ViewportStatusOverlay`; `RenderStatusPreview` mounts the component itself and portals it into Grid's container, which puts it on its real layer (under the minimap and the side panel) but is not a state a player reaches. Grid's own wiring is covered by `src/__tests__/Grid.test.tsx`.

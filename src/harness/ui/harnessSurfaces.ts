@@ -33,7 +33,7 @@ const css = (selector: string) => () => document.querySelector(selector);
 /** The desktop top chrome's panes: it shows one at a time. */
 const PANES = ['menu', 'practice', 'actions'] as const;
 /** Anything that needs the desktop top chrome, which the Mobile layout replaces with its tool window. */
-const DESKTOP_CHROME = [...PANES, 'replay', 'clip'] as const;
+const DESKTOP_CHROME = [...PANES, 'replay'] as const;
 
 export const HARNESS_SURFACES = {
   // Terminal dialogs: the terminal fixtures (`?outcome=`), base Yama only.
@@ -51,10 +51,8 @@ export const HARNESS_SURFACES = {
   // The desktop top chrome: its launchers, pressed.
   menu: { kind: 'live', find: css('.launcher-pane[data-pane="menu"]'), conflicts: ['practice', 'actions', 'mobile'] },
   practice: { kind: 'live', find: css('.launcher-pane[data-pane="practice"]'), conflicts: ['actions', 'mobile'] },
-  actions: { kind: 'live', find: css('.launcher-pane[data-pane="actions"]'), conflicts: ['replay', 'clip', 'mobile'] },
+  actions: { kind: 'live', find: css('.launcher-pane[data-pane="actions"]'), conflicts: ['replay', 'mobile'] },
   replay: { kind: 'live', find: css('.replay-transport-dock'), conflicts: ['mobile'], hidesTerminal: true },
-  // The replay bar's clip editor, from its Clip button.
-  clip: { kind: 'live', find: css('.replay-clip-selector'), conflicts: ['mobile'], hidesTerminal: true },
 
   // Modals, from their menu items and launchers.
   'encounter-picker': { kind: 'live', find: css('.picker-overlay') },

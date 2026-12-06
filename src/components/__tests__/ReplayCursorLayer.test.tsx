@@ -330,6 +330,10 @@ describe('ReplayCursorLayer click feedback', () => {
     expect(document.querySelector('[data-occurrence="1"]')).toBe(occurrenceOne);
   });
 
+  it('draws no interface click marker during replay', () => {
+    expect(replayCursorLayerCss).toMatch(/\.replay-click-marker--ui\s*\{[^}]*display:\s*none/);
+  });
+
   it('keeps the overlay inert and defines a playhead-driven reduced-motion contract', () => {
     const track = {
       samples: [],

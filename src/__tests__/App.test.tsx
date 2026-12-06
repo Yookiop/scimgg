@@ -115,7 +115,6 @@ const arenaProps = vi.hoisted(() => ({
     replayPractice?: ReplayPracticeControls;
     exitReplay?: () => void;
     enterReplay?: () => void;
-    takeOver?: () => void | Promise<void>;
     onUiScaleChange?: (scale: number) => void;
     uiScale?: number;
     renderStatus?: RenderStatus;
@@ -155,7 +154,6 @@ vi.mock('../components/Grid', async () => {
         replayPaused: simulation?.replayPaused,
         exitReplay: simulation?.replayControls?.onExitReplay,
         enterReplay: simulation?.replayControls?.onEnterReplay,
-        takeOver: simulation?.replayControls?.onTakeOver,
         onUiScaleChange: settings?.onUiScaleChange,
         uiScale: settings?.uiScale,
       };
@@ -509,7 +507,7 @@ describe('App replay practice wiring', () => {
     setArenaConfig({ bounds: null, walkableTiles: null, collisionMap: null }, true);
   });
 
-  it('wires independent takeover, atomic Practice, retry and clearing', async () => {
+  it('wires atomic Practice, retry and clearing', async () => {
     cacheBootstrapTestState.isFullyLoaded = true;
     window.history.replaceState(null, '', '/yama');
     localStorage.setItem('osrs-yama-settings', JSON.stringify({ autoAdvance: false }));
@@ -527,28 +525,23 @@ describe('App replay practice wiring', () => {
     act(() => source.ref?.current?.fastForwardTo(8));
     expect(arenaProps.current?.replayPractice).toBeDefined();
     act(() => arenaProps.current?.enterReplay?.());
-    // Take over at tick 8 restores tick 7 and drops frame 8; Practice then picks tick 7 (anchor 6).
-    await act(async () => arenaProps.current?.takeOver?.());
-    expect(arenaProps.current?.replayPractice?.startTick).toBeNull();
-    expect(source.ref?.current?.engine.currentTick).toBe(7);
-    act(() => arenaProps.current?.enterReplay?.());
     const selectedEngine = source.ref?.current?.engine;
     await act(async () => {
       await arenaProps.current?.replayPractice?.onStartPractice();
     });
     expect(source.ref?.current?.engine).not.toBe(selectedEngine);
-    expect(source.ref?.current?.engine.currentTick).toBe(6);
-    expect(arenaProps.current?.replayPractice?.startFrameIndex).toBe(7);
-    expect(arenaProps.current?.replayPractice?.startTick).toBe(7);
+    expect(source.ref?.current?.engine.currentTick).toBe(7);
+    expect(arenaProps.current?.replayPractice?.startFrameIndex).toBe(8);
+    expect(arenaProps.current?.replayPractice?.startTick).toBe(8);
     act(() => source.ref?.current?.fastForwardTo(12));
     fireEvent.keyDown(window, { key: 'r', ctrlKey: true });
-    await waitFor(() => expect(source.ref?.current?.engine.currentTick).toBe(6));
-    expect(arenaProps.current?.replayPractice?.startTick).toBe(7);
+    await waitFor(() => expect(source.ref?.current?.engine.currentTick).toBe(7));
+    expect(arenaProps.current?.replayPractice?.startTick).toBe(8);
     act(() => arenaProps.current?.replayPractice?.onClearStart());
     expect(arenaProps.current?.replayPractice?.startTick).toBeNull();
-    expect(source.ref?.current?.engine.currentTick).toBe(6);
+    expect(source.ref?.current?.engine.currentTick).toBe(7);
     fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
-    expect(source.ref?.current?.engine.currentTick).toBe(6);
+    expect(source.ref?.current?.engine.currentTick).toBe(7);
     expect(arenaProps.current?.replayPractice?.startTick).toBeNull();
     fireEvent.keyDown(window, { key: 'r', metaKey: true });
     expect(source.ref?.current?.engine.currentTick).toBe(0);

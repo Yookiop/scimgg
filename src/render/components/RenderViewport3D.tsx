@@ -64,6 +64,7 @@ import { healthBarFillWidthPx, OVERLAY_LAYER_Z_INDEX } from '../core/commands';
 import { fpsReporter } from '../core/fpsReporter';
 import { PlayerVisualTracker } from '../core/interpolation';
 import { sharedModelTextureIndex } from '../core/modelTextures';
+import { getBackingStoreDimensions } from '../core/raster';
 import {
   isContextStatusRenderer,
   isSameRenderStatus,
@@ -84,9 +85,10 @@ import {
   type Projection3D,
 } from '../projections/Projection3D';
 import { replayViewportStateToOrbitCameraState } from '../projections/replayViewportMapper';
-import type { RenderContext, SceneBuilderLike, TextureIndexMapper } from '../scene/types';
+import type { NpcHitTestData, RenderContext, SceneBuilderLike, TextureIndexMapper } from '../scene/types';
 import { didOrbitCameraStateChange } from './cameraChangeDetection';
 import { HITSPLAT_SPRITE_BY_TYPE } from './hitsplatSprites';
+import { projectNpcHull } from './npcHullProjection';
 
 // Camera follow constants. Unsourced and unmeasured — chosen to look right here.
 const OSRS_FRAME_MS = 20; // 50fps
@@ -195,6 +197,50 @@ function createSceneRuntime(state: SimulationState, nowMs: number): SceneRuntime
 }
 
 const MAX_FREEFORM_TURN_DEGREES_PER_EVENT = 15;
+
+type NpcHullOverlayData = {
+  readonly actorId: string;
+  readonly npcTypeId: number;
+  readonly hitTestData: NpcHitTestData;
+};
+
+/**
+ * Paints each hull-tagged NPC's projected model silhouette. Drawn on a separate
+ * canvas so it never touches the game's GPU frame or the replay capture.
+ */
+function drawNpcHullOverlays(
+  ctx: CanvasRenderingContext2D,
+  hulls: readonly NpcHullOverlayData[],
+  highlights: readonly NpcHighlightEntry[],
+  viewMatrix: Float32Array,
+  projectionMatrix: Float32Array,
+  layoutWidth: number,
+  layoutHeight: number,
+): void {
+  const canvas = ctx.canvas;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const hullEntries = highlights.filter((entry) => entry.mode === 'hull');
+  if (hullEntries.length === 0 || layoutWidth <= 0 || layoutHeight <= 0) return;
+  // The projection frames the layout raster; the canvas backing store may be larger.
+  ctx.setTransform(canvas.width / layoutWidth, 0, 0, canvas.height / layoutHeight, 0, 0);
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  for (const hull of hulls) {
+    const entry = hullEntries.find((candidate) => candidate.npcTypeId === hull.npcTypeId);
+    if (!entry) continue;
+    const points = projectNpcHull(hull.hitTestData, viewMatrix, projectionMatrix, layoutWidth, layoutHeight);
+    if (points.length < 3) continue;
+    ctx.strokeStyle = entry.color;
+    ctx.beginPath();
+    points.forEach((point, index) => {
+      if (index === 0) ctx.moveTo(point.x, point.y);
+      else ctx.lineTo(point.x, point.y);
+    });
+    ctx.closePath();
+    ctx.stroke();
+  }
+}
 
 function isWatchInputGated(): boolean {
   return typeof document !== 'undefined' && document.body.hasAttribute(WATCH_INPUT_GATED_ATTR);
@@ -507,6 +553,8 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
   const tileMarkerLabelContainerRef = useRef<HTMLDivElement>(null);
   const hitsplatContainerRef = useRef<HTMLDivElement>(null);
   const clickOverlayRef = useRef<HTMLDivElement>(null);
+  const npcHullOverlayRef = useRef<HTMLCanvasElement>(null);
+  const hullOverlayPaintedRef = useRef(false);
   /** A cutscene's fade to black, over the scene and its overlays; its opacity is set per frame. */
   const cutsceneFadeRef = useRef<HTMLDivElement>(null);
   const triggerClickAnim = useClickAnimation(clickOverlayRef);
@@ -731,6 +779,8 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
     }),
     [width, height, logicalHeight, paintX, paintY, renderScale, deviceScale],
   );
+
+  const npcHullOverlaySize = useMemo(() => getBackingStoreDimensions(viewport), [viewport]);
 
   const internalProjectionRef = useRef<Projection3D | null>(null);
 
@@ -2109,6 +2159,20 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
       frameProfiler.beginPhase('gpuRender');
       renderer.render({ camera, queue });
       frameProfiler.endPhase('gpuRender');
+      const hullOverlayContext = npcHullOverlayRef.current?.getContext('2d');
+      const hullTagged = npcHighlightsRef.current.some((entry) => entry.mode === 'hull');
+      if (hullOverlayContext && (hullTagged || hullOverlayPaintedRef.current)) {
+        hullOverlayPaintedRef.current = hullTagged;
+        drawNpcHullOverlays(
+          hullOverlayContext,
+          hullTagged ? (sceneBuilderRef.current.getAllNpcHullData?.() ?? []) : [],
+          npcHighlightsRef.current,
+          projection3D.viewMatrix(),
+          projection3D.projectionMatrix(),
+          width,
+          height,
+        );
+      }
       updateOverheadIcons(queue.overheadIcons ?? []);
       updateOverheadTexts(queue.overheadTexts ?? []);
       updateTileMarkerLabels(queue.tileMarkerLabels ?? []);
@@ -2264,6 +2328,8 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
   }, [
     sceneBuilder,
     viewport,
+    width,
+    height,
     renderer,
     applyReplayViewportState,
     updateOverheadIcons,
@@ -2689,6 +2755,7 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
       <canvas
         {...REPLAY_CLICK_OWNERSHIP_PROPS.world}
         ref={canvasRef}
+        data-replay-capture=""
         width={width}
         height={height}
         onMouseDown={handleMouseDown}
@@ -2700,6 +2767,19 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
         style={isTouchOnly ? TOUCH_CANVAS_STYLE : DESKTOP_CANVAS_STYLE}
         role="img"
         aria-label="3D Game Grid"
+      />
+      <canvas
+        ref={npcHullOverlayRef}
+        width={npcHullOverlaySize.width}
+        height={npcHullOverlaySize.height}
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width,
+          height,
+          pointerEvents: 'none',
+        }}
       />
       <div
         ref={overheadContainerRef}

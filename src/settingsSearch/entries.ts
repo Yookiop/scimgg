@@ -527,6 +527,11 @@ const SETTINGS_ENTRIES: SearchEntry[] = [
       'chatbox',
     ],
   }),
+  setting('setting', ['Interface', 'Infobox appearance', 'Encounter indicator'], {
+    resultTitle: 'Hide the encounter indicator',
+    description: "Shows or hides the encounter's wave or phase tile in the infoboxes.",
+    keywords: ['wave', 'wave indicator', 'inferno', 'colosseum', 'phase', 'encounter', 'infobox', 'hide'],
+  }),
   setting('setting', ['Interface', 'Infobox appearance', 'Text outline'], {
     resultTitle: 'Infobox text outline',
     description: 'Outlines infobox numbers so they stay readable.',
@@ -1003,7 +1008,15 @@ const PLUGIN_ENTRIES: SearchEntry[] = [
       'walk here',
       'right click menu',
       'click priority',
+      'shift click',
+      'shift-click',
+      'shift click option',
+      'shift click drop',
     ],
+  }),
+  pluginOption('customMenuSwaps', 'Custom Menu Swaps', 'Shift-click rules', {
+    description: 'Promotes Use, Drop or Cancel for a shift + left-click on a matching inventory item.',
+    keywords: ['shift click', 'shift-click', 'shift drop', 'shift click potion', 'shift click item', 'cancel shift'],
   }),
 
   plugin('dpsOverlay', 'DPS Overlay', {

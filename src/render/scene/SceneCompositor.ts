@@ -796,6 +796,13 @@ export class SceneCompositor {
     return hidden.size === 0 ? all : all.filter(({ actorId }) => !hidden.has(actorId));
   }
 
+  /** Drawn NPC models keyed by type; the hull overlay projects these vertices to the screen. */
+  getAllNpcHullData(): Array<{ actorId: string; npcTypeId: number; hitTestData: NpcHitTestData }> {
+    const all = this.npcInstanceManager.getAllHitTestDataWithType();
+    if (this.hiddenNpcRenderIds.size === 0) return all;
+    return all.filter(({ actorId }) => !this.hiddenNpcRenderIds.has(actorId));
+  }
+
   getAllGroundItemHitTestData(): Array<{ groundItemId: string; hitTestData: NpcHitTestData }> {
     return this.groundItemRenderer.getAllHitTestData();
   }
@@ -4217,6 +4224,27 @@ export class SceneCompositor {
               Z_LAYERS.TILE_MARKERS + 1,
             ),
           );
+        }
+        continue;
+      }
+
+      if (mode === 'hull') {
+        // 3D hulls are drawn as a screen-space outline by RenderViewport3D, where the camera is
+        // available; the 2D debug view keeps the footprint outline as its best approximation.
+        if (is2D) {
+          for (let tx = startX; tx < endX; tx++) {
+            for (let ty = startY; ty < endY; ty++) {
+              queue.commands.push(
+                tilePolygonCommand(
+                  projection,
+                  [tx, ty],
+                  undefined,
+                  { color: rgbaFromHex(color), widthPx: 2 },
+                  Z_LAYERS.TILE_MARKERS + 1,
+                ),
+              );
+            }
+          }
         }
         continue;
       }

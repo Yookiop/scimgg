@@ -11,6 +11,8 @@ interface EncounterTitleCardProps {
   subtitle?: string | null;
   /** Reserves the same title geometry after arrival fades and on a restart. */
   layoutName?: string | null;
+  /** Only the countdown numeral: no arrival title and no beat row (the Inferno). */
+  countdownOnly?: boolean;
   /** Fight countdown, in flow directly beneath the arrival heading. */
   countdown?: FightStartCountdownProps & { key: number };
 }
@@ -48,6 +50,7 @@ export const EncounterTitleCard: React.FC<EncounterTitleCardProps> = ({
   encounterName,
   subtitle = null,
   layoutName = encounterName,
+  countdownOnly = false,
   countdown,
   countdownActive,
 }) => {
@@ -88,44 +91,46 @@ export const EncounterTitleCard: React.FC<EncounterTitleCardProps> = ({
   }
 
   const content = displayContent ?? (layoutName ? { name: layoutName, subtitle } : null);
-  if (!content) return null;
-  const { heroName, subtitle: resolvedSubtitle } = resolveTitleParts(content.name, content.subtitle);
+  if (!countdownOnly && !content) return null;
+  const titleParts = content ? resolveTitleParts(content.name, content.subtitle) : null;
   const countedEntry = !!displayContent && countdownActive;
   const exiting = countedEntry && countdown?.releasedAtMs != null;
 
   return (
     <div className="encounter-arrival">
       <div
-        className={`encounter-title-card-overlay${countedEntry ? ' encounter-title-card-overlay--countdown' : ''}${exiting ? ' encounter-title-card-overlay--exiting' : ''}`}
+        className={`encounter-title-card-overlay${countedEntry ? ' encounter-title-card-overlay--countdown' : ''}${countdownOnly ? ' encounter-title-card-overlay--countdown-only' : ''}${exiting ? ' encounter-title-card-overlay--exiting' : ''}`}
       >
         {/* Keyed alongside the card so the dimming restarts on a fresh encounter. */}
         {displayContent && (
           <div key={`${displayContent.key}-vignette`} className="encounter-title-card-vignette" aria-hidden="true" />
         )}
         <div className="encounter-arrival-content">
-          <div
-            key={displayContent?.key ?? 'reserved'}
-            className={`encounter-title-card${displayContent ? '' : ' encounter-title-card--reserved'}`}
-            aria-hidden={displayContent ? undefined : true}
-          >
-            <div className="encounter-title-card-eyebrow">Now Entering</div>
-            {/* Two stacked copies of the name: a dark extrude/shadow layer under a
-            gradient-clipped fill. The gradient needs a transparent text fill,
-            which would let a same-element text-shadow bleed through the glyphs
-            — hence the separate layer. */}
-            <div className="encounter-title-card-text">
-              <span className="encounter-title-card-text-shadow" aria-hidden="true">
-                {heroName}
-              </span>
-              <span className="encounter-title-card-text-fill">{heroName}</span>
+          {!countdownOnly && content && titleParts && (
+            <div
+              key={displayContent?.key ?? 'reserved'}
+              className={`encounter-title-card${displayContent ? '' : ' encounter-title-card--reserved'}`}
+              aria-hidden={displayContent ? undefined : true}
+            >
+              <div className="encounter-title-card-eyebrow">Now Entering</div>
+              {/* Two stacked copies of the name: a dark extrude/shadow layer under a
+              gradient-clipped fill. The gradient needs a transparent text fill,
+              which would let a same-element text-shadow bleed through the glyphs
+              — hence the separate layer. */}
+              <div className="encounter-title-card-text">
+                <span className="encounter-title-card-text-shadow" aria-hidden="true">
+                  {titleParts.heroName}
+                </span>
+                <span className="encounter-title-card-text-fill">{titleParts.heroName}</span>
+              </div>
+              <div className="encounter-title-card-emblem" aria-hidden="true">
+                <span className="encounter-title-card-emblem-line encounter-title-card-emblem-line--l" />
+                <span className="encounter-title-card-emblem-diamond" />
+                <span className="encounter-title-card-emblem-line encounter-title-card-emblem-line--r" />
+              </div>
+              {titleParts.subtitle && <div className="encounter-title-card-sub">{titleParts.subtitle}</div>}
             </div>
-            <div className="encounter-title-card-emblem" aria-hidden="true">
-              <span className="encounter-title-card-emblem-line encounter-title-card-emblem-line--l" />
-              <span className="encounter-title-card-emblem-diamond" />
-              <span className="encounter-title-card-emblem-line encounter-title-card-emblem-line--r" />
-            </div>
-            {resolvedSubtitle && <div className="encounter-title-card-sub">{resolvedSubtitle}</div>}
-          </div>
+          )}
           {countdown && (
             <FightStartCountdown
               key={countdown.key}
@@ -134,7 +139,8 @@ export const EncounterTitleCard: React.FC<EncounterTitleCardProps> = ({
               releasedAtMs={countdown.releasedAtMs}
               tickCount={countdown.tickCount}
               tickMs={countdown.tickMs}
-              encounterName={countdown.encounterName}
+              encounterName={countdownOnly ? null : countdown.encounterName}
+              numeralOnly={countdownOnly}
               onFinished={() => {
                 setDisplayContent(null);
                 countdown.onFinished();

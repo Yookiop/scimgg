@@ -1,14 +1,11 @@
 import type React from 'react';
-import type { ComponentType } from 'react';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ReplayChapter, ReplayChapterSet, ReplayLateTick, ReplayTimelineFrame } from '../core/replayTimeline';
+import type { ReplayChapter, ReplayChapterSet, ReplayLateTick } from '../core/replayTimeline';
 import { ESC_PRIORITY, useEscapeLayer } from '../hooks/useEscapeLayer';
-import { TAKE_OVER_UNAVAILABLE_TEXT, type TakeOverUnavailableReason } from '../hooks/useReplay';
+import type { TakeOverUnavailableReason } from '../hooks/useReplay';
 import { replayCaptureNotice } from '../replay/capturePresentation';
 import type { ReplayCapture } from '../replay/format/capture';
-import type { ReplayClipRange } from '../replay/replayClip';
 import type { ReplayPracticeControls } from '../types/replayPractice';
-import { ReplayClipSelector } from './ReplayClipSelector';
 import { ReplayWaveMarks, ReplayWavePicker, useChapterRailMetrics } from './ReplayWaves';
 import {
   chapterIndexAtFrame,
@@ -24,42 +21,19 @@ import { pointerHovers, useHoverCard } from './ui/HoverCard';
 import { HoverHintButton, HoverHintRegion } from './ui/HoverHintControl';
 import './ReplayControls.css';
 
-/**
- * Exporting the clip being edited, and how the bar names it. Only an app that can export a recording
- * supplies one; without it the clip editor selects and previews only.
- */
-export interface ReplayExportAction {
-  readonly onExport: (range: ReplayClipRange) => void;
-  /** The clip editor's export button. */
-  readonly label: string;
-  /** Drawn before the name on the export button, and on the renamed entry. */
-  readonly Icon?: ComponentType;
-  /**
-   * Renames the bar's Clip button, which opens the clip editor, after this action, with its own
-   * tooltip. Its label also names the export button where room is short (Mobile).
-   */
-  readonly entry?: { readonly label: string; readonly hint: string };
-}
-
 export interface ReplayControlsProps {
   readonly replayPractice?: ReplayPracticeControls;
   readonly frameTicks?: readonly number[];
   readonly capture?: ReplayCapture;
   compact: boolean;
   /**
-   * The secondary actions (cursor, Clip, Exit) wait behind one More button and open
-   * as labeled buttons above the transport, which then needs only one row. Mobile's tool window,
-   * whose stylesheet (MobileToolWindow.css) lays these out; the floating bars never set it.
+   * The secondary actions (Download, Exit) wait behind one More button and open as labeled
+   * buttons above the transport, which then needs only one row. Mobile's tool window, whose
+   * stylesheet (MobileToolWindow.css) lays these out; the floating bars never set it.
    */
   moreMenu?: boolean;
   replayFrameIndex: number;
   totalFrames: number;
-  fullDurationMs?: number;
-  /**
-   * The replay's frames, for when each tick started (a tick that ran late is a longer one).
-   * Times fall back to the 600 ms grid when omitted.
-   */
-  frameTimeline?: readonly ReplayTimelineFrame[];
   /**
    * Ticks the recording ran late, oldest first; empty when none did. Each is marked on the seek
    * bar and counted in a warning beside the tick readout; an empty list draws nothing.
@@ -77,30 +51,16 @@ export interface ReplayControlsProps {
   onPreviewSeek: (frameIndex: number) => void;
   onPlayPause: () => void;
   isPlaying: boolean;
-  onTakeOver: () => void;
-  /** Non-null disables Take Over: this frame cannot be resumed. */
+  /** Non-null when the recording cannot be resumed from the displayed tick. */
   takeOverUnavailableReason?: TakeOverUnavailableReason | null;
-  /** Shown in the bar when a Take Over attempt was refused and the replay was left alone. */
-  takeOverError?: string | null;
   /** Set when playback latched a failure: this history cannot be played, seeked or resumed. */
   playbackError?: string | null;
-  replayCursorVisible: boolean;
-  onReplayCursorVisibleChange: (visible: boolean) => void;
-  exportAction?: ReplayExportAction;
-  /**
-   * The clip editor: Clip (or the export action's short name) opens it on `range`, and the bar then
-   * plays only that range.
-   */
-  trim?: {
-    readonly range: ReplayClipRange | null;
-    readonly onStart: () => void;
-    readonly onCancel: () => void;
-    readonly onChange: (range: ReplayClipRange) => void;
-    readonly onPreview: (range: ReplayClipRange) => void;
-  };
-  /** Non-null while a bounded clip preview owns playback; Escape serves it, not exit. */
-  clipPreview?: ReplayClipRange | null;
-  onStopClipPreview?: () => void;
+  /** Saves the whole replay as a video, recording the game view as playback runs (MP4 when supported). */
+  onDownloadVideo?: () => void;
+  /** True while the video is being prepared or recorded; the Download button is disabled then. */
+  videoExporting?: boolean;
+  /** Why the last download could not start, shown in the bar until the next attempt. */
+  videoExportError?: string | null;
 }
 
 const blockNonLeftClick = (e: React.MouseEvent) => {
@@ -195,7 +155,7 @@ const IconSkipForward = () => (
   </svg>
 );
 
-const IconCursor = () => (
+const IconDownload = () => (
   <svg
     aria-hidden="true"
     width="12"
@@ -207,8 +167,9 @@ const IconCursor = () => (
     strokeLinecap="round"
     strokeLinejoin="round"
   >
-    <path d="M4 4l7 16 2.5-7.5L21 10 4 4Z" />
-    <path d="M13 13l5 5" />
+    <path d="M12 3v12" />
+    <polyline points="7 10 12 15 17 10" />
+    <path d="M4 20h16" />
   </svg>
 );
 
@@ -271,9 +232,6 @@ const IconWaveForward = () => (
   </svg>
 );
 
-const CLIP_HINT = 'Choose a part of the replay to play on its own';
-const tipText = (text: string): TooltipContent => ({ lines: [{ spans: [{ text, color: '#e8dcc8' }] }] });
-
 const NO_LATE_TICKS: readonly ReplayLateTick[] = [];
 const NO_CHAPTERS: readonly ReplayChapter[] = [];
 /** Worst late ticks the warning's tooltip names before it summarizes the rest. */
@@ -310,50 +268,12 @@ function describeLateTicks(lateTicks: readonly ReplayLateTick[], frameTicks?: re
   return { count: lateTicks.length, sentence: `${headline}. ${worstText}`, tip };
 }
 
-/**
- * Game-tooltip handlers for a control whose click changes the bar under the pointer (Clip opens the
- * clip editor in its place).
- *
- * bindTooltip's onMouseMove re-shows the tooltip whenever it is hidden, so a plain
- * hideTooltip() on click is immediately undone. The ref blocks the re-show until the
- * pointer leaves the control.
- */
-const useDismissingTooltip = (content: TooltipContent) => {
-  const { bindTooltip, hideTooltip } = useTooltip();
-  const suppressedRef = useRef(false);
-  const bound = bindTooltip(content);
-
-  return {
-    ...bound,
-    onMouseDown: (e: React.MouseEvent) => {
-      if (e.button !== 0) {
-        e.preventDefault();
-        return;
-      }
-      suppressedRef.current = true;
-      hideTooltip();
-    },
-    onMouseEnter: (e: React.MouseEvent) => {
-      if (!suppressedRef.current) bound.onMouseEnter(e);
-    },
-    onMouseMove: (e: React.MouseEvent) => {
-      if (!suppressedRef.current) bound.onMouseMove(e);
-    },
-    onMouseLeave: () => {
-      suppressedRef.current = false;
-      bound.onMouseLeave();
-    },
-  };
-};
-
 export const ReplayControls: React.FC<ReplayControlsProps> = ({
   capture,
   compact,
   moreMenu = false,
   replayFrameIndex,
   totalFrames,
-  fullDurationMs,
-  frameTimeline,
   lateTicks = NO_LATE_TICKS,
   chapters = null,
   onExitReplay,
@@ -365,16 +285,11 @@ export const ReplayControls: React.FC<ReplayControlsProps> = ({
   onPreviewSeek,
   onPlayPause,
   isPlaying,
-  onTakeOver,
   takeOverUnavailableReason = null,
-  takeOverError = null,
   playbackError = null,
-  replayCursorVisible,
-  onReplayCursorVisibleChange,
-  exportAction,
-  clipPreview = null,
-  onStopClipPreview,
-  trim,
+  onDownloadVideo,
+  videoExporting = false,
+  videoExportError = null,
   replayPractice,
   frameTicks,
 }) => {
@@ -424,27 +339,17 @@ export const ReplayControls: React.FC<ReplayControlsProps> = ({
   // biome-ignore lint/correctness/useExhaustiveDependencies: a change of frame or actual tick resets the field.
   useEffect(() => setTickDraft(null), [replayFrameIndex, currentTick, setTickDraft]);
   const captureNotice = useMemo(() => replayCaptureNotice(capture), [capture]);
-  const controlsBlocked = playbackError !== null || Boolean(replayPractice?.busy);
-  const range = trim?.range ?? null;
-  const isTrimming = range !== null;
-  const wasTrimmingRef = useRef(false);
-  // More opens what does not fit the one row: the replay's actions while it plays back, the
-  // clip's options (times and presets) while a clip is edited. Starting or ending the
-  // edit closes it, so neither set ever opens on its own.
+  const controlsBlocked = playbackError !== null || Boolean(replayPractice?.busy) || videoExporting;
+  // More opens what does not fit the one row: the replay's actions, as labeled buttons.
   const [moreOpen, setMoreOpen] = useState(false);
-  const hasMore = (moreMenu || compact) && !isTrimming;
+  const hasMore = moreMenu || compact;
   const showActions = !hasMore || moreOpen;
-  useEffect(() => {
-    if (isTrimming === wasTrimmingRef.current) return;
-    wasTrimmingRef.current = isTrimming;
-    setMoreOpen(false);
-  }, [isTrimming]);
 
   // The encounter's chapters (an Inferno run's waves): the readout and its two jumps beside the
   // tick, the boundary cuts and landmark marks on the rail, and the picker the readout opens. A
   // replay whose encounter names none is the bar exactly as it was, so everything here is skipped.
   const chapterList = chapters?.chapters ?? NO_CHAPTERS;
-  const hasChapters = chapterList.length > 0 && !isTrimming;
+  const hasChapters = chapterList.length > 0;
   const canPickWave = hasChapters && chapterList.length > 1;
   const currentChapterIndex = chapterIndexAtFrame(chapterList, selectedFrameIndex);
   const currentChapter = chapterList[currentChapterIndex] ?? null;
@@ -490,32 +395,23 @@ export const ReplayControls: React.FC<ReplayControlsProps> = ({
     return () => window.removeEventListener('pointerdown', onPointerDown);
   }, [wavePickerOpen]);
 
-  const handlePlayPause = useCallback(() => {
-    if (trim?.range && !isPlaying && clipPreview === null) trim.onPreview(trim.range);
-    else onPlayPause();
-  }, [trim, isPlaying, clipPreview, onPlayPause]);
-  /** One tick back or forward; while a clip is edited, held inside its range. */
+  const handlePlayPause = useCallback(() => onPlayPause(), [onPlayPause]);
+  /** One tick back or forward. */
   const stepWithin = useCallback(
     (delta: -1 | 1) => {
-      if (range) onSeek(Math.max(range.startFrame, Math.min(range.endFrame, replayFrameIndex + delta)));
-      else if (delta < 0) onStepBack();
+      if (delta < 0) onStepBack();
       else onStepForward();
     },
-    [range, onSeek, replayFrameIndex, onStepBack, onStepForward],
+    [onStepBack, onStepForward],
   );
   // Escape, the one key a latched playback failure leaves working. It is the lowest layer on the
   // shared stack (useEscapeLayer), so anything open over the replay (Practice, the menu, a drawer,
-  // the encounter search) closes first and one press does one thing. A clip preview returns to the
-  // clip editor instead of exiting the replay underneath it; an open More (a clip's options while
-  // one is edited) closes before the clip is canceled or the replay exits. Closing hides what More
-  // shows: its actions unmount, and a clip's options are hidden by the tool window's stylesheet.
-  // The wave picker goes first: it is the topmost thing the bar itself opens.
+  // the encounter search) closes first and one press does one thing. An open More closes before
+  // the replay exits. The wave picker goes first: it is the topmost thing the bar itself opens.
   useEscapeLayer(ESC_PRIORITY.REPLAY, true, (e) => {
     if (isFormField(e.target)) return false;
     if (wavePickerOpen) setWavePickerOpen(false);
-    else if (clipPreview !== null) onStopClipPreview?.();
     else if (moreOpen) setMoreOpen(false);
-    else if (trim?.range) trim.onCancel();
     else onExitReplay();
   });
   const handleKeyDown = useCallback(
@@ -542,14 +438,14 @@ export const ReplayControls: React.FC<ReplayControlsProps> = ({
           dispatch(() => stepWithin(1));
           break;
         case 'Home':
-          dispatch(range ? () => onSeek(range.startFrame) : onJumpToStart);
+          dispatch(onJumpToStart);
           break;
         case 'End':
-          dispatch(range ? () => onSeek(range.endFrame) : onJumpToEnd);
+          dispatch(onJumpToEnd);
           break;
       }
     },
-    [controlsBlocked, onJumpToStart, onJumpToEnd, range, onSeek, stepWithin, handlePlayPause, runTransportAction],
+    [controlsBlocked, onJumpToStart, onJumpToEnd, stepWithin, handlePlayPause, runTransportAction],
   );
 
   useEffect(() => {
@@ -642,15 +538,9 @@ export const ReplayControls: React.FC<ReplayControlsProps> = ({
 
   const seekValue = selectedFrameIndex;
 
-  const isAtStart = replayFrameIndex <= (range?.startFrame ?? 0);
-  const isAtEnd = replayFrameIndex >= (range?.endFrame ?? totalFrames - 1);
+  const isAtStart = replayFrameIndex <= 0;
+  const isAtEnd = replayFrameIndex >= totalFrames - 1;
   const progress = totalFrames > 1 ? (seekValue / (totalFrames - 1)) * 100 : 0;
-
-  const entry = exportAction?.entry;
-  const clipHint = entry?.hint ?? CLIP_HINT;
-  const clipTip = useMemo(() => tipText(clipHint), [clipHint]);
-  const clipTipHandlers = useDismissingTooltip(clipTip);
-  const ExportIcon = exportAction?.Icon;
 
   // Late ticks: a marker on the seek bar for each, and one warning that counts them. Everything
   // here is skipped when none ran late, so an on-time recording's bar is unchanged.
@@ -686,7 +576,7 @@ export const ReplayControls: React.FC<ReplayControlsProps> = ({
     cardId: restartHintId,
     content: `Restart: tick ${replayPractice?.startTick}`,
     placement: 'above',
-    forceOpen: restartHintOpen && !isTrimming && replayPractice?.startFrameIndex != null,
+    forceOpen: restartHintOpen && replayPractice?.startFrameIndex != null,
     onDismiss: () => setRestartHintOpen(false),
     openOnFocus: false,
     regionTouch: false,
@@ -789,22 +679,14 @@ export const ReplayControls: React.FC<ReplayControlsProps> = ({
   const waveText = currentChapter?.label ?? chapters?.title ?? '';
 
   const watchOnly = takeOverUnavailableReason === 'mid-run-clip';
-  const playLabel = isTrimming
-    ? isPlaying
-      ? 'Pause preview'
-      : clipPreview
-        ? 'Resume preview'
-        : 'Play selection'
-    : isPlaying
-      ? 'Pause replay'
-      : 'Play replay';
+  const playLabel = isPlaying ? 'Pause replay' : 'Play replay';
 
   const actionsBlocked = controlsBlocked || !validCandidate;
   const commitTick = () => {
     const draft = tickDraftRef.current;
     const selected = draft === null ? (pendingSeekRef.current ?? dragValue ?? replayFrameIndex) : indexForTick(draft);
     const valid = selected >= 0 && selected < totalFrames && (draft === null || /^\d+$/.test(draft.trim()));
-    if (controlsBlocked || !valid || isTrimming) return false;
+    if (controlsBlocked || !valid) return false;
     // Retire any queued drag preview before synchronously seeking the exact displayed index.
     commitSelectedFrame(selected);
     setTickDraft(null);
@@ -813,14 +695,8 @@ export const ReplayControls: React.FC<ReplayControlsProps> = ({
   // The point's selected frame. Playing tick T forks at T−1, so a just-restored branch can end one
   // frame before it; the marker then sits at the end of the track until T is recorded again.
   const pointFrame = replayPractice?.startFrameIndex ?? null;
-  // Selected vs selected: a takeover at C forks at C−1, which drops the point's anchor only when C < it.
-  const clearsRestartPoint = pointFrame !== null && validCandidate && candidateIndex < pointFrame;
-  const restartWarning = clearsRestartPoint
-    ? `Taking over here clears restart tick ${replayPractice?.startTick}.`
-    : null;
-  // Progress and saved metadata must not grow the bar during a successful handoff.
-  const actionError =
-    playbackError ?? (isTrimming ? null : tickError) ?? takeOverError ?? replayPractice?.error ?? null;
+  // Progress and saved metadata must not grow the bar during a successful restore.
+  const actionError = playbackError ?? tickError ?? videoExportError ?? replayPractice?.error ?? null;
 
   const seekRow = (
     <div className="replay-seek-row">
@@ -899,42 +775,22 @@ export const ReplayControls: React.FC<ReplayControlsProps> = ({
         }
       }}
       ref={barRef}
-      className={`replay-bar ${compact ? 'replay-bar--compact' : 'replay-bar--full'}${isTrimming ? ' replay-bar--trimming' : ''}${hasMore ? ' replay-bar--more-menu' : ''}${(moreMenu || hasMore) && moreOpen ? ' replay-bar--more-open' : ''}`}
+      className={`replay-bar ${compact ? 'replay-bar--compact' : 'replay-bar--full'}${hasMore ? ' replay-bar--more-menu' : ''}${(moreMenu || hasMore) && moreOpen ? ' replay-bar--more-open' : ''}`}
       role="toolbar"
-      aria-busy={Boolean(replayPractice?.busy)}
+      aria-busy={Boolean(replayPractice?.busy) || videoExporting}
       data-replay-viewer-chrome=""
       aria-label="Replay controls"
     >
-      {trim?.range ? (
-        <ReplayClipSelector
-          totalFrames={totalFrames}
-          frameTimeline={frameTimeline}
-          range={trim.range}
-          currentFrame={seekValue}
-          fullDurationMs={fullDurationMs}
-          sourceStartsMidFight={takeOverUnavailableReason === 'mid-run-clip'}
-          onChange={trim.onChange}
-          onPreviewFrame={(frame) =>
-            runTransportAction(() => {
-              setDragValue(frame);
-              onPreviewSeek(frame);
-            })
-          }
-          onSeekFrame={(frame) => runTransportAction(() => onSeek(frame))}
-          disabled={controlsBlocked}
-        />
-      ) : (
-        seekRow
-      )}
+      {seekRow}
 
       {captureNotice && (
         <div className="replay-capture-notice" role="status">
           {captureNotice}
         </div>
       )}
-      {watchOnly && !isTrimming && (
+      {watchOnly && (
         <div className="replay-capture-notice replay-watch-only" role="status">
-          <span>Watch-only clip. Take over and Practice unavailable.</span>
+          <span>Watch-only clip. Practice unavailable.</span>
         </div>
       )}
 
@@ -948,7 +804,7 @@ export const ReplayControls: React.FC<ReplayControlsProps> = ({
               className="replay-btn"
               aria-label="Jump to first tick"
               hintPlacement="above"
-              onClick={() => runTransportAction(() => (range ? onSeek(range.startFrame) : onJumpToStart()))}
+              onClick={() => runTransportAction(onJumpToStart)}
               disabled={isAtStart || controlsBlocked}
               onMouseDown={blockNonLeftClick}
             >
@@ -994,7 +850,7 @@ export const ReplayControls: React.FC<ReplayControlsProps> = ({
               className="replay-btn"
               aria-label="Jump to last tick"
               hintPlacement="above"
-              onClick={() => runTransportAction(() => (range ? onSeek(range.endFrame) : onJumpToEnd()))}
+              onClick={() => runTransportAction(onJumpToEnd)}
               disabled={isAtEnd || controlsBlocked}
               onMouseDown={blockNonLeftClick}
             >
@@ -1073,57 +929,51 @@ export const ReplayControls: React.FC<ReplayControlsProps> = ({
         )}
 
         <div className="replay-tick">
-          {!isTrimming && (
-            <label className="replay-tick-label" htmlFor={tickFieldId}>
-              Tick
-            </label>
-          )}
-          {isTrimming ? (
-            <span className="replay-tick-current">{moreMenu ? 'Clip options' : tickAt(seekValue)}</span>
-          ) : (
-            <input
-              ref={tickInputRef}
-              className="replay-tick-input"
-              id={tickFieldId}
-              type="text"
-              inputMode="numeric"
-              aria-label="Replay tick"
-              aria-invalid={!validCandidate}
-              aria-describedby={actionError ? `${tickFieldId}-message` : undefined}
-              value={tickText}
-              style={{ width: `${Math.max(3, String(tickAt(Math.max(0, totalFrames - 1))).length)}ch` }}
-              disabled={controlsBlocked}
-              onFocus={() => {
-                if (isPlaying) onPlayPause();
-              }}
-              onChange={(event) => {
-                const value = event.target.value;
-                setTickDraft(value);
-                const index = indexForTick(value);
-                if (/^\d+$/.test(value.trim()) && index >= 0 && index < totalFrames) commitSelectedFrame(index);
-              }}
-              onBlur={() => {
-                if (tickDraftRef.current !== null) commitTick();
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  if (!actionsBlocked) event.currentTarget.blur();
-                } else if (event.key === 'Escape') {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setTickDraft(null);
-                  event.currentTarget.blur();
-                }
-              }}
-            />
-          )}
+          <label className="replay-tick-label" htmlFor={tickFieldId}>
+            Tick
+          </label>
+          <input
+            ref={tickInputRef}
+            className="replay-tick-input"
+            id={tickFieldId}
+            type="text"
+            inputMode="numeric"
+            aria-label="Replay tick"
+            aria-invalid={!validCandidate}
+            aria-describedby={actionError ? `${tickFieldId}-message` : undefined}
+            value={tickText}
+            style={{ width: `${Math.max(3, String(tickAt(Math.max(0, totalFrames - 1))).length)}ch` }}
+            disabled={controlsBlocked}
+            onFocus={() => {
+              if (isPlaying) onPlayPause();
+            }}
+            onChange={(event) => {
+              const value = event.target.value;
+              setTickDraft(value);
+              const index = indexForTick(value);
+              if (/^\d+$/.test(value.trim()) && index >= 0 && index < totalFrames) commitSelectedFrame(index);
+            }}
+            onBlur={() => {
+              if (tickDraftRef.current !== null) commitTick();
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                if (!actionsBlocked) event.currentTarget.blur();
+              } else if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                setTickDraft(null);
+                event.currentTarget.blur();
+              }
+            }}
+          />
           <span className="replay-tick-of">
             <span className="replay-tick-sep">/</span>
             <span className="replay-tick-total">{tickAt(Math.max(0, totalFrames - 1))}</span>
           </span>
         </div>
-        {lateSummary && !isTrimming && (
+        {lateSummary && (
           <span
             className="replay-late"
             role="note"
@@ -1145,7 +995,7 @@ export const ReplayControls: React.FC<ReplayControlsProps> = ({
           <HoverHintButton
             type="button"
             className={`replay-more-toggle${moreOpen ? ' replay-more-toggle--open' : ''}`}
-            aria-label={isTrimming ? 'Clip options' : 'More replay actions'}
+            aria-label="More replay actions"
             hintPlacement="above"
             aria-expanded={moreOpen}
             onClick={() => {
@@ -1155,7 +1005,7 @@ export const ReplayControls: React.FC<ReplayControlsProps> = ({
             }}
             onMouseDown={blockNonLeftClick}
           >
-            {moreMenu ? moreOpen ? 'Back' : isTrimming ? 'Edit' : 'More' : <IconMore />}
+            {moreMenu ? moreOpen ? 'Back' : 'More' : <IconMore />}
           </HoverHintButton>
         )}
 
@@ -1163,141 +1013,67 @@ export const ReplayControls: React.FC<ReplayControlsProps> = ({
         {showActions && (
           <div className={`replay-actions${hasMore ? ' replay-actions--more' : ''}`}>
             <div className="replay-utilities">
-              {!(moreMenu && isTrimming) && (
+              {onDownloadVideo && (
                 <HoverHintButton
                   type="button"
-                  className={`replay-cursor-toggle${replayCursorVisible ? ' replay-cursor-toggle--active' : ''}${isTrimming ? ' replay-cursor-toggle--compact' : ''}`}
-                  aria-label="Replay cursor"
-                  hint={isTrimming ? 'Replay cursor' : null}
-                  hintPlacement="above"
-                  aria-pressed={replayCursorVisible}
-                  onClick={() => onReplayCursorVisibleChange(!replayCursorVisible)}
-                  onMouseDown={blockNonLeftClick}
-                >
-                  <IconCursor />
-                  {!isTrimming && <span className="replay-cursor-toggle__label">Cursor</span>}
-                  {moreMenu && !isTrimming && (
-                    <span className="replay-cursor-state">{replayCursorVisible ? 'On' : 'Off'}</span>
-                  )}
-                </HoverHintButton>
-              )}
-              {isTrimming && trim && (
-                <button type="button" className="replay-action" onClick={trim.onCancel} aria-label="Cancel clip">
-                  Cancel
-                </button>
-              )}
-              {range && exportAction && (
-                <button
-                  type="button"
-                  className="replay-action replay-action--export"
-                  onClick={() => exportAction.onExport(range)}
-                  onMouseDown={blockNonLeftClick}
-                  disabled={controlsBlocked}
-                  aria-label={exportAction.label}
-                >
-                  {ExportIcon && <ExportIcon />}
-                  {moreMenu ? (entry?.label ?? exportAction.label) : exportAction.label}
-                </button>
-              )}
-              {!isTrimming && trim && (
-                <button
-                  type="button"
-                  className="replay-action replay-action--clip"
-                  {...clipTipHandlers}
-                  onClick={() => {
-                    setTickDraft(null);
-                    trim.onStart();
-                  }}
-                  disabled={controlsBlocked}
-                >
-                  {entry && ExportIcon && <ExportIcon />}
-                  {entry?.label ?? 'Clip'}
-                </button>
-              )}
-              {!isTrimming && (
-                <button
-                  type="button"
-                  className="replay-action replay-action--exit"
-                  aria-label="Exit replay"
-                  disabled={replayPractice?.busy}
-                  onClick={onExitReplay}
-                  onMouseDown={blockNonLeftClick}
-                >
-                  Exit
-                </button>
-              )}
-            </div>
-            {!isTrimming && (
-              <>
-                <HoverHintRegion
-                  className="replay-takeover-wrap"
+                  className="replay-action replay-action--download"
+                  aria-label="Download replay video"
                   hint={
-                    takeOverUnavailableReason
-                      ? TAKE_OVER_UNAVAILABLE_TEXT[takeOverUnavailableReason]
-                      : (restartWarning ?? `Play from tick ${tickText}. Later ticks are replaced.`)
+                    videoExporting
+                      ? 'Stop recording and save the video'
+                      : moreMenu
+                        ? null
+                        : 'Download this replay as a video (MP4 where supported, otherwise WebM)'
                   }
                   hintPlacement="above"
+                  onClick={() => onDownloadVideo()}
+                  disabled={playbackError !== null || Boolean(replayPractice?.busy)}
+                  onMouseDown={blockNonLeftClick}
                 >
-                  <button
-                    type="button"
-                    className={`replay-action replay-action--takeover${takeOverUnavailableReason === 'mid-run-clip' ? ' replay-action--takeover-struck' : ''}`}
-                    onClick={() => {
-                      if (commitTick()) onTakeOver();
-                    }}
-                    disabled={takeOverUnavailableReason !== null || actionsBlocked}
-                    aria-label={
-                      takeOverUnavailableReason
-                        ? `Take over unavailable: ${TAKE_OVER_UNAVAILABLE_TEXT[takeOverUnavailableReason]}`
-                        : 'Take over'
-                    }
-                  >
-                    <span>Take over</span>
-                    <span
-                      className={`replay-action__description${restartWarning ? ' replay-action__description--warning' : ''}`}
-                    >
-                      {restartWarning
-                        ? `Clears restart tick ${replayPractice?.startTick}`
-                        : `Play from tick ${tickText}`}
-                    </span>
-                  </button>
-                </HoverHintRegion>
-                {replayPractice && (
-                  <HoverHintRegion
-                    className="replay-practice-wrap"
-                    hint={
-                      replayPractice.practiceUnavailableReason ??
-                      `Start from tick ${tickText} and make Ctrl+R restart here.`
-                    }
-                    hintPlacement="above"
-                  >
-                    <button
-                      type="button"
-                      className="replay-action replay-action--practice"
-                      onClick={() => {
-                        if (commitTick()) replayPractice.onStartPractice();
-                      }}
-                      disabled={actionsBlocked || replayPractice.practiceUnavailableReason !== null}
-                      aria-label="Practice"
-                    >
-                      <span>Practice</span>
-                      <span className="replay-action__description">Play + set restart</span>
-                    </button>
-                  </HoverHintRegion>
-                )}
-                {hasMore && takeOverUnavailableReason && takeOverUnavailableReason !== 'mid-run-clip' && (
-                  <p className="replay-more-note">{TAKE_OVER_UNAVAILABLE_TEXT[takeOverUnavailableReason]}</p>
-                )}
-                {hasMore &&
-                  replayPractice?.practiceUnavailableReason &&
-                  replayPractice.practiceUnavailableReason !==
-                    (takeOverUnavailableReason ? TAKE_OVER_UNAVAILABLE_TEXT[takeOverUnavailableReason] : null) && (
-                    <p className="replay-more-note">{replayPractice.practiceUnavailableReason}</p>
-                  )}
-                {/* A watch-only clip already says so above the transport. */}
-                {/* A finger has no hover for the warning's tooltip, so More spells it out. */}
-                {hasMore && lateSummary && <p className="replay-more-note">{lateSummary.sentence}</p>}
-              </>
+                  <IconDownload />
+                  {videoExporting ? 'Stop' : 'Download video'}
+                </HoverHintButton>
+              )}
+              <button
+                type="button"
+                className="replay-action replay-action--exit"
+                aria-label="Exit replay"
+                disabled={replayPractice?.busy || videoExporting}
+                onClick={onExitReplay}
+                onMouseDown={blockNonLeftClick}
+              >
+                Exit
+              </button>
+            </div>
+            {replayPractice && (
+              <HoverHintRegion
+                className="replay-practice-wrap"
+                hint={
+                  replayPractice.practiceUnavailableReason ??
+                  `Start from tick ${tickText} and make Ctrl+R restart here.`
+                }
+                hintPlacement="above"
+              >
+                <button
+                  type="button"
+                  className="replay-action replay-action--practice"
+                  onClick={() => {
+                    if (commitTick()) replayPractice.onStartPractice();
+                  }}
+                  disabled={actionsBlocked || replayPractice.practiceUnavailableReason !== null}
+                  aria-label="Practice"
+                >
+                  <span>Practice</span>
+                  <span className="replay-action__description">Play + set restart</span>
+                </button>
+              </HoverHintRegion>
             )}
+            {hasMore && !watchOnly && replayPractice?.practiceUnavailableReason && (
+              <p className="replay-more-note">{replayPractice.practiceUnavailableReason}</p>
+            )}
+            {/* A watch-only clip already says so above the transport. */}
+            {/* A finger has no hover for the warning's tooltip, so More spells it out. */}
+            {hasMore && lateSummary && <p className="replay-more-note">{lateSummary.sentence}</p>}
           </div>
         )}
       </div>

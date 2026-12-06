@@ -25,6 +25,8 @@ export interface InfoboxAppearanceProps {
   clientLayoutMode: ClientLayoutMode;
   pinTarget: InfoboxPinTarget;
   onPinTargetChange: (value: InfoboxPinTarget) => void;
+  showEncounterInfobox: boolean;
+  onShowEncounterInfoboxChange: (value: boolean) => void;
   textOutlineEnabled: boolean;
   onTextOutlineEnabledChange: (value: boolean) => void;
   textOutlineColor: string;
@@ -39,6 +41,8 @@ export function InfoboxAppearanceSettings({
   clientLayoutMode,
   pinTarget,
   onPinTargetChange,
+  showEncounterInfobox,
+  onShowEncounterInfoboxChange,
   textOutlineEnabled,
   onTextOutlineEnabledChange,
   textOutlineColor,
@@ -101,6 +105,23 @@ export function InfoboxAppearanceSettings({
               : reason}
           </p>
         ))}
+      </div>
+      <div
+        className="infobox-field"
+        data-search-id={settingsSearchId('Interface', 'Infobox appearance', 'Encounter indicator')}
+      >
+        <SettingRow
+          searchId={null}
+          isModified={showEncounterInfobox !== PERSISTED_SETTINGS_DEFAULTS.showEncounterInfobox}
+          onReset={() => onShowEncounterInfoboxChange(PERSISTED_SETTINGS_DEFAULTS.showEncounterInfobox)}
+          hint="The encounter's wave or phase tile (the Inferno's wave 69, for example) at the start of the infoboxes."
+        >
+          <OsrsCheckbox
+            checked={showEncounterInfobox}
+            label="Encounter indicator"
+            onChange={onShowEncounterInfoboxChange}
+          />
+        </SettingRow>
       </div>
       <div
         className="infobox-field"

@@ -34,6 +34,12 @@
   will-change: transform;
 }
 
+/* Interface clicks (a potion, a prayer) keep no marker in the replay: the recorded cursor is
+   enough, and the ring read as a stray dot over the panel. World clicks keep their X. */
+.replay-click-marker--ui {
+  display: none;
+}
+
 .replay-click-sprite,
 .replay-click-ui-ring,
 .replay-click-ui-core {

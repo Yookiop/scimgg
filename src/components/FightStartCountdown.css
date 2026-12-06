@@ -94,6 +94,12 @@
   animation: none;
 }
 
+/* The Inferno's one-number countdown: yellow, with GO keeping the same ink. */
+.fight-start-countdown--numeral-only .fight-start-countdown-numeral,
+.fight-start-countdown--numeral-only .fight-start-countdown-numeral.is-go {
+  color: var(--color-warning);
+}
+
 @keyframes fight-start-countdown-exit {
   from {
     opacity: 1;

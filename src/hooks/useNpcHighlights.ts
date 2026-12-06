@@ -40,7 +40,7 @@ function normalizeEntry(raw: Partial<NpcHighlightEntry>): NpcHighlightEntry | nu
   if (typeof raw.npcTypeId !== 'number') return null;
   if (typeof raw.npcName !== 'string') return null;
   if (typeof raw.mode !== 'string') return null;
-  const validModes: NpcHighlightMode[] = ['trueTile', 'swTile', 'clickbox'];
+  const validModes: NpcHighlightMode[] = ['trueTile', 'swTile', 'clickbox', 'hull'];
   if (!validModes.includes(raw.mode as NpcHighlightMode)) return null;
 
   return {

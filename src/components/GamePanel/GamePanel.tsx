@@ -41,6 +41,7 @@ import type { ObjTypeLoader } from '../../rs/config/objtype/ObjTypeLoader';
 import type { StructTypeLoader } from '../../rs/config/structtype/StructTypeLoader';
 import type { PlayerEquipment } from '../../rs/model/PlayerModelLoader';
 import { GAMEPANEL_KEYBINDS_CAMERA_ID, GAMEPANEL_KEYBINDS_PLUGINS_ID } from '../../settingsSearch/ids';
+import type { CustomMenuSwap } from '../../types/customMenuSwaps';
 import type { SupplyItem } from '../../types/encounterLoadout';
 import type { EquipmentStats } from '../../types/equipmentStats';
 import type { EquipmentPanelView, SettingsSubTab } from '../../types/gamePanelViews';
@@ -415,6 +416,8 @@ interface GamePanelProps {
   objTypeLoader?: ObjTypeLoader;
   enumTypeLoader?: EnumTypeLoader;
   structTypeLoader?: StructTypeLoader;
+  /** Custom Menu Swaps shift-click item rules, already parsed. */
+  shiftMenuSwaps?: readonly CustomMenuSwap[];
   panelPosition?: UIPosition;
   onPanelPositionChange?: (position: UIPosition) => void;
   viewportWidth?: number;
@@ -669,6 +672,7 @@ export const GamePanel: React.FC<GamePanelProps> = ({
   objTypeLoader,
   enumTypeLoader,
   structTypeLoader,
+  shiftMenuSwaps,
   panelPosition,
   onPanelPositionChange,
   viewportWidth,
@@ -1072,6 +1076,7 @@ export const GamePanel: React.FC<GamePanelProps> = ({
             onReplayCursorClick={onReplayCursorClick}
             onSwapSlots={onSwapInventorySlots}
             objTypeLoader={objTypeLoader}
+            shiftMenuSwaps={shiftMenuSwaps}
             inventoryTags={inventoryTags}
             showInventoryTags={showInventoryTags}
             antiDragEnabled={antiDragEnabled}

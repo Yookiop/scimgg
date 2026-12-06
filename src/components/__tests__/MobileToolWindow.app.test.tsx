@@ -104,7 +104,7 @@ describe('MobileToolWindow in the app', () => {
       expect(toggle.getAttribute('style')).toBe(dockBefore);
     }
   });
-  it('starts practice directly, then takes over later without moving its restart point', async () => {
+  it('starts practice directly and keeps its restart point while the replay is open', async () => {
     const { toolTab } = await mountMobile(12);
     const originalEngine = window.uiHarness?.getEngine();
     const bar = () => within(screen.getByRole('toolbar', { name: 'Replay controls' }));
@@ -124,48 +124,6 @@ describe('MobileToolWindow in the app', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Change' }));
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Replay tick' })).toHaveValue('8'));
     expect(screen.getByRole('img', { name: 'Restart: tick 8' })).toBeInTheDocument();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Replay tick' }), { target: { value: '10' } });
-    fireEvent.click(bar().getByRole('button', { name: 'More replay actions' }));
-    fireEvent.click(bar().getByRole('button', { name: 'Take over' }));
-    await waitFor(() => expect(document.querySelector('.replay-bar')).toBeNull());
-    // Taking over tick 10 forks at 9, after the point's anchor 7, so the point survives.
-    expect(window.uiHarness?.getState().currentTick).toBe(9);
-    expect(screen.getByRole('group', { name: 'Practice session' })).toHaveTextContent('Restart: 8');
-    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Replay tick' })).toHaveValue('8'));
-    expect(screen.queryByRole('form', { name: 'Practice start' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Clear restart point' })).toBeNull();
-    // Clear belongs to the live session, which leads Practice, not to the replay bar.
-    fireEvent.click(toolTab('practice'));
-    await waitFor(() => expect(document.querySelector('.replay-bar')).toBeNull());
-    fireEvent.click(screen.getByRole('button', { name: 'Clear restart point' }));
-    expect(screen.queryByRole('group', { name: 'Practice session' })).toBeNull();
-    expect(window.uiHarness?.getState().currentTick).toBe(9);
-  }, 30_000);
-
-  it('warns before an earlier takeover and clears the discarded point only on success', async () => {
-    const { toolTab } = await mountMobile(12);
-    const bar = () => within(screen.getByRole('toolbar', { name: 'Replay controls' }));
-    fireEvent.click(toolTab('replay'));
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Replay tick' })).toHaveValue('12'));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Replay tick' }), { target: { value: '8' } });
-    fireEvent.click(bar().getByRole('button', { name: 'More replay actions' }));
-    fireEvent.click(bar().getByRole('button', { name: 'Practice' }));
-    await waitFor(() => expect(document.querySelector('.replay-bar')).toBeNull());
-    expect(window.uiHarness?.getState().currentTick).toBe(7);
-    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
-    // Tick 8 has not run again on this branch yet, so Change shows its retained predecessor.
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Replay tick' })).toHaveValue('7'));
-    expect(screen.getByRole('img', { name: 'Restart: tick 8' })).toBeInTheDocument();
-    fireEvent.click(bar().getByRole('button', { name: 'More replay actions' }));
-    expect(screen.getByText('Clears restart tick 8')).toBeVisible();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Replay tick' }), { target: { value: '6' } });
-    expect(screen.getByText('Clears restart tick 8')).toBeVisible();
-    expect(screen.getByRole('img', { name: 'Restart: tick 8' })).toBeInTheDocument();
-    fireEvent.click(bar().getByRole('button', { name: 'Take over' }));
-    await waitFor(() => expect(document.querySelector('.replay-bar')).toBeNull());
-    expect(window.uiHarness?.getState().currentTick).toBe(5);
-    expect(screen.queryByRole('group', { name: 'Practice session' })).toBeNull();
   }, 30_000);
 
   it('keeps the player opening it for this page only, and loads closed again', async () => {
@@ -315,24 +273,23 @@ describe('MobileToolWindow around a desktop recording on a phone', () => {
     const { toolTab } = await mountPhoneWithDesktopRecording('menu');
     expect(toolTab('menu')).toHaveAttribute('aria-pressed', 'true');
     await playFromStart(toolTab);
-    // The first recorded tick has no predecessor to restore, so take over a later desktop tick.
+    // The first recorded tick has no predecessor to restore, so Practice is unavailable there.
     fireEvent.click(within(replayBar() as HTMLElement).getByRole('button', { name: 'More replay actions' }));
+    expect(within(replayBar() as HTMLElement).getByRole('button', { name: 'Practice' })).toBeDisabled();
     expect(
-      within(replayBar() as HTMLElement).getByRole('button', {
-        name: 'Take over unavailable: This is the first recorded tick. Restart the fight to play it.',
-      }),
-    ).toBeDisabled();
+      within(replayBar() as HTMLElement).getByText('This is the first recorded tick. Restart the fight to play it.'),
+    ).toBeVisible();
     const seek = document.querySelector('.replay-seek') as HTMLInputElement;
     fireEvent.change(seek, { target: { value: '3' } });
     fireEvent.pointerUp(seek);
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Replay tick' })).toHaveValue('3'));
     expect(desktopFrameShown()).toBe(true);
 
-    // Ended by the replay rather than by the window: ordinary takeover hands the fight back.
+    // Ended by the replay rather than by the window: practice hands the fight back.
     await waitFor(() =>
-      expect(within(replayBar() as HTMLElement).getByRole('button', { name: 'Take over' })).toBeEnabled(),
+      expect(within(replayBar() as HTMLElement).getByRole('button', { name: 'Practice' })).toBeEnabled(),
     );
-    fireEvent.click(within(replayBar() as HTMLElement).getByRole('button', { name: 'Take over' }));
+    fireEvent.click(within(replayBar() as HTMLElement).getByRole('button', { name: 'Practice' }));
     await waitFor(() => expect(replayBar()).toBeNull());
     expect(window.uiHarness?.getState().currentTick).toBe(2);
     await waitFor(() => expect(toolTab('practice')).toHaveAttribute('aria-pressed', 'true'));
@@ -376,12 +333,12 @@ describe('MobileToolWindow around a Mobile recording on a desktop', () => {
     expect(document.querySelectorAll('.replay-bar')).toHaveLength(1);
     expect(document.querySelector('.osm-tools .replay-bar')).toBe(replayBar());
 
-    // Taking over ends playback and returns the desktop frame, taking the tools with it.
+    // Practicing ends playback and returns the desktop frame, taking the tools with it.
     fireEvent.click(within(replayBar() as HTMLElement).getByRole('button', { name: 'More replay actions' }));
     await waitFor(() =>
-      expect(within(replayBar() as HTMLElement).getByRole('button', { name: 'Take over' })).toBeEnabled(),
+      expect(within(replayBar() as HTMLElement).getByRole('button', { name: 'Practice' })).toBeEnabled(),
     );
-    fireEvent.click(within(replayBar() as HTMLElement).getByRole('button', { name: 'Take over' }));
+    fireEvent.click(within(replayBar() as HTMLElement).getByRole('button', { name: 'Practice' }));
     await waitFor(() => expect(replayBar()).toBeNull());
     expect(document.querySelector('.osm-tools')).toBeNull();
 

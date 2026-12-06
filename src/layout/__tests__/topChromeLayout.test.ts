@@ -16,6 +16,7 @@ import {
   pluginsClearOfRow,
   pluginsPosition,
   type Rect,
+  XP_DROPS_ORB_GAP,
   xpDropsOrbSlot,
 } from '../topChromeLayout';
 
@@ -139,15 +140,20 @@ describe('the FPS readout', () => {
 describe("the XP drops' orb slot", () => {
   it('starts the block at the white strip bottom and clips at the red line inside it', () => {
     expect(xpDropsOrbSlot({ x: 516, y: 4, width: 249, height: 163 })).toEqual({
-      x: 516,
+      x: 508,
       startY: 102,
       fadeY: 37,
     });
     expect(xpDropsOrbSlot({ x: 100, y: 0, width: 200, height: 100 })).toEqual({
-      x: 100,
+      x: 92,
       startY: 60,
       fadeY: 20,
     });
+  });
+
+  it('leaves a gap between the drops and the orbs', () => {
+    const slot = xpDropsOrbSlot({ x: 100, y: 0, width: 200, height: 100 });
+    expect(slot.x).toBe(100 - XP_DROPS_ORB_GAP);
   });
 });
 

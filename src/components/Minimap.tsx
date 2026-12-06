@@ -978,6 +978,7 @@ export const Minimap = forwardRef<MinimapHandle, MinimapProps>(function Minimap(
                 }
               }}
               aria-label="Face north"
+              hint={null}
               hintPlacement="above"
               style={{
                 position: 'absolute',

@@ -105,13 +105,6 @@ export const MobileToolWindow: React.FC<MobileToolWindowProps> = (props) => {
   }, [replayMode, isReplaying, hasRecording]);
 
   const paneRefs = useRef<Partial<Record<ToolTab, HTMLDivElement | null>>>({});
-  const transportRef = useRef<HTMLDivElement | null>(null);
-  const trimming = Boolean(replay?.trim?.range);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when a clip starts or ends; `trimming` is the trigger, not an input.
-  useEffect(() => {
-    // More may have been scrolled down. A new clip starts at its timeline, not that offset.
-    if (transportRef.current) transportRef.current.scrollTop = 0;
-  }, [trimming]);
   const tabRefs = useRef<Partial<Record<ToolTab, HTMLButtonElement | null>>>({});
   const view = resolveToolWindowView(
     state,
@@ -191,7 +184,7 @@ export const MobileToolWindow: React.FC<MobileToolWindowProps> = (props) => {
   );
   const replayPane =
     isReplaying && replay ? (
-      <div ref={transportRef} className="osm-tools__transport" data-tutorial="replay-controls">
+      <div className="osm-tools__transport" data-tutorial="replay-controls">
         <ReplayControls
           compact
           moreMenu

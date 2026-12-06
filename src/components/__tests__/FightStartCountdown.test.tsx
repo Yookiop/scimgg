@@ -331,6 +331,39 @@ describe('FightStartCountdown', () => {
     expect(css).not.toContain('prefers-reduced-motion');
   });
 
+  it('renders one yellow numeral with no name or beat row when numeral-only', () => {
+    const start = performance.now();
+    const { container } = render(
+      <FightStartCountdown
+        tickCount={3}
+        tickMs={600}
+        startsAtMs={start}
+        endsAtMs={start + 1800}
+        releasedAtMs={null}
+        encounterName="The Inferno"
+        numeralOnly
+        onFinished={() => {}}
+      />,
+    );
+
+    expect(container.querySelector('.fight-start-countdown')).toHaveClass('fight-start-countdown--numeral-only');
+    expect(numeral()).toBe('3');
+    expect(container.querySelector('.fight-start-countdown-name')).toBeNull();
+    expect(container.querySelector('.fight-start-countdown-beats')).toBeNull();
+    expect(container.querySelector('.countdown-beats')).toBeNull();
+    expect(container.querySelector('[role="status"]')).not.toBeNull();
+
+    advance(600);
+    expect(numeral()).toBe('2');
+    advance(1200);
+    expect(numeral()).toBe('1');
+
+    const css = readFileSync('src/components/FightStartCountdown.css', 'utf8');
+    expect(css).toMatch(
+      /\.fight-start-countdown--numeral-only \.fight-start-countdown-numeral[^{]*\{[^}]*color: var\(--color-warning\)/,
+    );
+  });
+
   it('keeps row ink opaque and protects separator dots without changing the shared tutorial row', () => {
     const css = readFileSync('src/components/FightStartCountdown.css', 'utf8');
     const rule = (selector: string) => {

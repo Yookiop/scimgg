@@ -20,6 +20,8 @@ export interface FightStartCountdownProps {
   tickMs: number;
   /** Small restart label; entry uses the separate arrival title card. */
   encounterName?: string | null;
+  /** One focal countdown only: no encounter label and no beat row. */
+  numeralOnly?: boolean;
   /** Called once the exit has finished, after actual release. */
   onFinished: () => void;
 }
@@ -60,6 +62,7 @@ export function FightStartCountdown({
   tickCount,
   tickMs,
   encounterName,
+  numeralOnly = false,
   onFinished,
 }: FightStartCountdownProps) {
   const [nowMs, setNowMs] = useState(() => performance.now());
@@ -105,7 +108,7 @@ export function FightStartCountdown({
   const token = isGo ? 'GO' : String(tickCount - activeIndex);
 
   return (
-    <div className="fight-start-countdown">
+    <div className={`fight-start-countdown${numeralOnly ? ' fight-start-countdown--numeral-only' : ''}`}>
       <span className="fight-start-countdown-status" role="status">
         {isGo ? 'Fight started' : tickCount === 1 ? 'Fight starts in 1 tick' : `Fight starts in ${tickCount} ticks`}
       </span>
@@ -113,14 +116,16 @@ export function FightStartCountdown({
         className={`fight-start-countdown-content${isGo ? ' fight-start-countdown-content--exiting' : ''}`}
         aria-hidden="true"
       >
-        {encounterName && <div className="fight-start-countdown-name">{encounterName}</div>}
+        {!numeralOnly && encounterName && <div className="fight-start-countdown-name">{encounterName}</div>}
         {/* Keyed per beat so each number lands with its own entrance. */}
         <div key={token} className={`fight-start-countdown-numeral${token === 'GO' ? ' is-go' : ''}`}>
           {token}
         </div>
-        <div className="fight-start-countdown-beats">
-          <CountdownBeats from={tickCount} activeIndex={activeIndex} />
-        </div>
+        {!numeralOnly && (
+          <div className="fight-start-countdown-beats">
+            <CountdownBeats from={tickCount} activeIndex={activeIndex} />
+          </div>
+        )}
       </div>
     </div>
   );

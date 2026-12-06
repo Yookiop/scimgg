@@ -1233,6 +1233,7 @@ export const RenderViewport: React.FC<RenderViewportProps> = ({
       <canvas
         {...REPLAY_CLICK_OWNERSHIP_PROPS.world}
         ref={canvasRef}
+        data-replay-capture=""
         width={width}
         height={height}
         onMouseDown={handleMouseDown}

@@ -507,6 +507,8 @@ export interface PersistedSettings {
    */
   customMenuSwapsEnabled: boolean;
   customMenuSwaps: string;
+  /** Custom Menu Swaps plugin: one shift-click item rule per line, same syntax as the left-click rules. */
+  customMenuSwapsShift: string;
   instantInventoryEnabled: boolean;
   /**
    * Instant Prayer clears conflicting local highlights before server receipt.
@@ -592,6 +594,8 @@ export interface PersistedSettings {
   compactOrbsEnabled: boolean;
   compactOrbsLayout: CompactOrbsLayout;
   compactOrbsOrder: CompactOrbId[];
+  /** The encounter's wave/phase tile in the infobox strip. */
+  showEncounterInfobox: boolean;
   infoboxTextOutlineEnabled: boolean;
   infoboxTextOutlineColor: string;
   /**
@@ -866,6 +870,7 @@ export const PERSISTED_SETTINGS_DEFAULTS: PersistedSettings = {
   npcAttackTimerMetronomeEnabled: false,
   customMenuSwapsEnabled: false,
   customMenuSwaps: '',
+  customMenuSwapsShift: '',
   instantInventoryEnabled: false,
   instantPrayerEnabled: true,
   prayerEnabled: false,
@@ -893,6 +898,7 @@ export const PERSISTED_SETTINGS_DEFAULTS: PersistedSettings = {
   compactOrbsEnabled: false,
   compactOrbsLayout: DEFAULT_COMPACT_ORBS_LAYOUT,
   compactOrbsOrder: [...DEFAULT_COMPACT_ORBS_ORDER],
+  showEncounterInfobox: true,
   infoboxTextOutlineEnabled: true,
   infoboxTextOutlineColor: '#000000',
   touchLongPressMs: DEFAULT_TOUCH_PREFS.longPressMs,
@@ -1399,6 +1405,7 @@ const PersistedSettingsShape = {
   npcAttackTimerMetronomeEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.npcAttackTimerMetronomeEnabled),
   customMenuSwapsEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.customMenuSwapsEnabled),
   customMenuSwaps: z.string().catch(PERSISTED_SETTINGS_DEFAULTS.customMenuSwaps),
+  customMenuSwapsShift: z.string().catch(PERSISTED_SETTINGS_DEFAULTS.customMenuSwapsShift),
   instantInventoryEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.instantInventoryEnabled),
   instantPrayerEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.instantPrayerEnabled),
   prayerEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.prayerEnabled),
@@ -1434,6 +1441,7 @@ const PersistedSettingsShape = {
   compactOrbsEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.compactOrbsEnabled),
   compactOrbsLayout: z.unknown().transform(normalizeCompactOrbsLayout),
   compactOrbsOrder: z.unknown().transform(normalizeCompactOrbsOrder),
+  showEncounterInfobox: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.showEncounterInfobox),
   infoboxTextOutlineEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.infoboxTextOutlineEnabled),
   infoboxTextOutlineColor: z
     .string()

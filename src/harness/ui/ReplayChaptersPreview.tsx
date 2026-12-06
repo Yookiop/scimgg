@@ -57,7 +57,6 @@ export function ReplayChaptersPreview({
       replayFrameIndex={frameIndex + 6}
       totalFrames={data.totalFrames}
       isPlaying={false}
-      replayCursorVisible={false}
       onSeek={(frame) => setFrameIndex(frame - 6)}
       onPreviewSeek={(frame) => setFrameIndex(frame - 6)}
       onStepBack={() => setFrameIndex((frame) => Math.max(-6, frame - 1))}
@@ -66,8 +65,7 @@ export function ReplayChaptersPreview({
       onJumpToEnd={() => setFrameIndex(data.totalFrames - 7)}
       onPlayPause={() => {}}
       onExitReplay={() => {}}
-      onTakeOver={() => {}}
-      onReplayCursorVisibleChange={() => {}}
+      onDownloadVideo={() => {}}
     />
   );
   return createPortal(

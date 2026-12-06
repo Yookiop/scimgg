@@ -4,14 +4,16 @@
  *   - trueTile: Outline around the full NPC footprint at its server-side position
  *   - swTile:   Outline on just the NPC's southwest corner tile
  *   - clickbox: Semi-transparent overlay on the NPC's 3D model (per-face mesh)
+ *   - hull:     Outline around the clicked model's silhouette
  */
 
-export type NpcHighlightMode = 'trueTile' | 'swTile' | 'clickbox';
+export type NpcHighlightMode = 'trueTile' | 'swTile' | 'clickbox' | 'hull';
 
 export const NPC_HIGHLIGHT_MODES: { value: NpcHighlightMode; label: string }[] = [
   { value: 'trueTile', label: 'True Tile' },
   { value: 'swTile', label: 'SW Tile' },
   { value: 'clickbox', label: 'Clickbox' },
+  { value: 'hull', label: 'Hull' },
 ];
 
 export interface NpcHighlightEntry {

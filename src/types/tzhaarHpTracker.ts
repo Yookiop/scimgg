@@ -76,6 +76,7 @@ export const TZHAAR_HIGHLIGHT_STYLES: ReadonlyArray<{ readonly value: TzhaarHigh
     { value: 'trueTile', label: 'True Tile' },
     { value: 'swTile', label: 'SW Tile' },
     { value: 'clickbox', label: 'Clickbox' },
+    { value: 'hull', label: 'Hull' },
   ];
 
 /**

@@ -1,6 +1,5 @@
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { MechanicsConfig } from '../components/MechanicsSettings';
-import type { ReplayExportAction } from '../components/ReplayControls';
 import type { GameEvent } from '../core/events/types';
 import {
   DEFAULT_REPLAY_UI_STATE,
@@ -29,7 +28,6 @@ import {
   getReplayLateTicks,
   type ReplayChapterSet,
   type ReplayLateTick,
-  type ReplayTimelineFrame,
 } from '../core/replayTimeline';
 import type { EngineAction, EngineRunConfig, SimulationEngine } from '../core/SimulationEngine';
 import { encounterReplayChapters } from '../encounters/practiceChrome';
@@ -48,7 +46,15 @@ import { getLiveReplayMenuState, subscribeLiveReplayMenuState } from '../input/r
 import { isTouchPointer } from '../input/touchHold';
 import { interpolateReplayViewportState } from '../render/projections/replayViewportMapper';
 import type { ReplayCapture } from '../replay/format/capture';
-import type { ReplayClipRange } from '../replay/replayClip';
+import {
+  downloadVideoBlob,
+  getReplayVideoCanvas,
+  pickReplayVideoMimeType,
+  REPLAY_VIDEO_BITS_PER_SECOND,
+  REPLAY_VIDEO_FRAME_RATE,
+  replayVideoContainer,
+  replayVideoFileName,
+} from '../replay/replayVideo';
 import { diffResumableState } from '../replay/resumableState';
 import type { ObjTypeLoader } from '../rs/config/objtype/ObjTypeLoader';
 import type { ReplayPracticeControls } from '../types/replayPractice';
@@ -82,7 +88,7 @@ export type TakeOverUnavailableReason =
   | 'nonconsecutive-tick'
   | 'terminal-predecessor';
 export const TAKE_OVER_UNAVAILABLE_TEXT: Record<TakeOverUnavailableReason, string> = {
-  'mid-run-clip': 'Take over and Practice are unavailable for clips that start mid-fight.',
+  'mid-run-clip': 'Practice is unavailable for clips that start mid-fight.',
   'first-tick': 'This is the first recorded tick. Restart the fight to play it.',
   'intro-frame': 'The fight has not started yet',
   'fight-start': 'This is the first tick of the fight. Restart the fight to play it.',
@@ -192,11 +198,6 @@ export interface UseReplayParams {
   onPause?: () => void;
   onResume?: () => void;
   onPlaybackEnd?: () => void;
-  /**
-   * Exporting `range` of the recording from the clip editor (the whole range exports it whole), with
-   * how the bar names it. Only an app that can export supplies it; without one the editor only previews.
-   */
-  exportAction?: ReplayExportAction;
 }
 
 export interface UseReplayReturn {
@@ -225,8 +226,6 @@ export interface UseReplayReturn {
   replayPlayheadMs: number;
   /** External store the two per-frame replay consumers subscribe to (camera + cursor). */
   replayFrameStore: ReplayFrameStore;
-  /** Bounded clip-preview range while it owns playback; null when no preview is active. */
-  clipPreview: ReplayClipRange | null;
 
   startRun: (runConfig: EngineRunConfig, initialState: SimulationState, uiState?: ReplayUiState) => void;
   /**
@@ -260,20 +259,12 @@ export interface UseReplayReturn {
   recordViewportSample: (nowMs?: number, viewportState?: ReplayViewportState) => void;
   recordPresentationState: (state: ReplayPresentationState, nowMs?: number) => void;
   loadExternalReplay: (data: ReplayRecorderData) => void;
-  /** Play a bounded clip through the existing transport; `clipPreview` is the ownership signal. */
-  previewClip: (range: ReplayClipRange) => void;
-  /** Stop a bounded preview where it is, mirroring a manual pause. */
-  stopClipPreview: () => void;
-  beginTrim: (range?: ReplayClipRange) => void;
 
   controlProps: {
     capture: ReplayCapture;
     isReplaying: boolean;
     replayFrameIndex: number;
     totalFrames: number;
-    fullDurationMs: number;
-    /** The recording's frames, for each tick's real start; see `frameStartMs`. */
-    frameTimeline: readonly ReplayTimelineFrame[];
     frameTicks: readonly number[];
     /** Ticks that ran late while recording, for the replay bar's warning. Empty outside replay. */
     lateTicks: readonly ReplayLateTick[];
@@ -294,25 +285,16 @@ export interface UseReplayReturn {
     onPreviewSeek: (frameIndex: number) => void;
     onPlayPause: () => void;
     isPlaying: boolean;
+    /** Programmatic restore used by the terminal fixtures; the UI offers Practice only. */
     onTakeOver: () => Promise<void>;
-    /** Non-null disables Take Over and Practice: the selected tick cannot be played from. */
+    /** Non-null disables Practice: the selected tick cannot be played from. */
     takeOverUnavailableReason: TakeOverUnavailableReason | null;
-    /** Set when a Take Over attempt was refused; the replay is left untouched. */
+    /** Set when a restore attempt was refused; the replay is left untouched. */
     takeOverError: string | null;
     playbackError: string | null;
-    replayCursorVisible: boolean;
-    onReplayCursorVisibleChange: (visible: boolean) => void;
-    /** Non-null while a bounded clip preview owns playback; Escape serves it, not exit. */
-    clipPreview: ReplayClipRange | null;
-    onStopClipPreview: () => void;
-    trim: {
-      range: ReplayClipRange | null;
-      onStart: () => void;
-      onCancel: () => void;
-      onChange: (range: ReplayClipRange) => void;
-      onPreview: (range: ReplayClipRange) => void;
-    };
-    exportAction?: ReplayExportAction;
+    onDownloadVideo: () => void;
+    videoExporting: boolean;
+    videoExportError: string | null;
   };
 
   resetReplay: () => void;
@@ -321,7 +303,15 @@ export interface UseReplayReturn {
 }
 
 const NO_LATE_TICKS: readonly ReplayLateTick[] = [];
-const PRACTICE_CLIP_EDIT_REASON = 'Finish or cancel clip editing before using replay practice.';
+
+interface ActiveReplayVideoExport {
+  readonly recorder: MediaRecorder;
+  readonly stream: MediaStream;
+  readonly chunks: Blob[];
+  readonly mimeType: string;
+  /** False when the replay is left before the recording ends: the partial file is discarded. */
+  save: boolean;
+}
 
 export function useReplay({
   practiceHeld,
@@ -345,7 +335,6 @@ export function useReplay({
   onPause,
   onResume,
   onPlaybackEnd,
-  exportAction,
 }: UseReplayParams): UseReplayReturn {
   // Only the live tick loop moves replay time: idle, stepped and paused time never reaches it.
   const recorderRef = useRef(new ReplayRecorder({}, animationFrames.clock, { idleClock: 'held' }));
@@ -396,24 +385,14 @@ export function useReplay({
     setReplayPlayingState(playing);
   }, []);
   const [replayPlayheadMs, setReplayPlayheadMsState] = useState(0);
-  const [replayCursorVisible, setReplayCursorVisible] = useState(true);
-  const [clipPreview, setClipPreviewState] = useState<ReplayClipRange | null>(null);
-  const [trimRange, setTrimRangeState] = useState<ReplayClipRange | null>(null);
-  const trimRangeRef = useRef<ReplayClipRange | null>(null);
-  const setTrimRange = useCallback((range: ReplayClipRange | null) => {
-    trimRangeRef.current = range;
-    setTrimRangeState(range);
-  }, []);
-  /**
-   * Synchronous source of truth for the bounded preview, matching the replayPlayingRef
-   * pattern: stop/preview decisions read what an event handler just wrote, while the
-   * state drives renders and the play-loop effect.
-   */
-  const clipPreviewRef = useRef<ReplayClipRange | null>(null);
-  const setClipPreview = useCallback((range: ReplayClipRange | null) => {
-    clipPreviewRef.current = range;
-    setClipPreviewState(range);
-  }, []);
+  /** A replay download that is rewinding, then recording the game canvas. */
+  const [videoExportPhase, setVideoExportPhase] = useState<'idle' | 'preparing' | 'recording'>('idle');
+  const [videoExportError, setVideoExportError] = useState<string | null>(null);
+  const videoExportRef = useRef<ActiveReplayVideoExport | null>(null);
+  /** Held from the click through the rewind, so a second click cannot start a second recorder. */
+  const videoExportStartingRef = useRef(false);
+  /** Shared with the play loop, so the recording ends exactly when playback does. */
+  const finishVideoExportRef = useRef<(save: boolean) => void>(() => {});
   /**
    * Tied to the frame it describes. A bare string outlives its cause: playback moves to another
    * tick, or the viewer re-enters a different replay, and a stale refusal is still on screen.
@@ -470,14 +449,14 @@ export function useReplay({
       }
       setReplayPlaying(false);
       setReplayPlayheadMsState(replayPlayheadMsRef.current);
-      setClipPreview(null);
+      finishVideoExportRef.current(false);
       setPlaybackError('Replay playback stopped because this recording could not be rendered.');
       onPauseRef.current?.();
     };
     const unsubscribe = store.subscribe(handleFailure);
     handleFailure();
     return unsubscribe;
-  }, [setReplayPlaying, setClipPreview]);
+  }, [setReplayPlaying]);
 
   const recordedRunConfig = recorderRef.current.getRunConfig();
   // Index into the presentation track, advanced from the RAF loop below.
@@ -547,7 +526,6 @@ export function useReplay({
   const startRun = useCallback(
     (runConfig: EngineRunConfig, initialState: SimulationState, uiState?: ReplayUiState) => {
       clearPractice();
-      setTrimRange(null);
       const initialUiState = uiState ?? getReplayUiStateRef.current();
       const initialViewportState = getReplayViewportStateRef.current?.();
       const dpsProjection = getReplayDpsProjectionRef.current?.();
@@ -568,7 +546,7 @@ export function useReplay({
       setCursorTrackVersion((version) => version + 1);
       setReplayPlayheadMs(0);
     },
-    [setReplayPlayheadMs, speedMultiplier, recordLivePresentationBaseline, clearPractice, setTrimRange],
+    [setReplayPlayheadMs, speedMultiplier, recordLivePresentationBaseline, clearPractice],
   );
 
   const finalizeFreshStart = useCallback(
@@ -806,14 +784,8 @@ export function useReplay({
 
     let basePlayheadMs = replayPlayheadMsRef.current;
     let basePerfMs = performance.now();
-    // A clip preview ends exactly on its inclusive end frame's boundary; the full
-    // replay keeps the duration-derived end, which cursor/viewport tracks can push
-    // past the last frame.
-    const maxPlayheadMs =
-      clipPreview !== null &&
-      (clipPreview.startFrame > 0 || clipPreview.endFrame < recorderRef.current.getFrameCount() - 1)
-        ? frameStartMs(recorderRef.current.getDisplayFrames(), clipPreview.endFrame)
-        : recordingDurationMs(recorderRef.current);
+    // The duration-derived end, which cursor/viewport tracks can push past the last frame.
+    const maxPlayheadMs = recordingDurationMs(recorderRef.current);
     let animationFrameId: number | undefined;
     let cancelled = false;
 
@@ -821,6 +793,7 @@ export function useReplay({
       if (!playLoopActiveRef.current) return;
       setReplayPlaying(false);
       setReplayPlayheadMsState(replayPlayheadMsRef.current);
+      finishVideoExportRef.current(true);
       if (replayModeRef.current) onPauseRef.current?.();
     };
     const handleVisibilityChange = () => {
@@ -872,15 +845,8 @@ export function useReplay({
         // Sync the React playhead state to the final value as playback stops.
         setReplayPlayheadMsState(nextPlayheadMs);
         setReplayPlaying(false);
-        if (clipPreview !== null) {
-          // A bounded end is a pause back into the clip editor, not the recording's
-          // natural completion: release the preview so the
-          // dialog reopens on the exact end frame.
-          setClipPreview(null);
-          onPauseRef.current?.();
-        } else {
-          onPlaybackEndRef.current?.();
-        }
+        finishVideoExportRef.current(true);
+        onPlaybackEndRef.current?.();
         return;
       }
       animationFrameId = requestAnimationFrame(tick);
@@ -909,12 +875,10 @@ export function useReplay({
     replayMode,
     replayPlaying,
     playbackHeld,
-    clipPreview,
     commitReplayFrame,
     clearReplayRestoreErrors,
     speedMultiplier,
     setReplayPlaying,
-    setClipPreview,
   ]);
 
   const handleEnterReplay = useCallback(() => {
@@ -944,18 +908,17 @@ export function useReplay({
     recordingGenerationRef.current += 1;
     setPracticeMessage(null);
     setPracticeError(null);
-    setTrimRange(null);
     setReplayPlaying(false);
     setReplayMode(false);
     replayModeRef.current = false;
-    setClipPreview(null);
+    finishVideoExportRef.current(false);
     replayFrameStoreRef.current.setHistory(undefined);
     onExitReplay?.();
     if (externalReplayLoadedRef.current) {
       startRun(engineRef.current.getRunConfig(), engineRef.current.getState());
     }
     recorderRef.current.recordMenuState(speedMultiplier, performance.now(), getLiveReplayMenuState());
-  }, [onExitReplay, setReplayPlaying, setClipPreview, speedMultiplier, startRun, engineRef, setTrimRange]);
+  }, [onExitReplay, setReplayPlaying, speedMultiplier, startRun, engineRef]);
 
   // Single chokepoint for every scrub control (step/jump/seek). It always runs
   // the onSeek reset path, so the event trackers are reset on
@@ -973,7 +936,6 @@ export function useReplay({
       replayFrameIndexRef.current = clamped;
       committedReplayFrameIndexRef.current = clamped;
       clearReplayRestoreErrors();
-      setClipPreview(null);
       commitReplayFrame(frameStartMs(recorderRef.current.getDisplayFrames(), clamped));
       replayFrameStoreRef.current.setPreview(undefined);
       onSeek?.(clamped);
@@ -989,7 +951,7 @@ export function useReplay({
         setReplayPlayheadMsState(frameStartMs(recorderRef.current.getDisplayFrames(), clamped));
       });
     },
-    [onSeek, commitReplayFrame, setReplayPlaying, setClipPreview, clearReplayRestoreErrors],
+    [onSeek, commitReplayFrame, setReplayPlaying, clearReplayRestoreErrors],
   );
 
   /**
@@ -1059,6 +1021,7 @@ export function useReplay({
       // Pausing stops playback.
       onPause?.();
       playLoopActiveRef.current = false;
+      finishVideoExportRef.current(true);
       // The play loop advanced the playhead/camera via the store + ref only (no
       // per-frame setState). Pausing is discrete, so sync the React playhead state
       // from the ref now to preserve the exact sub-tick position on the next render.
@@ -1077,72 +1040,148 @@ export function useReplay({
   ]);
 
   /**
-   * Play a bounded clip through the existing transport: parks on the clip's first tick
-   * through the normal seek path (render progress and event trackers reset exactly
-   * as a manual scrub), then plays to the inclusive end frame and pauses there.
-   * The trim selection survives completion; only its playback bound is released.
+   * Ends the video recording. `save` writes the captured part; leaving the replay discards it.
+   * Idempotent: the recorder is detached before it is stopped, so every pause path can call this.
    */
-  const previewClip = useCallback(
-    (range: ReplayClipRange) => {
-      if (practiceBusyRef.current) return;
-      if (!replayModeRef.current) return;
-      if (replayFrameStoreRef.current.getRenderFailure()) return;
-      const lastFrame = recorderRef.current.getFrameCount() - 1;
-      const startFrame = Math.min(Math.max(0, Math.round(range.startFrame)), lastFrame);
-      const endFrame = Math.min(Math.max(0, Math.round(range.endFrame)), lastFrame);
-      const bounded: ReplayClipRange = {
-        startFrame: Math.min(startFrame, endFrame),
-        endFrame: Math.max(startFrame, endFrame),
-      };
-      seekTo(bounded.startFrame);
-      if (replayFrameStoreRef.current.getRenderFailure()) return;
-      setClipPreview(bounded);
-      if (!playbackHeld) onResume?.();
-      setReplayPlaying(true);
-    },
-    [onResume, playbackHeld, seekTo, setClipPreview, setReplayPlaying],
-  );
-
-  const stopClipPreview = useCallback(() => {
-    if (clipPreviewRef.current === null) return;
-    setClipPreview(null);
-    if (replayPlayingRef.current) {
-      // Mirror the manual-pause branch: kill the scheduled loop synchronously and sync
-      // the React playhead from the ref so the exact sub-tick position survives.
-      playLoopActiveRef.current = false;
-      setReplayPlaying(false);
-      setReplayPlayheadMsState(replayPlayheadMsRef.current);
-      onPause?.();
+  const finishVideoExport = useCallback((save: boolean) => {
+    const active = videoExportRef.current;
+    videoExportStartingRef.current = false;
+    if (!active) return;
+    videoExportRef.current = null;
+    active.save = save;
+    setVideoExportPhase('idle');
+    if (active.recorder.state !== 'inactive') {
+      active.recorder.stop();
+    } else {
+      active.stream.getTracks().forEach((track) => {
+        track.stop();
+      });
     }
-  }, [onPause, setClipPreview, setReplayPlaying]);
-
-  const handleReplayCursorVisibleChange = useCallback((visible: boolean) => {
-    setReplayCursorVisible(visible);
   }, []);
+  finishVideoExportRef.current = finishVideoExport;
 
-  const beginTrim = useCallback(
-    (range?: ReplayClipRange) => {
-      if (practiceBusyRef.current) return;
-      if (!replayModeRef.current || replayFrameStoreRef.current.getRenderFailure()) return;
-      const selected = range ?? { startFrame: 0, endFrame: recorderRef.current.getFrameCount() - 1 };
-      setTrimRange(selected);
-      seekTo(range?.startFrame ?? replayFrameIndexRef.current);
-    },
-    [seekTo, setTrimRange],
-  );
+  // A replay left while the recording runs, or the app unmounting, must not hold the canvas
+  // stream open; the partial file is dropped rather than presented as a finished replay.
+  useEffect(() => () => finishVideoExportRef.current(false), []);
+  // Losing focus (or a covering dialog) holds playback; a held recording would only capture a
+  // frozen frame, so end it here and let the user start a clean one.
+  useEffect(() => {
+    if (playbackHeld && videoExportPhase === 'recording') finishVideoExportRef.current(true);
+  }, [playbackHeld, videoExportPhase]);
 
-  const handleTrimRangeChange = useCallback(
-    (range: ReplayClipRange) => {
-      if (practiceBusyRef.current) return;
-      setTrimRange(range);
-    },
-    [setTrimRange],
-  );
+  /**
+   * Downloads the replay as a video. It rewinds to the first tick, records the game canvas while
+   * the normal transport plays the whole recording, and saves the file when playback ends.
+   * MediaRecorder writes MP4 in current Chromium, Edge and Safari, and WebM in Firefox; the file
+   * extension follows the container the browser actually recorded.
+   */
+  const startVideoExport = useCallback(() => {
+    // A second press stops the recording and keeps what has been captured so far.
+    if (videoExportStartingRef.current || videoExportRef.current !== null) {
+      videoExportStartingRef.current = false;
+      finishVideoExportRef.current(true);
+      setVideoExportPhase('idle');
+      return;
+    }
+    if (!replayModeRef.current) return;
+    if (replayFrameStoreRef.current.getRenderFailure()) {
+      setVideoExportError('This recording cannot be rendered, so it cannot be downloaded.');
+      return;
+    }
+    if (playbackHeld) {
+      setVideoExportError('Close the dialog or restore the 3D view before downloading.');
+      return;
+    }
+    const canvas = getReplayVideoCanvas();
+    if (!canvas || canvas.width < 2 || canvas.height < 2) {
+      setVideoExportError('The game view is not ready yet.');
+      return;
+    }
+    const mimeType = pickReplayVideoMimeType();
+    if (mimeType === null) {
+      setVideoExportError('This browser cannot record video.');
+      return;
+    }
 
-  const cancelTrim = useCallback(() => {
-    stopClipPreview();
-    setTrimRange(null);
-  }, [stopClipPreview, setTrimRange]);
+    videoExportStartingRef.current = true;
+    setVideoExportError(null);
+    setVideoExportPhase('preparing');
+    playLoopActiveRef.current = false;
+    setReplayPlaying(false);
+    // Park on the first tick so the video opens there instead of mid-fight.
+    seekTo(0);
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        // Cancelled between the click and this frame: nothing was recorded.
+        if (!videoExportStartingRef.current) return;
+        if (!replayModeRef.current || replayFrameStoreRef.current.getRenderFailure()) {
+          videoExportStartingRef.current = false;
+          setVideoExportPhase('idle');
+          if (replayModeRef.current) setVideoExportError('This recording cannot be rendered right now.');
+          return;
+        }
+        let stream: MediaStream;
+        let recorder: MediaRecorder;
+        try {
+          stream = canvas.captureStream(REPLAY_VIDEO_FRAME_RATE);
+          recorder = new MediaRecorder(stream, {
+            mimeType,
+            videoBitsPerSecond: REPLAY_VIDEO_BITS_PER_SECOND,
+          });
+        } catch {
+          videoExportStartingRef.current = false;
+          setVideoExportPhase('idle');
+          setVideoExportError('The browser could not start recording the game view.');
+          return;
+        }
+        const active: ActiveReplayVideoExport = { recorder, stream, chunks: [], mimeType, save: true };
+        videoExportRef.current = active;
+        recorder.addEventListener('dataavailable', (event) => {
+          if (event.data.size > 0) active.chunks.push(event.data);
+        });
+        recorder.addEventListener('stop', () => {
+          stream.getTracks().forEach((track) => {
+            track.stop();
+          });
+          if (active.save && active.chunks.length > 0) {
+            const container = replayVideoContainer(active.mimeType);
+            downloadVideoBlob(
+              new Blob(active.chunks, { type: active.mimeType }),
+              replayVideoFileName(new Date(), container),
+            );
+          }
+        });
+        recorder.addEventListener('error', () => {
+          active.save = false;
+          videoExportRef.current = null;
+          videoExportStartingRef.current = false;
+          stream.getTracks().forEach((track) => {
+            track.stop();
+          });
+          setVideoExportPhase('idle');
+          setVideoExportError('The video recording stopped unexpectedly.');
+        });
+        try {
+          recorder.start(1000);
+        } catch {
+          videoExportRef.current = null;
+          videoExportStartingRef.current = false;
+          stream.getTracks().forEach((track) => {
+            track.stop();
+          });
+          setVideoExportPhase('idle');
+          setVideoExportError('The browser refused to start recording the game view.');
+          return;
+        }
+        setVideoExportPhase('recording');
+        // The rewind above parked on frame 0; play the recording through from there.
+        onResumeRef.current?.();
+        replayFrameStoreRef.current.resetRenderProgress();
+        setReplayPlaying(true);
+      });
+    });
+  }, [playbackHeld, seekTo, setReplayPlaying]);
 
   const restoreFrame = useCallback(
     (boundary: RestoreBoundary, establishStart: boolean): boolean => {
@@ -1150,7 +1189,7 @@ export function useReplay({
       const recorder = recorderRef.current;
       const runConfig = recorder.getRunConfig();
       if (!runConfig) return false;
-      // A clip that starts mid-fight has no original prefix to reconstruct, so Take Over is
+      // A clip that starts mid-fight has no original prefix to reconstruct, so Practice is
       // refused for the whole recording rather than only the frame the viewer parked on.
       if (recorder.isMidRunClip()) return false;
 
@@ -1183,7 +1222,7 @@ export function useReplay({
 
       // Captured before any viewer policy is applied, and this exact object is what gets published.
       // Publishing a post-policy read instead hands the app a state that differs from the one just
-      // validated, which is the whole guarantee takeover is making.
+      // validated, which is the whole guarantee a restore is making.
       const reconstructed = newEngine.getState();
       const diffs = diffResumableState(targetFrame.state, reconstructed);
       if (diffs.length > 0) {
@@ -1234,7 +1273,6 @@ export function useReplay({
       setTakeOverError(null);
       setReplayMode(false);
       replayModeRef.current = false;
-      setClipPreview(null);
       replayFrameStoreRef.current.setHistory(undefined);
       setReplayPlaying(false);
       // The frame records the target its tick was given, even one that tick discarded.
@@ -1243,12 +1281,11 @@ export function useReplay({
       recordLivePresentationBaseline(forkTimeMs);
       return true;
     },
-    [engineRef, objTypeLoader, onTakeOver, setReplayPlaying, recordLivePresentationBaseline, setClipPreview],
+    [engineRef, objTypeLoader, onTakeOver, setReplayPlaying, recordLivePresentationBaseline],
   );
 
   const recordingUnavailableReason = useCallback((): string | null => {
     const recorder = recorderRef.current;
-    if (trimRangeRef.current !== null) return PRACTICE_CLIP_EDIT_REASON;
     if (practiceHeld?.current || engineRef.current.isTutorialPaused())
       return 'Replay practice is unavailable during tutorials.';
     if (practicePolicyRef.current) return practicePolicyRef.current;
@@ -1360,15 +1397,9 @@ export function useReplay({
     busy: practiceBusy,
     message: practiceMessage,
     error: practiceError,
-    retryUnavailableReason:
-      (trimRangeRef.current !== null ? PRACTICE_CLIP_EDIT_REASON : practicePolicyRef.current) ??
-      (practiceStart === null ? null : recordingUnavailableReason()),
+    retryUnavailableReason: practicePolicyRef.current ?? (practiceStart === null ? null : recordingUnavailableReason()),
     practiceUnavailableReason: getPracticeUnavailableReason(),
     onRetry: () => {
-      if (trimRangeRef.current !== null) {
-        setPracticeMessage(PRACTICE_CLIP_EDIT_REASON);
-        return;
-      }
       if (
         practiceBusyRef.current ||
         practicePolicyRef.current ||
@@ -1418,7 +1449,7 @@ export function useReplay({
 
   const resetReplay = useCallback(() => {
     clearPractice();
-    setTrimRange(null);
+    finishVideoExportRef.current(false);
     if (externalReplayLoadedRef.current) {
       recorderRef.current.clear();
       externalReplayLoadedRef.current = false;
@@ -1426,22 +1457,20 @@ export function useReplay({
     setReplayPlaying(false);
     setReplayMode(false);
     replayModeRef.current = false;
-    setClipPreview(null);
     replayFrameStoreRef.current.setHistory(undefined);
     setTakeOverError(null);
     replayFrameIndexRef.current = 0;
     committedReplayFrameIndexRef.current = 0;
     setReplayFrameIndex(0);
     setReplayPlayheadMs(0);
-  }, [setReplayPlayheadMs, setReplayPlaying, setClipPreview, clearPractice, setTrimRange]);
+  }, [setReplayPlayheadMs, setReplayPlaying, clearPractice]);
   const exportReplayData = useCallback(() => recorderRef.current.exportData(), []);
 
   const loadExternalReplay = useCallback(
     (data: ReplayRecorderData) => {
       clearPractice();
-      setTrimRange(null);
+      finishVideoExportRef.current(false);
       setReplayPlaying(false);
-      setClipPreview(null);
       recorderRef.current.load(data);
       externalReplayLoadedRef.current = true;
       onEnterReplay?.();
@@ -1459,7 +1488,7 @@ export function useReplay({
       );
       setReplayPlayheadMs(0);
     },
-    [onEnterReplay, setReplayPlayheadMs, setReplayPlaying, setClipPreview, clearPractice, setTrimRange],
+    [onEnterReplay, setReplayPlayheadMs, setReplayPlaying, clearPractice],
   );
 
   // getFrame() rebuilds the frame's damage log (an O(damage entries) slice), so
@@ -1475,8 +1504,8 @@ export function useReplay({
 
   /**
    * Why the tick on screen cannot be played from, or null when it can. Recording-wide reasons
-   * come first; the rest is the shared boundary resolver, so Take over, Practice and their
-   * availability always agree on the anchor.
+   * come first; the rest is the shared boundary resolver, so Practice and its availability
+   * always agree on the anchor.
    */
   const takeOverUnavailableReason = useMemo((): TakeOverUnavailableReason | null => {
     // Mid-run clips cannot reconstruct the original prefix; this outranks any per-frame
@@ -1538,12 +1567,6 @@ export function useReplay({
   );
   const hasRecording = recorderRef.current.hasRecording();
   const frameTimeline = recorderRef.current.getDisplayFrames();
-  // Walks every track of a whole recording, so only the replay bar's recording is measured, once.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the recorder grows its frame array in place, so the count marks a change.
-  const fullDurationMs = useMemo(
-    () => (replayMode ? recordingDurationMs(recorderRef.current) : 0),
-    [replayMode, frameTimeline, totalFrames],
-  );
   // biome-ignore lint/correctness/useExhaustiveDependencies: the recorder grows its frame array in place, so the count marks a change.
   const lateTicks = useMemo(
     () => (replayMode ? getReplayLateTicks(frameTimeline) : NO_LATE_TICKS),
@@ -1563,8 +1586,6 @@ export function useReplay({
       isReplaying: replayMode,
       replayFrameIndex,
       totalFrames,
-      fullDurationMs,
-      frameTimeline,
       frameTicks,
       lateTicks,
       chapters,
@@ -1583,26 +1604,15 @@ export function useReplay({
       takeOverUnavailableReason,
       takeOverError: displayedTakeOverError,
       playbackError,
-      replayCursorVisible,
-      onReplayCursorVisibleChange: handleReplayCursorVisibleChange,
-      clipPreview,
-      onStopClipPreview: stopClipPreview,
-      trim: {
-        range: trimRange,
-        onStart: beginTrim,
-        onCancel: cancelTrim,
-        onChange: handleTrimRangeChange,
-        onPreview: previewClip,
-      },
-      exportAction,
+      onDownloadVideo: startVideoExport,
+      videoExporting: videoExportPhase !== 'idle',
+      videoExportError,
     }),
     [
       replayMode,
       capture,
       replayFrameIndex,
       totalFrames,
-      fullDurationMs,
-      frameTimeline,
       frameTicks,
       lateTicks,
       chapters,
@@ -1621,16 +1631,9 @@ export function useReplay({
       takeOverUnavailableReason,
       displayedTakeOverError,
       playbackError,
-      replayCursorVisible,
-      handleReplayCursorVisibleChange,
-      clipPreview,
-      stopClipPreview,
-      trimRange,
-      beginTrim,
-      cancelTrim,
-      handleTrimRangeChange,
-      previewClip,
-      exportAction,
+      startVideoExport,
+      videoExportPhase,
+      videoExportError,
     ],
   );
 
@@ -1659,7 +1662,6 @@ export function useReplay({
     modifierTrack,
     replayPlayheadMs,
     replayFrameStore: replayFrameStoreRef.current,
-    clipPreview,
 
     startRun,
     finalizeFreshStart,
@@ -1672,9 +1674,6 @@ export function useReplay({
     recordViewportSample,
     recordPresentationState,
     loadExternalReplay,
-    previewClip,
-    stopClipPreview,
-    beginTrim,
 
     controlProps,
 

@@ -341,6 +341,8 @@ interface PluginsPanelProps {
   onCustomMenuSwapsToggle: () => void;
   customMenuSwaps: string;
   onCustomMenuSwapsChange: (rules: string) => void;
+  customMenuSwapsShift: string;
+  onCustomMenuSwapsShiftChange: (rules: string) => void;
   instantInventoryEnabled: boolean;
   onInstantInventoryToggle: () => void;
   instantPrayerEnabled: boolean;
@@ -1028,6 +1030,8 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
   onCustomMenuSwapsToggle,
   customMenuSwaps,
   onCustomMenuSwapsChange,
+  customMenuSwapsShift,
+  onCustomMenuSwapsShiftChange,
   instantInventoryEnabled,
   onInstantInventoryToggle,
   instantPrayerEnabled,
@@ -1939,7 +1943,7 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
               {/* No SettingRow: its reset would sit one stray click away from wiping every rule the
               user typed, with no undo, and its modified bar would run the full height of the box. */}
               <div className="menu-swaps-field" data-search-id={pluginSearchId('customMenuSwaps', 'Rules')}>
-                <span className="menu-swaps-field-label">Rules</span>
+                <span className="menu-swaps-field-label">Left-click rules</span>
                 <textarea
                   className="menu-swaps-input"
                   rows={4}
@@ -1958,6 +1962,30 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
                     </span>
                   </p>
                   <p className="menu-swaps-format-line">* matches any name. Later lines win.</p>
+                </div>
+              </div>
+              <div className="menu-swaps-field" data-search-id={pluginSearchId('customMenuSwaps', 'Shift-click rules')}>
+                <span className="menu-swaps-field-label">Shift-click item rules</span>
+                <textarea
+                  className="menu-swaps-input"
+                  rows={4}
+                  spellCheck={false}
+                  aria-label="Shift-click swaps"
+                  aria-describedby="custom-menu-swaps-shift-format"
+                  value={customMenuSwapsShift}
+                  placeholder="Enter one rule per line"
+                  onChange={(e) => onCustomMenuSwapsShiftChange(e.target.value)}
+                />
+                <div id="custom-menu-swaps-shift-format" className="menu-swaps-format">
+                  <p className="menu-swaps-format-line">
+                    <span className="menu-swaps-format-literal">option,target</span>
+                    <span>
+                      e.g. <span className="menu-swaps-format-literal">use,*potion*</span>
+                    </span>
+                  </p>
+                  <p className="menu-swaps-format-line">
+                    Drop stays the default. Use, Drop and Cancel work on inventory items; later lines win.
+                  </p>
                 </div>
               </div>
             </PluginRow>

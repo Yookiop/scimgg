@@ -677,6 +677,7 @@ function buildNpcHighlightEntry(
     { mode: 'trueTile', label: 'True Tile' },
     { mode: 'swTile', label: 'SW Tile' },
     { mode: 'clickbox', label: 'Clickbox' },
+    { mode: 'hull', label: 'Hull' },
   ];
 
   return {

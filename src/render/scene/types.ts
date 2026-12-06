@@ -146,6 +146,8 @@ export interface NpcHitTestData {
 
 export interface CoreSceneBuilder {
   build(ctx: RenderContext, projection: Projection2D, viewport: Viewport): RenderQueue;
+  /** Drawn NPC models keyed by type, for the interface's hull outline overlay. */
+  getAllNpcHullData?(): Array<{ actorId: string; npcTypeId: number; hitTestData: NpcHitTestData }>;
   /** A call while a load is in flight resolves when that load does, never early. */
   loadTerrain(
     mapLoader: MapLoader,

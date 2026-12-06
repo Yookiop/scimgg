@@ -108,6 +108,33 @@ describe('scene-owned arrival and countdown group', () => {
     expect(group?.lastElementChild).toHaveClass('fight-start-countdown');
   });
 
+  it('keeps only the countdown, centered, for the Inferno', () => {
+    const { container } = render(
+      createElement(EncounterTitleCard, {
+        encounterName: 'The Inferno',
+        countdownActive: true,
+        layoutName: 'The Inferno',
+        countdownOnly: true,
+        countdown: countdown(1),
+      }),
+    );
+
+    expect(container.querySelector('.encounter-title-card')).toBeNull();
+    expect(container.querySelector('.encounter-title-card-vignette')).not.toBeNull();
+    expect(container.querySelector('.encounter-title-card-overlay')).toHaveClass(
+      'encounter-title-card-overlay--countdown-only',
+    );
+    expect(container.querySelector('.fight-start-countdown')).toHaveClass('fight-start-countdown--numeral-only');
+    expect(container.querySelector('.fight-start-countdown-numeral')?.textContent).toBe('1');
+    expect(container.querySelector('.fight-start-countdown-name')).toBeNull();
+    expect(container.querySelector('.countdown-beats')).toBeNull();
+
+    const css = readFileSync('src/components/EncounterTitleCard.css', 'utf8');
+    const rule = css.slice(css.indexOf('.encounter-title-card-overlay.encounter-title-card-overlay--countdown-only {'));
+    expect(rule.slice(0, rule.indexOf('}'))).toContain('align-items: center');
+    expect(rule.slice(0, rule.indexOf('}'))).toContain('padding-top: 0');
+  });
+
   it('does not replay or remount arrival when the countdown key changes, and clears it on actual exit', () => {
     const { container, rerender } = render(arrival('Yama - Phase 3', countdown(1), true));
     const title = container.querySelector('.encounter-title-card');

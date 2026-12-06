@@ -222,7 +222,7 @@ const STEPS: SpotlightStep[] = [
   ),
   pluginStep(
     'Custom Menu Swaps',
-    'Changes the default option, the one a left click or tap takes. Write one rule per line as <b>option,target</b>, with <b>*</b> as a wildcard: <b>attack,*</b> makes Attack the default, <b>walk here,,attack,*</b> makes it walk instead. Later lines win.',
+    'Changes the default option, the one a left click or tap takes. Write one rule per line as <b>option,target</b>, with <b>*</b> as a wildcard: <b>attack,*</b> makes Attack the default, <b>walk here,,attack,*</b> makes it walk instead. The shift-click rules use the same syntax for inventory items: <b>use,*potion*</b> makes shift + left-click use a potion, and <b>cancel,*potion*</b> makes it do nothing. Later lines win.',
     'customMenuSwaps',
   ),
   {
@@ -281,7 +281,7 @@ const STEPS: SpotlightStep[] = [
   {
     ...pluginStep(
       'NPC Highlights',
-      '<kbd class="kbd">Shift + Right-click</kbd> an NPC to highlight it, including <b>true tile</b> highlighting for bosses.',
+      '<kbd class="kbd">Shift + Right-click</kbd> an NPC to highlight it, including <b>true tile</b> highlighting for bosses. Its tag style can also outline the model (<b>hull</b>) or shade its click area (<b>clickbox</b>).',
       'npcHighlights',
     ),
     desktopOnly: true,

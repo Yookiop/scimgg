@@ -37,9 +37,6 @@
   --hud-value: var(--color-text-body);
   --hud-accent: var(--color-secondary);
   --hud-dim: var(--color-text-muted);
-  /* One box for every icon-mode action. One value, raised together for coarse pointers, is
-     what keeps the row a row. */
-  --action-box: 22px;
   /* Sized by its contents, not by a number. Every child carries flex-shrink: 0 and
      .replay-actions carries margin-left: auto, so a fixed width the contents outgrow pushes
      the excess silently onto the last control and renders Exit outside the border.
@@ -75,15 +72,6 @@
 .replay-bar--compact {
   --replay-inset: 8px;
   min-width: min(320px, calc(96vw / var(--overlay-scale, 1) - 2px), calc(var(--transport-room, 322px) - 2px));
-}
-
-.replay-bar--trimming {
-  box-sizing: border-box;
-  width: min(520px, calc((100vw - 16px) / var(--overlay-scale, 1)), var(--transport-room, 520px));
-  min-width: 0;
-  padding: 0;
-  animation: none;
-  color: var(--color-text-body);
 }
 
 .replay-seek-row {
@@ -141,7 +129,7 @@
 /* Hover is an affordance, not a state: the empty track lifts and the thumb brightens while the
    played portion holds --color-secondary. Swapping the fill to --color-primary would make a
    transient pointer-over the loudest thing in a bar whose actual states — playhead, current
-   tick, Take Over, active Cursor — all live on secondary. */
+   tick, Practice, active Cursor — all live on secondary. */
 .replay-seek:hover,
 .replay-seek:active {
   --seek-empty: var(--color-primary-structure);
@@ -528,15 +516,6 @@
   pointer-events: none;
 }
 
-.replay-tick-current {
-  /* tabular-nums cannot steady this font: RuneScape Bold 12 digits are not fixed-width.
-     The component reserves the total's digit count in ch (inline width) and the digits
-     right-align in that box, so the content-sized bar does not jitter as the tick grows. */
-  display: inline-block;
-  text-align: right;
-  color: var(--hud-accent);
-}
-
 .replay-tick-sep {
   color: var(--hud-dim);
   margin: 0 1px;
@@ -569,12 +548,6 @@
   margin-left: 6px;
   padding-left: 10px;
   border-left: var(--unscaled-px, 1px) solid var(--color-border);
-}
-
-.replay-bar--trimming .replay-utilities {
-  margin: 0;
-  padding: 0;
-  border: 0;
 }
 
 .replay-bar--compact .replay-actions {
@@ -628,86 +601,6 @@
   color: var(--hud-dim);
 }
 
-.replay-action--takeover {
-  color: var(--hud-accent);
-}
-
-.replay-action--takeover:hover {
-  color: var(--hud-value);
-}
-
-/* Take Over sits in a wrapper so a native title can explain why it is disabled: a disabled
-   button swallows pointer events, so the game tooltip never fires on it. The button opts out
-   of hit-testing while disabled so the hover falls through to the wrapper's title. */
-.replay-takeover-wrap {
-  display: inline-flex;
-  align-items: center;
-}
-
-.replay-takeover-wrap > button:disabled {
-  pointer-events: none;
-}
-
-/* A mid-fight clip can never be resumed, so the control is struck through rather than only
-   dimmed: the viewer reads "not available" at a glance, without having to hover. */
-.replay-action--takeover-struck {
-  text-decoration: line-through;
-  text-decoration-thickness: 1px;
-}
-
-.replay-cursor-toggle {
-  box-sizing: border-box;
-  min-height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border: none;
-  border-radius: calc(2 * var(--unscaled-px, 1px));
-  background: transparent;
-  color: var(--hud-label);
-  cursor: pointer;
-  font-family: "RuneScape Plain 11", sans-serif;
-  font-size: 16px;
-  line-height: 14px;
-  font-weight: normal;
-  text-shadow: 1px 1px 0 #000;
-  transition:
-    color 0.15s ease,
-    background 0.15s ease;
-  white-space: nowrap;
-}
-
-.replay-cursor-toggle:hover {
-  background: var(--surface-raise);
-  color: var(--hud-value);
-}
-
-/* On, not loud. The color carries the state; the fill only has to be legible under it, and
-   must stay below play/pause. Active survives hover by keeping its own color. */
-.replay-cursor-toggle--active {
-  background: var(--surface-rest);
-  color: var(--hud-accent);
-}
-
-.replay-cursor-toggle--active:hover {
-  background: var(--surface-raise);
-  color: var(--hud-accent);
-}
-
-.replay-cursor-toggle__label {
-  color: inherit;
-}
-
-.replay-cursor-toggle--compact {
-  /* border-box because there is no global reset: padding must not enlarge the toggle. */
-  box-sizing: border-box;
-  width: var(--action-box);
-  height: var(--action-box);
-  padding: 0;
-}
-
 /* Touch users can't reliably hit 18–24px buttons. */
 @media (pointer: coarse) {
   .replay-bar--compact {
@@ -734,11 +627,6 @@
   .replay-bar--compact .replay-btn--play {
     width: 30px;
     height: 30px;
-  }
-
-  .replay-bar {
-    /* Above the 24px minimum target size, and reached by raising one value rather than four. */
-    --action-box: 28px;
   }
 
   .replay-action {
@@ -811,35 +699,8 @@
   text-shadow: none;
 }
 
-.replay-action:is(.replay-action--clip, .replay-action--export) {
+.replay-action--download {
   gap: 4px;
-}
-
-.replay-action--export {
-  background: var(--primary-dim);
-  color: var(--color-accent-text);
-  border: var(--unscaled-px, 1px) solid var(--color-secondary);
-}
-
-.replay-action--export:hover:not(:disabled) {
-  background: var(--color-surface-hover);
-  color: var(--color-primary-hover);
-  border-color: var(--color-primary);
-}
-
-.replay-bar--trimming .replay-controls-row {
-  border-top: var(--unscaled-px, 1px) solid var(--color-border);
-  padding: calc(6px + var(--border-give, 0px)) 10px 6px;
-  flex-wrap: wrap;
-  row-gap: 4px;
-}
-
-@media (pointer: coarse) {
-  .replay-bar--trimming .replay-btn,
-  .replay-bar--trimming .replay-action,
-  .replay-bar--trimming .replay-cursor-toggle {
-    min-height: 44px;
-  }
 }
 
 .replay-more-toggle {
@@ -885,8 +746,14 @@
   background: var(--color-bg-solid);
 }
 
-.replay-actions--more .replay-action,
-.replay-actions--more .replay-cursor-toggle {
+.replay-practice-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+.replay-practice-wrap > button:disabled {
+  pointer-events: none;
+}
+.replay-actions--more .replay-action {
   width: 100%;
   min-height: 28px;
 }
@@ -899,7 +766,7 @@
   border: 0;
   border-top: var(--unscaled-px, 1px) solid var(--color-border);
 }
-.replay-actions--more :is(.replay-practice-wrap, .replay-takeover-wrap) {
+.replay-actions--more .replay-practice-wrap {
   display: flex;
   min-width: 0;
 }
@@ -913,14 +780,6 @@
     sans-serif;
 }
 
-.replay-practice-wrap {
-  display: inline-flex;
-  align-items: center;
-}
-.replay-practice-wrap > button:disabled {
-  pointer-events: none;
-}
-
 @media (pointer: coarse) {
   .replay-tick-input {
     min-height: 28px;
@@ -929,14 +788,12 @@
     width: 32px;
     height: 32px;
   }
-  .replay-actions--more .replay-action,
-  .replay-actions--more .replay-cursor-toggle {
+  .replay-actions--more .replay-action {
     min-height: 40px;
   }
 }
 
 /* The playhead is one quiet readout. Leaving playback is a separate, equally weighted pair. */
-.replay-action--takeover,
 .replay-action--practice {
   min-height: 28px;
   padding: 4px 8px;
@@ -947,35 +804,28 @@
   font-family: "RuneScape Bold 12", sans-serif;
 }
 
-.replay-action--takeover:hover:not(:disabled),
 .replay-action--practice:hover:not(:disabled) {
   border-color: var(--color-primary-structure);
   background: var(--color-surface-hover);
   color: var(--color-accent-text);
 }
 
-.replay-action--takeover:active:not(:disabled),
 .replay-action--practice:active:not(:disabled) {
   background: var(--color-surface-inset);
   color: var(--color-heading);
 }
 
-.replay-action--takeover:disabled,
 .replay-action--practice:disabled {
   background: var(--color-bg-solid);
   color: var(--color-text-muted);
 }
 
-.replay-actions--more .replay-takeover-wrap {
-  order: 1;
-}
 .replay-actions--more .replay-practice-wrap {
   order: 2;
 }
 .replay-actions--more .replay-more-note {
   order: 6;
 }
-.replay-actions--more .replay-action--takeover,
 .replay-actions--more .replay-action--practice {
   flex-direction: column;
   gap: 2px;
@@ -1000,7 +850,7 @@
     min-width: 44px;
     min-height: 44px;
   }
-  .replay-bar :is(.replay-action, .replay-cursor-toggle, .replay-wave__label) {
+  .replay-bar :is(.replay-action, .replay-wave__label) {
     min-width: 44px;
     min-height: 44px;
   }
@@ -1014,7 +864,6 @@
   .replay-action__description {
     display: block;
   }
-  .replay-action--takeover,
   .replay-action--practice {
     flex-direction: column;
     gap: 2px;
@@ -1023,10 +872,6 @@
 
 .replay-action:disabled .replay-action__description {
   color: var(--color-text-dim);
-}
-
-.replay-action__description.replay-action__description--warning {
-  color: var(--color-warning);
 }
 
 @media (prefers-reduced-motion: reduce) {

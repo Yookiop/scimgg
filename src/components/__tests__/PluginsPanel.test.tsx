@@ -250,6 +250,8 @@ const baseProps: React.ComponentProps<typeof PluginsPanel> = {
   onCustomMenuSwapsToggle: noop,
   customMenuSwaps: PERSISTED_SETTINGS_DEFAULTS.customMenuSwaps,
   onCustomMenuSwapsChange: noop,
+  customMenuSwapsShift: PERSISTED_SETTINGS_DEFAULTS.customMenuSwapsShift,
+  onCustomMenuSwapsShiftChange: noop,
   npcHighlightColorMenuEntries: DEFAULT_HIGHLIGHT_MENU_ENTRIES,
   onToggleNpcHighlightColorMenuEntries: noop,
   compactOrbsEnabled: true,

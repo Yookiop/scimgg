@@ -8,6 +8,8 @@ import type { InfoBoxData } from './infoboxTypes';
 import { formatTicksToClock } from './timerFormat';
 
 export interface InfoBoxSettings {
+  /** The encounter's run-state tile (the Inferno's wave, the Colosseum's wave or Sol phase). */
+  showEncounterInfobox?: boolean;
   showTickCounterInfobox?: boolean;
   tickCounterMax?: number;
   tickCounterColors?: TickColorOverrides;
@@ -36,7 +38,7 @@ export function selectInfoboxes(state: SimulationState, settings?: InfoBoxSettin
 
   // The encounter's own run state leads: it is the only tile here that says where the fight is,
   // and first is also the cell the Mobile buff bar never drops when the strip overflows.
-  const encounterTile = encounterInfobox(state.encounter);
+  const encounterTile = settings?.showEncounterInfobox === false ? null : encounterInfobox(state.encounter);
   if (encounterTile) infoboxes.push(encounterTile);
 
   const showTickCounterInfobox = settings?.showTickCounterInfobox ?? true;

@@ -1387,6 +1387,16 @@ export class NpcInstanceManager {
     return result;
   }
 
+  /** The same drawn models keyed by NPC type, for the per-type hull outline overlay. */
+  getAllHitTestDataWithType(): Array<{ actorId: string; npcTypeId: number; hitTestData: NpcHitTestData }> {
+    const result: Array<{ actorId: string; npcTypeId: number; hitTestData: NpcHitTestData }> = [];
+    for (const [actorId, instance] of this.instanceRegistry) {
+      const data = this.getHitTestData(actorId);
+      if (data) result.push({ actorId, npcTypeId: instance.npcTypeId, hitTestData: data });
+    }
+    return result;
+  }
+
   getModelMatrix(actorId: string): Float32Array | null {
     return (
       this.instanceRegistry.get(actorId)?.currentModelMatrix ??

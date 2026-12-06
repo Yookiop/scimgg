@@ -295,6 +295,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
     tickCounterOffsetY,
     showTickCounterInfobox,
     tickCounterMax,
+    showEncounterInfobox,
     infoboxTextOutlineColor,
     infoboxTextOutlineEnabled,
     tickCounterFontSize,
@@ -342,6 +343,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
     npcAttackTimerMetronomeEnabled,
     customMenuSwapsEnabled,
     customMenuSwaps,
+    customMenuSwapsShift,
     instantInventoryEnabled,
     instantPrayerEnabled,
     prayerEnabled,
@@ -3076,6 +3078,8 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
               clientLayoutMode,
               pinTarget: infoboxPinTarget,
               onPinTargetChange: (value) => updateSetting('infoboxPinTarget', value),
+              showEncounterInfobox,
+              onShowEncounterInfoboxChange: (value) => updateSetting('showEncounterInfobox', value),
               textOutlineEnabled: infoboxTextOutlineEnabled,
               onTextOutlineEnabledChange: (value) => updateSetting('infoboxTextOutlineEnabled', value),
               textOutlineColor: infoboxTextOutlineColor,
@@ -3241,6 +3245,10 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                               isFullyLoaded && (
                                 <EncounterTitleCard
                                   countdownActive={fightStartCountdownActive}
+                                  countdownOnly={
+                                    sceneState.kind === 'encounter' &&
+                                    canonicalEncounterKind(sceneState.encounterKind) === INFERNO_KIND
+                                  }
                                   encounterName={
                                     sceneState.kind === 'encounter' && fightStartPresentation === 'entry'
                                       ? (encounterDescriptor?.displayName ?? null)
@@ -3311,6 +3319,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                             displayEdits={displayEdits}
                             customMenuSwapsEnabled={customMenuSwapsEnabled}
                             customMenuSwaps={customMenuSwaps}
+                            customMenuSwapsShift={customMenuSwapsShift}
                             npcHighlightColorMenuEntries={npcHighlightState.colorMenuEntries}
                             xpDropsEnabled={xpDropState.enabled}
                             onXpDropsToggle={xpDropState.toggleEnabled}
@@ -3345,6 +3354,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                             }
                             bossHealthBarPosition={bossHealthBarState.position}
                             onBossHealthBarPositionChange={bossHealthBarState.setPosition}
+                            showEncounterInfobox={showEncounterInfobox}
                             infoboxTextOutlineColor={infoboxTextOutlineColor}
                             infoboxTextOutlineEnabled={infoboxTextOutlineEnabled}
                             chatboxVisible={effectiveChatboxVisible}
@@ -3728,6 +3738,8 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
             onCustomMenuSwapsToggle={() => updateSetting('customMenuSwapsEnabled', !customMenuSwapsEnabled)}
             customMenuSwaps={customMenuSwaps}
             onCustomMenuSwapsChange={(rules) => updateSetting('customMenuSwaps', rules)}
+            customMenuSwapsShift={customMenuSwapsShift}
+            onCustomMenuSwapsShiftChange={(rules) => updateSetting('customMenuSwapsShift', rules)}
             fixedLayout={frameClientLayoutMode === 'fixed'}
             mobileLayout={frameClientLayoutMode === 'mobile'}
             compactOrbsEnabled={compactOrbsEnabled}

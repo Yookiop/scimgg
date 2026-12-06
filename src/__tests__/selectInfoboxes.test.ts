@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { selectInfoboxes } from '../components/InfoBox/selectInfoboxes';
+import { SimulationEngine } from '../core/SimulationEngine';
+import { InfernoEncounter } from '../encounters/inferno/InfernoEncounter';
 import { yamaSnapshot } from '../test/helpers/encounterSnapshot';
 import { createEmptyCombatSupplies } from '../types/encounterLoadout';
 import { createEmptyStats as createEmptyEquipmentStats } from '../types/equipmentStats';
@@ -84,6 +86,14 @@ function createMinimalState(overrides: Partial<SimulationState> = {}): Simulatio
 }
 
 describe('selectInfoboxes', () => {
+  it("hides the encounter's wave tile when the setting is off", () => {
+    const state = new SimulationEngine({ encounter: new InfernoEncounter() }).getState();
+    expect(selectInfoboxes(state, NO_TICK_COUNTER).map((infobox) => infobox.id)).toContain('inferno-wave');
+    expect(
+      selectInfoboxes(state, { ...NO_TICK_COUNTER, showEncounterInfobox: false }).map((infobox) => infobox.id),
+    ).not.toContain('inferno-wave');
+  });
+
   it('should return empty array when no effects are active and tick counter disabled', () => {
     const state = createMinimalState();
     const result = selectInfoboxes(state, { showTickCounterInfobox: false });

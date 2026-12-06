@@ -112,6 +112,8 @@ function makeProps(): SettingsSidebarProps {
       clientLayoutMode: 'modern',
       pinTarget: 'inventory',
       onPinTargetChange: vi.fn(),
+      showEncounterInfobox: true,
+      onShowEncounterInfoboxChange: vi.fn(),
       textOutlineEnabled: true,
       onTextOutlineEnabledChange: vi.fn(),
       textOutlineColor: '#000000',

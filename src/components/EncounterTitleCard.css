@@ -20,6 +20,13 @@
   box-sizing: border-box;
 }
 
+/* The Inferno keeps only the countdown: no title card above it, and the number
+   sits in the middle of the scene rather than at the title's top slot. */
+.encounter-title-card-overlay.encounter-title-card-overlay--countdown-only {
+  align-items: center;
+  padding-top: 0;
+}
+
 .encounter-arrival-content {
   position: relative;
   width: min(84%, 760px);

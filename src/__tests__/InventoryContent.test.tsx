@@ -7,6 +7,7 @@ import { getSlotIndexFromPoint, InventoryContent, inventorySlotOrigin } from '..
 import { TooltipProvider } from '../components/Tooltip';
 import type { CacheInfo } from '../rs/cache/CacheInfo';
 import { ObjType } from '../rs/config/objtype/ObjType';
+import { parseCustomMenuSwaps } from '../types/customMenuSwaps';
 import { createEmptyInventory, type Inventory } from '../types/inventory';
 
 const MOCK_CACHE_INFO: CacheInfo = {
@@ -347,6 +348,74 @@ describe('InventoryContent', () => {
 
     expect(onDropItem).toHaveBeenCalledWith(0);
     expect(onUseItem).not.toHaveBeenCalled();
+  });
+
+  it('uses the item on shift + left-click when a shift rule promotes Use', () => {
+    const inventory = createEmptyInventory();
+    inventory[0] = { id: 13441 };
+    const onUseItem = vi.fn();
+    const onDropItem = vi.fn();
+    const objTypeLoader = {
+      load: (id: number) => {
+        const obj = new ObjType(id, MOCK_CACHE_INFO);
+        obj.name = 'Prayer potion(4)';
+        obj.inventoryActions = ['Drink', undefined, undefined, undefined, undefined];
+        return obj;
+      },
+      getCount: () => 1,
+      clearCache: () => {},
+    };
+
+    renderWithProviders(
+      <InventoryContent
+        inventory={inventory}
+        onUseItem={onUseItem}
+        onDropItem={onDropItem}
+        objTypeLoader={objTypeLoader}
+        shiftMenuSwaps={parseCustomMenuSwaps('use,*potion*')}
+      />,
+    );
+
+    const firstSlot = screen.getByRole('button', { name: 'Item 13441' }).closest('button');
+    fireEvent(firstSlot!, mouseEvent('mousedown', { button: 0, clientX: 42, clientY: 24, shiftKey: true }, 4321));
+    window.dispatchEvent(mouseEvent('mouseup', { clientX: 42, clientY: 24, shiftKey: true }, 4321));
+
+    expect(onUseItem).toHaveBeenCalledWith(0);
+    expect(onDropItem).not.toHaveBeenCalled();
+  });
+
+  it('does nothing on shift + left-click when a shift rule promotes Cancel', () => {
+    const inventory = createEmptyInventory();
+    inventory[0] = { id: 13441 };
+    const onUseItem = vi.fn();
+    const onDropItem = vi.fn();
+    const objTypeLoader = {
+      load: (id: number) => {
+        const obj = new ObjType(id, MOCK_CACHE_INFO);
+        obj.name = 'Prayer potion(4)';
+        obj.inventoryActions = ['Drink', undefined, undefined, undefined, undefined];
+        return obj;
+      },
+      getCount: () => 1,
+      clearCache: () => {},
+    };
+
+    renderWithProviders(
+      <InventoryContent
+        inventory={inventory}
+        onUseItem={onUseItem}
+        onDropItem={onDropItem}
+        objTypeLoader={objTypeLoader}
+        shiftMenuSwaps={parseCustomMenuSwaps('cancel,*potion*')}
+      />,
+    );
+
+    const firstSlot = screen.getByRole('button', { name: 'Item 13441' }).closest('button');
+    fireEvent(firstSlot!, mouseEvent('mousedown', { button: 0, clientX: 42, clientY: 24, shiftKey: true }, 4321));
+    window.dispatchEvent(mouseEvent('mouseup', { clientX: 42, clientY: 24, shiftKey: true }, 4321));
+
+    expect(onUseItem).not.toHaveBeenCalled();
+    expect(onDropItem).not.toHaveBeenCalled();
   });
 
   it('leaves shift to the drag modifier when anti-drag requires it', () => {

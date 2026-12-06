@@ -126,13 +126,12 @@
   white-space: nowrap;
 }
 
-/* Values that carry a meaning. Each is the palette's status color lifted halfway
-   to the value ivory: the raw status colors are darker than the timers beside them
-   and went thin over icon art, while these sit at the ivory's brightness, so the
-   whole strip reads as one family and the hue alone says boosted or drained. Mixed
-   from the tokens. */
+/* Values that carry a meaning. A boosted stat uses the game's own health green, the same
+   fill as the boss health bar, so a boost reads as clearly as the hitpoints beside it.
+   A drain keeps the palette's muted status ramp, lifted toward the value ivory so it sits
+   at the same brightness as the timers over icon art. */
 .infobox-text--boost {
-  color: color-mix(in srgb, var(--color-success) 55%, var(--color-text-body));
+  color: var(--color-health-fill);
 }
 
 .infobox-text--drain {

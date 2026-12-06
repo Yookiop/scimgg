@@ -89,6 +89,7 @@ describe('parseTzhaarHpTrackerOptions', () => {
     expect(parseTzhaarHpTrackerOptions({ showHp: 'bottom', highlightStyle: 'hull', hideDead: true })).toEqual({
       ...DEFAULT_TZHAAR_HP_TRACKER_OPTIONS,
       showHp: 'bottom',
+      highlightStyle: 'hull',
       hideDead: true,
     });
     expect(parseTzhaarHpTrackerOptions({ dynamicColor: 'both' }).dynamicColor).toBe('both');

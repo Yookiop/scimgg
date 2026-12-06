@@ -126,8 +126,11 @@ export function fpsPosition(
 export const XP_DROPS_ORB_START_RATIO = 0.6;
 export const XP_DROPS_ORB_FADE_RATIO = 0.2;
 
+/** Breathing room between the drops' right edge and the orb column, in frame pixels. */
+export const XP_DROPS_ORB_GAP = 8;
+
 export interface XpDropsOrbSlot {
-  /** The orb column's left edge: the drops' right edge. */
+  /** The orb column's left edge, less {@link XP_DROPS_ORB_GAP}: the drops' right edge. */
   readonly x: number;
   /** The block's top at spawn, in frame pixels. */
   readonly startY: number;
@@ -137,7 +140,7 @@ export interface XpDropsOrbSlot {
 
 export function xpDropsOrbSlot(minimap: Rect): XpDropsOrbSlot {
   return {
-    x: minimap.x,
+    x: minimap.x - XP_DROPS_ORB_GAP,
     startY: Math.round(minimap.y + minimap.height * XP_DROPS_ORB_START_RATIO),
     fadeY: Math.round(minimap.y + minimap.height * XP_DROPS_ORB_FADE_RATIO),
   };

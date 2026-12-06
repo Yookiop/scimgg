@@ -6,8 +6,10 @@ import { resolveDefaultInventoryAction } from '../../data/equipmentCatalog';
 import { ITEM_ACTIONS, type ItemActionOption } from '../../data/itemEffects';
 import { useRafDrag } from '../../hooks/useRafDrag';
 import { useModifiers } from '../../input/keyState';
+import type { ObjType } from '../../rs/config/objtype/ObjType';
 import type { ObjTypeLoader } from '../../rs/config/objtype/ObjTypeLoader';
 import { getItemSpriteUrl } from '../../services/ItemSpriteService';
+import { type CustomMenuSwap, findCustomMenuSwapIndex, type SwappableMenuEntry } from '../../types/customMenuSwaps';
 import type { Inventory, InventoryItem } from '../../types/inventory';
 import { INVENTORY_SIZE, isStackableItem } from '../../types/inventory';
 import { unstretchedClientPoint } from '../../util/viewportBounds';
@@ -29,6 +31,8 @@ interface InventoryContentProps {
   onReplayCursorClick?: (clientX: number, clientY: number, type: ReplayClickType, nowMs?: number) => void;
   onSwapSlots?: (fromIndex: number, toIndex: number) => void;
   objTypeLoader?: ObjTypeLoader;
+  /** Custom Menu Swaps rules for shift + left-click on an item. */
+  shiftMenuSwaps?: readonly CustomMenuSwap[];
   inventoryTags?: Record<string, string>;
   showInventoryTags?: boolean;
   antiDragEnabled?: boolean;
@@ -108,6 +112,47 @@ export function getSlotIndexFromPoint(
   return index < INVENTORY_SIZE ? index : null;
 }
 
+type ShiftClickAction = 'use' | 'drop' | 'cancel';
+
+/**
+ * The shift-click action an item's rules promote. The shift menu starts with Drop (vanilla
+ * shift-click), then Use and the item's own actions, then Examine and Cancel, so a rule
+ * `use,*potion*` selects the use action and `cancel,*potion*` selects Cancel. No matching rule
+ * leaves Drop in front.
+ */
+function resolveShiftClickAction(
+  objType: ObjType | null,
+  swaps: readonly CustomMenuSwap[] | undefined,
+): ShiftClickAction {
+  if (!objType || !swaps || swaps.length === 0) return 'drop';
+  const target = objType.name;
+  const entries: SwappableMenuEntry[] = [
+    { action: 'Drop', target },
+    { action: 'Use', target },
+  ];
+  for (const action of objType.inventoryActions ?? []) {
+    const label = action?.trim();
+    if (label && !entries.some((entry) => entry.action.toLowerCase() === label.toLowerCase())) {
+      entries.push({ action: label, target });
+    }
+  }
+  entries.push({ action: 'Examine', target }, { action: 'Cancel', target });
+
+  const index = findCustomMenuSwapIndex(entries, swaps);
+  if (index < 0) return 'drop';
+  switch (entries[index]?.action.toLowerCase()) {
+    case 'cancel':
+      return 'cancel';
+    case 'use':
+    case 'drink':
+    case 'eat':
+    case 'invigorate':
+      return 'use';
+    default:
+      return 'drop';
+  }
+}
+
 export const InventoryContent: React.FC<InventoryContentProps> = ({
   inventory,
   currentTick,
@@ -118,6 +163,7 @@ export const InventoryContent: React.FC<InventoryContentProps> = ({
   onReplayCursorClick,
   onSwapSlots,
   objTypeLoader,
+  shiftMenuSwaps,
   inventoryTags,
   showInventoryTags,
   antiDragEnabled,
@@ -186,12 +232,24 @@ export const InventoryContent: React.FC<InventoryContentProps> = ({
       const item = displayInventory[index];
       if (!item) return;
 
-      // OSRS "Shift click to drop": shift + left-click runs the item's Drop op instead
-      // of its default one, and never its Use/Wield one. Every inventory item can be
-      // dropped, so this is not gated on the cache.
+      // OSRS "Shift click to drop" by default. Custom Menu Swaps can promote Use or Cancel
+      // for a matching item; with no matching rule the vanilla Drop stays.
       if (shiftDrop) {
         setOptimisticInventory(null);
-        onDropItem?.(index);
+        let action: ShiftClickAction = 'drop';
+        if (shiftMenuSwaps && shiftMenuSwaps.length > 0 && objTypeLoader) {
+          try {
+            action = resolveShiftClickAction(objTypeLoader.load(item.id), shiftMenuSwaps);
+          } catch {
+            // Item not in the registry: keep the vanilla drop.
+          }
+        }
+        if (action === 'cancel') return;
+        if (action === 'use') {
+          onUseItem?.(index);
+        } else {
+          onDropItem?.(index);
+        }
         onReplayCursorClick?.(mouseDownEvent.clientX, mouseDownEvent.clientY, 'yellow', mouseDownEvent.timeStamp);
         return;
       }
@@ -225,7 +283,7 @@ export const InventoryContent: React.FC<InventoryContentProps> = ({
         if (preview) setOptimisticInventory(preview);
       }
     },
-    [displayInventory, objTypeLoader, onDropItem, onEquipFromInventory, onReplayCursorClick, onUseItem],
+    [displayInventory, objTypeLoader, shiftMenuSwaps, onDropItem, onEquipFromInventory, onReplayCursorClick, onUseItem],
   );
 
   const { startDrag: startRafDrag } = useRafDrag({

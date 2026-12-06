@@ -52,7 +52,7 @@ const DEG_TO_RAD = Math.PI / 180;
  * OSRS near clip distance: 50 game units = 50/128 tiles.
  * The OSRS engine clips geometry closer than 50 units from the camera.
  */
-const OSRS_NEAR_CLIP = 50 / 128;
+export const OSRS_NEAR_CLIP = 50 / 128;
 
 // `viewportZoom = viewportHeight * lensStrength / 334`, blended per viewport height like the
 // camera distance. Do not round the divisor.

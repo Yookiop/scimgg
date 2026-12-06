@@ -608,9 +608,6 @@ describe('Grid', () => {
     onPreviewSeek: vi.fn(),
     onPlayPause: vi.fn(),
     isPlaying: false,
-    onTakeOver: vi.fn(),
-    replayCursorVisible: true,
-    onReplayCursorVisibleChange: vi.fn(),
   } satisfies NonNullable<ComponentProps<typeof Grid>['replayControls']>;
 
   it('starts desktop transport Practice through the explicit practice prop, not the replay controls', () => {
@@ -1309,7 +1306,7 @@ describe('Grid', () => {
     expect(onReplayCursorClick).not.toHaveBeenCalled();
   });
 
-  it('mounts the replay cursor layer only when replay cursor visibility is enabled', () => {
+  it('mounts the replay cursor layer while replaying', () => {
     const elementFromPoint = vi.fn(() => null);
     Object.defineProperty(document, 'elementFromPoint', {
       configurable: true,
@@ -1319,7 +1316,7 @@ describe('Grid', () => {
       samples: [{ tMs: 0, x: 12, y: 34, insideFrame: true }],
       clicks: [{ tMs: 0, x: 12, y: 34, insideFrame: true, type: 'red' }],
     } satisfies ReplayCursorTrack;
-    const { rerender } = render(
+    render(
       <Grid
         simulationState={mockState}
         {...gridProps}
@@ -1336,26 +1333,6 @@ describe('Grid', () => {
     expect(screen.getByTestId('replay-cursor')).toBeInTheDocument();
     expect(screen.getByTestId('replay-click-marker-red')).toBeInTheDocument();
     expect(document.body).toHaveAttribute(WATCH_GATE_ATTR, 'true');
-    elementFromPoint.mockClear();
-
-    rerender(
-      <Grid
-        simulationState={mockState}
-        {...gridProps}
-        replayControls={{ ...replayControls, replayCursorVisible: false }}
-        replayCursorTrack={replayCursorTrack}
-        mechanicsConfig={defaultMechanicsConfig}
-        onMechanicsConfigChange={vi.fn()}
-        mechanicsToggles={[]}
-        debugActions={[]}
-        onExecuteEncounterCommand={vi.fn()}
-      />,
-    );
-
-    expect(screen.queryByTestId('replay-cursor')).toBeNull();
-    expect(screen.queryByTestId('replay-click-marker-red')).toBeNull();
-    expect(document.body).not.toHaveAttribute(WATCH_GATE_ATTR);
-    expect(elementFromPoint).not.toHaveBeenCalled();
   });
 
   it('pins the game UI at 100% while the Stretched Mode plugin is off, keeping the chosen scale', () => {
@@ -1640,13 +1617,10 @@ describe('Grid', () => {
         expect(document.querySelector('.replay-bar--compact')).not.toBeNull();
       });
 
-      it('bounds the bar and clip editor to the available dock, and takes clicks only on the bar', () => {
+      it('bounds the bar to the available dock, and takes clicks only on the bar', () => {
         const css = readFileSync(join(__dirname, '..', 'components', 'ReplayControls.css'), 'utf8').replace(
           /\s+/g,
           ' ',
-        );
-        expect(css).toMatch(
-          /\.replay-bar--trimming \{[^}]*width: min\(520px, calc\(\(100vw - 16px\) \/ var\(--overlay-scale, 1\)\), var\(--transport-room, 520px\)\);/,
         );
         expect(css).toMatch(
           /\.replay-bar \{[^}]*max-width: min\(calc\(96vw \/ var\(--overlay-scale, 1\)\), calc\(var\(--transport-room, 100vw\) - 2px\)\);/,

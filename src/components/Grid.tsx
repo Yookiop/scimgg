@@ -621,6 +621,7 @@ export interface GridProps {
   tickCounterColors?: TickColorOverrides;
   tickCounterOffsetX?: number;
   tickCounterOffsetY?: number;
+  showEncounterInfobox?: boolean;
   showTickCounterInfobox?: boolean;
   tickCounterMax?: number;
   infoboxTextOutlineColor?: string;
@@ -704,6 +705,8 @@ export interface GridProps {
   customMenuSwapsEnabled?: boolean;
   /** Raw Custom Menu Swaps rule text, one left-click rule per line. */
   customMenuSwaps?: string;
+  /** Raw Custom Menu Swaps rule text, one shift-click item rule per line. */
+  customMenuSwapsShift?: string;
   showTileMarkerLabels?: boolean;
   tileMarkerWidth?: number;
   onMarkTile?: (tile: Coordinate) => void;
@@ -1350,6 +1353,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     tickCounterColors,
     tickCounterOffsetX,
     tickCounterOffsetY,
+    showEncounterInfobox = true,
     showTickCounterInfobox,
     tickCounterMax,
     infoboxTextOutlineColor,
@@ -1398,6 +1402,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     targetTooltipsEnabled = true,
     customMenuSwapsEnabled = false,
     customMenuSwaps = '',
+    customMenuSwapsShift = '',
     showTileMarkerLabels = true,
     tileMarkerWidth = DEFAULT_TILE_MARKER_WIDTH,
     onMarkTile,
@@ -1673,6 +1678,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
   const [detailedDpsHeight, setDetailedDpsHeight] = useState(DETAILED_DPS_SEED_HEIGHT);
   const mobileBuffCount = isMobileLayout
     ? selectInfoboxes(simulationState, {
+        showEncounterInfobox,
         showTickCounterInfobox: (showTickCounter ?? true) && (showTickCounterInfobox ?? true),
         tickCounterMax,
       }).length
@@ -2323,6 +2329,10 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     () => (customMenuSwapsEnabled ? parseCustomMenuSwaps(customMenuSwaps) : []),
     [customMenuSwapsEnabled, customMenuSwaps],
   );
+  const activeShiftMenuSwaps = useMemo(
+    () => (customMenuSwapsEnabled ? parseCustomMenuSwaps(customMenuSwapsShift) : []),
+    [customMenuSwapsEnabled, customMenuSwapsShift],
+  );
 
   const drawnNpcHighlights = useMemo(
     () => sceneNpcHighlights ?? (showNpcHighlights ? npcHighlights : NO_NPC_HIGHLIGHTS),
@@ -2658,7 +2668,8 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
 
   const handleOpenNpcTagColorPicker = useCallback(
     (npcName: string, npcTypeId: number, mode: NpcHighlightMode, currentColor: string) => {
-      const modeLabel = mode === 'trueTile' ? 'True Tile' : mode === 'swTile' ? 'SW Tile' : 'Clickbox';
+      const modeLabel =
+        mode === 'trueTile' ? 'True Tile' : mode === 'swTile' ? 'SW Tile' : mode === 'hull' ? 'Hull' : 'Clickbox';
       setNpcTagPickerState({
         npcName,
         npcTypeId,
@@ -3108,7 +3119,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                     <TooltipOverlay />
                     <ContextMenuOverlay />
                     <SnapGuideOverlay />
-                    {replayControls?.isReplaying && replayControls.replayCursorVisible && replayCursorTrack && (
+                    {replayControls?.isReplaying && replayCursorTrack && (
                       <WorkspacePortal surface="cursor">
                         <ReplayCursorLayer
                           track={replayCursorTrack}
@@ -3489,6 +3500,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                         objTypeLoader={objTypeLoader}
                         enumTypeLoader={enumTypeLoader}
                         structTypeLoader={structTypeLoader}
+                        shiftMenuSwaps={activeShiftMenuSwaps}
                         activeTab={activeGamePanelTab}
                         onActiveTabChange={replayControls?.isReplaying ? undefined : onActiveGamePanelTabChange}
                         panelPosition={fixedGamePanelPosition ?? gamePanelPosition}
@@ -3521,6 +3533,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                           simulationState={simulationState}
                           osmBuffBarScale={mobileFrame?.scale ?? 1}
                           infoBoxSettings={{
+                            showEncounterInfobox,
                             showTickCounterInfobox: effectiveShowTickCounterInfobox,
                             tickCounterMax,
                             tickCounterColors,
@@ -3572,6 +3585,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                         clientLayoutMode={clientLayoutMode}
                         simulationState={simulationState}
                         infoBoxSettings={{
+                          showEncounterInfobox,
                           showTickCounterInfobox: effectiveShowTickCounterInfobox,
                           tickCounterMax,
                           tickCounterColors,
