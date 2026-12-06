@@ -44,14 +44,14 @@ interface XpDropStorage {
 export const XP_DROP_DEFAULTS: XpDropStorage = {
   enabled: true,
   showPredictedHit: true,
-  grouped: false,
+  grouped: true,
   showIcons: true,
   speed: 44,
-  scale: 1.75,
+  scale: 1.25,
   anchorToOrbs: true,
-  offsetX: -58,
+  offsetX: 28,
   offsetY: 0,
-  position: null,
+  position: { x: 173.03, y: 3.59, anchorX: 'right', anchorY: 'top' },
 };
 
 function clampSpeed(speed: number): number {

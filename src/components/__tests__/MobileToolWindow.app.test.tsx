@@ -32,7 +32,12 @@ async function mountMobile(
 ) {
   installHarnessEnvironment();
   if (!afterTicks) setDeviceMode('mobile');
-  saveSetting('osrs-yama-settings', { ...settings, hideMobileWarning: true });
+  // Over the harness profile (installed with the launcher row visible), not replacing it.
+  saveSetting('osrs-yama-settings', {
+    ...(loadSetting<Record<string, unknown>>('osrs-yama-settings') ?? {}),
+    ...settings,
+    hideMobileWarning: true,
+  });
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
     return this.classList.contains('game-viewport-frame') ? viewport.width : 0;
   });

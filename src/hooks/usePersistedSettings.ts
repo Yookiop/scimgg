@@ -825,18 +825,20 @@ export const PERSISTED_SETTINGS_DEFAULTS: PersistedSettings = {
   prayerTooltipsEnabled: false,
   itemTooltipsEnabled: false,
   targetTooltipsEnabled: false,
-  interfaceTheme: 'classic',
-  sessionBarOffsetX: 0,
-  sessionBarOffsetY: 0,
-  hiddenChrome: [],
-  chatFiltersOff: [],
+  // The greyscale interface the shipped default layout was authored against.
+  interfaceTheme: 'mono',
+  // The practice session bar rests just above the chatbox, clear of the side panel.
+  sessionBarOffsetX: -8,
+  sessionBarOffsetY: 455,
+  hiddenChrome: ['practice', 'replay', 'tool', 'actions', 'session'],
+  chatFiltersOff: ['Private', 'Channel', 'Clan', 'Trade'],
   disabledShortcutHints: [],
   hideHardwareAccelWarning: false,
   hideMobileWarning: false,
   renderScaleHardware: 1.0,
   renderScaleSoftware: 0.5,
   antiAliasing: 'auto',
-  showFps: true,
+  showFps: false,
   fpsCap: 144,
   cameraPluginEnabled: true,
   cameraHoldRotateEnabled: true,
@@ -868,9 +870,9 @@ export const PERSISTED_SETTINGS_DEFAULTS: PersistedSettings = {
   attackTimerMetronomeOffsetX: 0,
   attackTimerMetronomeOffsetY: 0,
   npcAttackTimerMetronomeEnabled: false,
-  customMenuSwapsEnabled: false,
+  customMenuSwapsEnabled: true,
   customMenuSwaps: '',
-  customMenuSwapsShift: '',
+  customMenuSwapsShift: 'drink,*potion*\ndrink,*brew*\ndrink,*restore*\ndrink,*sanfew serum*\neat,*anglerfish*',
   instantInventoryEnabled: false,
   instantPrayerEnabled: true,
   prayerEnabled: false,
@@ -898,7 +900,7 @@ export const PERSISTED_SETTINGS_DEFAULTS: PersistedSettings = {
   compactOrbsEnabled: false,
   compactOrbsLayout: DEFAULT_COMPACT_ORBS_LAYOUT,
   compactOrbsOrder: [...DEFAULT_COMPACT_ORBS_ORDER],
-  showEncounterInfobox: true,
+  showEncounterInfobox: false,
   infoboxTextOutlineEnabled: true,
   infoboxTextOutlineColor: '#000000',
   touchLongPressMs: DEFAULT_TOUCH_PREFS.longPressMs,
@@ -1111,7 +1113,8 @@ function normalizeGameResolution(value: unknown): GameResolutionSettings {
  * Exported for tests; called only from `load()` in production.
  */
 export function normalizeInterfaceTheme(value: unknown): InterfaceTheme {
-  return value === 'mono' ? 'mono' : 'classic';
+  if (value === 'classic' || value === 'mono') return value;
+  return PERSISTED_SETTINGS_DEFAULTS.interfaceTheme;
 }
 
 /**
@@ -1324,8 +1327,12 @@ const PersistedSettingsShape = {
   interfaceTheme: z.unknown().transform(normalizeInterfaceTheme),
   sessionBarOffsetX: boundedNumber(-4096, 4096, PERSISTED_SETTINGS_DEFAULTS.sessionBarOffsetX),
   sessionBarOffsetY: boundedNumber(-4096, 4096, PERSISTED_SETTINGS_DEFAULTS.sessionBarOffsetY),
-  hiddenChrome: z.unknown().transform(normalizeHiddenChrome),
-  chatFiltersOff: z.unknown().transform(normalizeChatFiltersOff),
+  hiddenChrome: z
+    .unknown()
+    .transform((value) => normalizeHiddenChrome(value, PERSISTED_SETTINGS_DEFAULTS.hiddenChrome)),
+  chatFiltersOff: z
+    .unknown()
+    .transform((value) => normalizeChatFiltersOff(value, PERSISTED_SETTINGS_DEFAULTS.chatFiltersOff)),
   targetTooltipsEnabled: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.targetTooltipsEnabled),
   disabledShortcutHints: z.array(z.string()).catch(PERSISTED_SETTINGS_DEFAULTS.disabledShortcutHints),
   hideHardwareAccelWarning: z.boolean().catch(PERSISTED_SETTINGS_DEFAULTS.hideHardwareAccelWarning),

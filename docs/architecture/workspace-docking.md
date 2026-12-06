@@ -34,7 +34,7 @@ Keep combat controls one press away while covering as little of the fight as pos
 | --- | --- | --- |
 | Launcher row: Menu · Practice · Actions · Modifiers · Replay | `components/launcher/TopChrome.tsx` | The window's top-right, right-aligned one gap under the Plugins corner, moving left past the open Plugins drawer |
 | Menu, Practice and Actions panes, one at a time | `TopChrome.tsx`, `launcher/PracticePane.tsx` | Under the row, or the right-side column |
-| Action line: the hover's own wording ("Walk here", "Drink Prayer potion(3)") | `components/ActionTextOverlay.tsx`, `hooks/useActionText.ts` | The viewport's top-left corner, plain white |
+| Action line: the hover's own wording ("Walk here", "Drink Prayer potion(3)") | `components/ActionTextOverlay.tsx`, `hooks/useActionText.ts` | The viewport's top-left corner, in RuneScape Bold 12: white by default, the client's colours on a monster (yellow name, level green/yellow/red against the player's) |
 | Plugins with the community links beside it, and the FPS readout | `TopChrome.tsx`, `CommunityLinks.tsx` | The window's top-right corner |
 | Boss bar default slot | `BossHealthBarOverlay.tsx` (`defaultSlot`) | Scene's top inset |
 | Chatbox infoboxes | `InfoBox/InfoBoxPanel.tsx` (`chatboxAnchor`) | A band above the chatbox, as wide as it |

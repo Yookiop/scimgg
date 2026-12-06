@@ -12,11 +12,13 @@ export {
   buildSpellTooltip,
 } from './tooltipBuilders';
 export {
+  ACTION_TEXT_COLORS,
+  npcLevelColor,
   TOOLTIP_COLORS,
   type TooltipContent,
   type TooltipInput,
   type TooltipLine,
   type TooltipSpan,
-  tooltipPlainText,
+  tooltipActionSpans,
 } from './tooltipTypes';
 export { useTooltip, useTooltipScale, useTooltipScaleLocked } from './useTooltip';

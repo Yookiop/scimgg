@@ -37,11 +37,13 @@ export const BOSS_HEALTH_BAR_DEFAULTS: BossHealthBarStorage = {
   enabled: true,
   showName: true,
   showValues: true,
-  showPercentage: true,
+  showPercentage: false,
   simplified: true,
-  size: 100,
-  backgroundOpacity: BOSS_HEALTH_BAR_DEFAULT_OPACITY,
-  position: null,
+  // A compact RuneLite-style bar tucked against the viewport's top-left corner, under the action
+  // line: 90% of the authored size on 20% glass.
+  size: 90,
+  backgroundOpacity: 20,
+  position: { x: 6.49, y: 38.46, anchorX: 'left', anchorY: 'top' },
 };
 
 function clampSize(value: number): number {

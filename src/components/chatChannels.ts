@@ -16,12 +16,16 @@ export function isChatFilterChannel(value: unknown): value is ChatFilterChannel 
 
 /**
  * A stored list of the channels that are off, trimmed to the channels this build knows and to one
- * of each: a label from a newer build turns nothing off rather than throwing the rest away.
+ * of each: a label from a newer build turns nothing off rather than throwing the rest away. A value
+ * that is not a list at all falls back to `fallback`, the channels the app ships with off.
  *
  * Exported for tests; called only from `load()` in production.
  */
-export function normalizeChatFiltersOff(value: unknown): ChatFilterChannel[] {
-  if (!Array.isArray(value)) return [];
+export function normalizeChatFiltersOff(
+  value: unknown,
+  fallback: readonly ChatFilterChannel[] = [],
+): ChatFilterChannel[] {
+  if (!Array.isArray(value)) return [...fallback];
   const off: ChatFilterChannel[] = [];
   for (const entry of value) {
     if (isChatFilterChannel(entry) && !off.includes(entry)) off.push(entry);

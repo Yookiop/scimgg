@@ -19,12 +19,13 @@ export function isChromeToggleId(value: unknown): value is ChromeToggleId {
 
 /**
  * A stored list, trimmed to the ids this build knows and to one of each: an id from a newer build
- * (or a hand-edited blob) hides nothing rather than throwing the whole settings object away.
+ * (or a hand-edited blob) hides nothing rather than throwing the whole settings object away. A
+ * value that is not a list at all falls back to `fallback`, the layout the app ships with.
  *
  * Exported for tests; called only from `load()` in production.
  */
-export function normalizeHiddenChrome(value: unknown): ChromeToggleId[] {
-  if (!Array.isArray(value)) return [];
+export function normalizeHiddenChrome(value: unknown, fallback: readonly ChromeToggleId[] = []): ChromeToggleId[] {
+  if (!Array.isArray(value)) return [...fallback];
   const hidden: ChromeToggleId[] = [];
   for (const entry of value) if (isChromeToggleId(entry) && !hidden.includes(entry)) hidden.push(entry);
   return hidden;

@@ -515,6 +515,8 @@ describe('UiHarnessApp', () => {
     saveSetting('osrs-yama-settings', {
       clientLayoutMode: 'modern',
       gameResolution: { mode: 'fit', width: 1280, height: 720, presetId: 'fit' },
+      // The Replay launcher is the way into the bar under test.
+      hiddenChrome: [],
     });
     render(<UiHarnessApp options={{ ...HARNESS_DEFAULT_OPTIONS, encounter: 'yama_p3', ticks: 2 }} />);
     await waitForHarnessBoot();
@@ -541,6 +543,8 @@ describe('UiHarnessApp', () => {
         clientLayoutMode: mode,
         fixedLayoutScale: 1,
         gameResolution: { mode: 'fixed', width: 765, height: 503, presetId: 'custom' },
+        // The Replay launcher is the way into the bar under test.
+        hiddenChrome: [],
       });
       vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(740);
       vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(400);

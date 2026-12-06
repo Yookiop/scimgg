@@ -10,20 +10,17 @@ export interface TooltipLine {
 }
 export interface TooltipContent {
   lines: TooltipLine[];
+  /**
+   * The viewport action line's spans when they differ from the card's own first line: the game
+   * colours a monster's combat level green/yellow/red there, while the card keeps one colour.
+   */
+  actionText?: readonly TooltipSpan[];
 }
 export type TooltipInput = TooltipContent | null;
 
-/**
- * The tooltip's text with no styling: the action line, "Drink Prayer potion(3)". The rendering
- * lives on the card; the color is per-kind and belongs to it alone.
- */
-export function tooltipPlainText(content: TooltipContent): string {
-  const line = content.lines[0];
-  if (!line) return '';
-  return line.spans
-    .map((span) => span.text)
-    .join('')
-    .trim();
+/** The action line's spans: the explicit ones, else the card's first line, so the two never drift. */
+export function tooltipActionSpans(content: TooltipContent): readonly TooltipSpan[] {
+  return content.actionText ?? content.lines[0]?.spans ?? [];
 }
 
 /**
@@ -74,7 +71,15 @@ export interface TooltipAPIContextType {
   hideVirtualTooltip: (trigger: HTMLElement) => void;
   setScale: (scale: number) => void;
   recheckHover: () => void;
-  bindTooltip: (contentOrFactory: TooltipInput | (() => TooltipInput)) => {
+  /**
+   * Hover bindings for an element. `card: false` keeps the action line and leaves the tooltip card
+   * alone: Interface → Tooltips switches the card off, but the viewport's top-left line still names
+   * what the click does (and the hover then works without a painted tooltip beside the cursor).
+   */
+  bindTooltip: (
+    contentOrFactory: TooltipInput | (() => TooltipInput),
+    options?: { card?: boolean },
+  ) => {
     'data-tooltip-bound': string;
     onMouseEnter: (e?: React.MouseEvent) => void;
     onMouseLeave: () => void;
@@ -128,3 +133,21 @@ export const TOOLTIP_COLORS = {
   prayer: '#f5c080', // same as item
   ui: '#f5c080', // same as item
 } as const;
+
+/**
+ * The viewport action line's colours, which follow the client rather than the card: the verb in
+ * white, a monster's name in yellow, and its level green/yellow/red against the player's own.
+ */
+export const ACTION_TEXT_COLORS = {
+  action: '#ffffff',
+  npcName: '#ffff00',
+  levelLower: '#00ff00',
+  levelEqual: '#ffff00',
+  levelHigher: '#ff0000',
+} as const;
+
+/** The client's combat-level colour: the player's own level (or an unknown one) is yellow. */
+export function npcLevelColor(npcLevel: number, playerCombatLevel: number | undefined): string {
+  if (playerCombatLevel === undefined || npcLevel === playerCombatLevel) return ACTION_TEXT_COLORS.levelEqual;
+  return npcLevel < playerCombatLevel ? ACTION_TEXT_COLORS.levelLower : ACTION_TEXT_COLORS.levelHigher;
+}

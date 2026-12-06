@@ -133,7 +133,51 @@ describe('TooltipProvider', () => {
     fireEvent.mouseMove(trigger, { clientX: 10, clientY: 10 });
     flushRaf();
 
-    expect(getActionText()).toBe('Drink Prayer potion(3)');
+    expect(getActionText()).toEqual([{ text: 'Drink Prayer potion(3)', color: '#fff' }]);
+
+    fireEvent.mouseLeave(trigger);
+    expect(getActionText()).toBeNull();
+  });
+
+  it('feeds the action line without a card when the card is switched off', () => {
+    const CardlessTrigger: React.FC = () => {
+      const { bindTooltip } = useTooltip();
+      return (
+        <button
+          type="button"
+          {...bindTooltip(
+            {
+              lines: [
+                {
+                  spans: [
+                    { text: 'Eat ', color: '#fff' },
+                    { text: 'Anglerfish', color: '#f5c080' },
+                  ],
+                },
+              ],
+            },
+            { card: false },
+          )}
+        >
+          Anglerfish
+        </button>
+      );
+    };
+    render(
+      <TooltipProvider>
+        <CardlessTrigger />
+        <TooltipOverlay />
+      </TooltipProvider>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Anglerfish' });
+    fireEvent.mouseEnter(trigger);
+
+    expect(getActionText()).toEqual([
+      { text: 'Eat ', color: '#fff' },
+      { text: 'Anglerfish', color: '#f5c080' },
+    ]);
+    // No card beside the cursor: only the line is fed.
+    expect(screen.queryByText('Eat')).toBeNull();
 
     fireEvent.mouseLeave(trigger);
     expect(getActionText()).toBeNull();

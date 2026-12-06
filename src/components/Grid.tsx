@@ -21,7 +21,7 @@ import { weaponHasSpecialAttack } from '../data/specialAttacks';
 import { withProfile } from '../debug/renderProfiler';
 import { LOBBY_BOSS_NPCS } from '../encounters/lobby/metadata';
 import { type EncounterCameraConfig, encounterDefaultCamera } from '../encounters/presentationModules';
-import { setActionText } from '../hooks/useActionText';
+import { type ActionTextSpan, setActionText } from '../hooks/useActionText';
 import { type CameraKeybindMap, DEFAULT_CAMERA_KEYBINDS } from '../hooks/useCameraKeybinds';
 import type { GamePanelTab } from '../hooks/useGamePanelShortcuts';
 import {
@@ -126,6 +126,7 @@ import {
 } from '../types/npcHighlight';
 import { hiddenPillarLocIds, type PillarAdditionsPlugins } from '../types/pillarAdditions';
 import type { PlayerConfig } from '../types/player';
+import { combatLevelFromBaseStats } from '../types/playerState';
 import type { PracticeSessionState } from '../types/practiceSession';
 import type { ReplayPracticeControls } from '../types/replayPractice';
 import { hiddenSceneLocIds, type SceneDisplayEdits } from '../types/sceneDisplayEdits';
@@ -194,7 +195,7 @@ import {
   buildNpcTooltip,
   TooltipOverlay,
   TooltipProvider,
-  tooltipPlainText,
+  tooltipActionSpans,
   useTooltip,
 } from './Tooltip';
 import { useLayoutMeasure } from './useLayoutMeasure';
@@ -993,6 +994,8 @@ const ViewportEntityBridge: React.FC<{
   onTakeGroundItem?: (groundItemId: string) => void;
   /** Interface â†’ Tooltips â†’ Target tooltips: the hover label naming a monster. */
   targetTooltips: boolean;
+  /** The player's own combat level, for the action line's green/yellow/red monster-level colour. */
+  playerCombatLevel?: number;
   children: (
     onHoveredTileChange: (tile: Coordinate | null, screenPx: { x: number; y: number }) => void,
     leftClickType: 'yellow' | 'red',
@@ -1007,6 +1010,7 @@ const ViewportEntityBridge: React.FC<{
   objTypeLoader: groundItemObjTypeLoader,
   onTakeGroundItem,
   targetTooltips,
+  playerCombatLevel,
   children,
 }) => {
   const { showTooltip, hideTooltip } = useTooltip();
@@ -1032,7 +1036,7 @@ const ViewportEntityBridge: React.FC<{
         tooltip: ReturnType<typeof buildNpcTooltip> | null,
         clickType: 'red' | 'yellow',
         npcId: string | null,
-        actionText: string | null,
+        actionText: string | readonly ActionTextSpan[] | null,
       ) => {
         // Before the key check: the line is part of what a hover says, and Target tooltips
         // being switched off must not empty it.
@@ -1101,7 +1105,7 @@ const ViewportEntityBridge: React.FC<{
             targetTooltips ? content : null,
             'red',
             null,
-            content ? tooltipPlainText(content) : null,
+            content ? tooltipActionSpans(content) : null,
           );
           return;
         }
@@ -1121,13 +1125,13 @@ const ViewportEntityBridge: React.FC<{
           // In the memo key because it is part of the tooltip's content: recoloring a tag
           // while its NPC is hovered would otherwise leave the old color on screen.
           const highlightColor = entityContext.npcMenuColor?.(picked.npcTypeId, picked.actorId);
-          const content = buildNpcTooltip(npcType, highlightColor);
+          const content = buildNpcTooltip(npcType, highlightColor, playerCombatLevel);
           applyHoverResult(
             `npc:${targetTooltips ? 'label' : 'nolabel'}:${picked.actorId}:${picked.npcTypeId}:${highlightColor ?? ''}`,
             targetTooltips ? content : null,
             'red',
             picked.actorId,
-            content ? tooltipPlainText(content) : null,
+            content ? tooltipActionSpans(content) : null,
           );
           return;
         }
@@ -1146,7 +1150,7 @@ const ViewportEntityBridge: React.FC<{
           content,
           'red',
           null,
-          content ? tooltipPlainText(content) : null,
+          content ? tooltipActionSpans(content) : null,
         );
         return;
       }
@@ -1158,7 +1162,7 @@ const ViewportEntityBridge: React.FC<{
           if (locType) {
             const tooltip = buildLocTooltip(locType);
             if (tooltip) {
-              applyHoverResult(`loc:${locType.id}`, tooltip, 'red', null, tooltipPlainText(tooltip));
+              applyHoverResult(`loc:${locType.id}`, tooltip, 'red', null, tooltipActionSpans(tooltip));
               return;
             }
           }
@@ -1179,6 +1183,7 @@ const ViewportEntityBridge: React.FC<{
       groundItemObjTypeLoader,
       onTakeGroundItem,
       targetTooltips,
+      playerCombatLevel,
     ],
   );
 
@@ -2432,6 +2437,9 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     hoveredNpcActorIdRef.current = actorId;
   }, []);
 
+  // Hover text colours a monster's level against the player's own, as the client does.
+  const playerCombatLevel = useMemo(() => combatLevelFromBaseStats(simulationState.stats), [simulationState.stats]);
+
   // An encounter interface open over the game view blocks it: the scene takes no click, menu or hover until it closes.
   const sceneInputBlocked = encounterInterfaceBlocksGameView(simulationState.encounter);
 
@@ -2891,6 +2899,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
           objTypeLoader={objTypeLoader}
           onTakeGroundItem={onTakeGroundItem}
           targetTooltips={targetTooltipsEnabled}
+          playerCombatLevel={playerCombatLevel}
         >
           {(handleHoveredTileChange, leftClickType) => (
             <ViewportContextMenuBridge

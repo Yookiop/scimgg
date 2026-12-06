@@ -34,11 +34,20 @@ interface NpcHighlightStorage {
 }
 
 const DEFAULTS: NpcHighlightStorage = {
-  highlights: [],
+  // The authored tags: the Inferno's minions and glyph, Sol Heredit, and Zuk's hull.
+  highlights: [
+    { npcName: 'Jal-Xil', npcTypeId: 7702, mode: 'trueTile', color: '#11FF00' },
+    { npcName: 'Jal-Zek', npcTypeId: 7703, mode: 'trueTile', color: '#00CBFF' },
+    { npcName: 'Sol Heredit', npcTypeId: 12821, mode: 'trueTile', color: '#00FFF7' },
+    { npcName: 'Sol Heredit', npcTypeId: 12821, mode: 'swTile', color: '#00FFF7' },
+    { npcName: 'Ancestral Glyph', npcTypeId: 7707, mode: 'trueTile', color: '#00FFF7' },
+    { npcName: 'TzKal-Zuk', npcTypeId: 7706, mode: 'hull', color: '#00FFCB' },
+  ],
   showHighlights: true,
   lastColor: DEFAULT_NPC_HIGHLIGHT_COLOR,
   colorMenuEntries: DEFAULT_HIGHLIGHT_MENU_ENTRIES,
-  seededBossDefaults: [],
+  // The tags above are authored, not sightings: seeding must not duplicate them.
+  seededBossDefaults: [7706, 7702, 7703, 12821],
   widths: DEFAULT_NPC_HIGHLIGHT_WIDTHS,
 };
 

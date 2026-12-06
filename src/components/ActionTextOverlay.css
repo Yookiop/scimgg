@@ -1,5 +1,6 @@
-/* RuneScape's hover line, in the viewport's top-left corner: the click under the cursor, in plain
-   white over the scene. It never takes a click meant for the tile below it. */
+/* RuneScape's hover line, in the viewport's top-left corner: the click under the cursor, over the
+   scene. Bold 12 at its native 16px grid, the face and size the boss health bar's name uses, so the
+   two readouts above each other agree. `pre` keeps the double space before an NPC's level. */
 .action-text {
   position: absolute;
   top: 6px;
@@ -7,12 +8,12 @@
   z-index: 4;
   max-width: calc(100% - 16px);
   overflow: hidden;
-  white-space: nowrap;
+  white-space: pre;
   text-overflow: ellipsis;
   pointer-events: none;
   color: #ffffff;
   font:
-    16px / 20px "RuneScape Plain 11",
+    16px / 20px "RuneScape Bold 12",
     sans-serif;
   text-shadow: 1px 1px 0 #000000;
 }

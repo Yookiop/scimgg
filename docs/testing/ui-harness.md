@@ -23,7 +23,7 @@ Consequences:
 - The scene area is black by design.
 - Cache loaders are `null`: item icons render (sprite CDN), but item names, tooltips, right-click menus, rune-availability shading, and NPC/model data are inert. Use the app or focused tests for those.
 - Ticks advance only when stepped; `?autoAdvance=1` restores the real-time loop.
-- `localStorage` is namespaced (`ui-harness:`) and cross-window settings broadcasts are suppressed, so runs never touch real settings.
+- `localStorage` is namespaced (`ui-harness:`) and cross-window settings broadcasts are suppressed, so runs never touch real settings. The harness boots with the full launcher row (`hiddenChrome: []`) whatever the app's authored layout hides, because `?open=` reaches every surface through its launcher.
 
 ## URL parameters
 

@@ -12,7 +12,7 @@ import {
   type TooltipInput,
   TooltipScaleContext,
   TooltipScaleLockedContext,
-  tooltipPlainText,
+  tooltipActionSpans,
 } from './tooltipTypes';
 
 const CURSOR_OFFSET = 24;
@@ -278,7 +278,7 @@ export const TooltipProvider: React.FC<{
         return;
     }
     setContent(newContent);
-    setActionText('tooltip', tooltipPlainText(newContent));
+    setActionText('tooltip', tooltipActionSpans(newContent));
     setViewerChrome(Boolean(triggerElRef.current?.closest('[data-replay-viewer-chrome]')));
     setVisible(true);
     visibleRef.current = true;
@@ -307,13 +307,16 @@ export const TooltipProvider: React.FC<{
   );
 
   const updateTooltip = useCallback((triggerEl: HTMLElement | null, newContent: TooltipContent) => {
-    // Only refresh a tooltip this element genuinely owns. If the provider has
+    // Only refresh a hover this element genuinely owns. If the provider has
     // already hidden it (e.g. the cursor-tracking safety net fired without a
     // React mouseleave), triggerElRef is null/different and this is a no-op —
     // preventing a stale hover flag from resurrecting a dismissed tooltip.
-    if (!visibleRef.current || !triggerEl || triggerElRef.current !== triggerEl) return;
+    if (!triggerEl || triggerElRef.current !== triggerEl) return;
+    // The action line follows the hover with or without a card (item tooltips are off by default),
+    // so it refreshes even when nothing is painted beside the cursor.
+    setActionText('tooltip', tooltipActionSpans(newContent));
+    if (!visibleRef.current) return;
     setContent(newContent);
-    setActionText('tooltip', tooltipPlainText(newContent));
     if (showRafRef.current !== null) cancelAnimationFrame(showRafRef.current);
     showRafRef.current = requestAnimationFrame(() => {
       showRafRef.current = null;
@@ -409,8 +412,11 @@ export const TooltipProvider: React.FC<{
   }, []);
 
   const bindTooltip = useCallback(
-    (contentOrFactory: TooltipInput | (() => TooltipInput)) => {
+    (contentOrFactory: TooltipInput | (() => TooltipInput), { card = true }: { card?: boolean } = {}) => {
       const resolve = () => (typeof contentOrFactory === 'function' ? contentOrFactory() : contentOrFactory);
+      /** The card-less hover: the action line is the whole readout. */
+      const applyText = (content: TooltipInput) =>
+        setActionText('tooltip', content ? tooltipActionSpans(content) : null);
       const syncTrigger = (e?: React.MouseEvent | React.PointerEvent) => {
         if (!(e?.currentTarget instanceof HTMLElement)) return null;
         mouseXRef.current = e.clientX;
@@ -430,25 +436,34 @@ export const TooltipProvider: React.FC<{
         onMouseEnter: (e?: React.MouseEvent) => {
           if (isCompatMouse() || !syncTrigger(e)) return;
           const resolved = resolve();
-          if (resolved) showTooltip(resolved);
+          if (!resolved) return;
+          if (card) showTooltip(resolved);
+          else applyText(resolved);
         },
         onMouseLeave: () => {
           // Leaving an element the cursor never visually touched — it is under a virtual
           // trigger that owns the tooltip — must not take that tooltip down with it.
           if (isCompatMouse() || virtualOwnsCursor()) return;
           triggerElRef.current = null;
-          hideTooltip();
+          if (card) hideTooltip();
+          else applyText(null);
         },
         onMouseMove: (e?: React.MouseEvent) => {
           if (isCompatMouse()) return;
           const previousTrigger = triggerElRef.current;
           const trigger = syncTrigger(e);
           if (!trigger) return;
-          if (!visibleRef.current || trigger !== previousTrigger || isSyntheticInput()) {
-            const resolved = resolve();
-            if (resolved) showTooltip(resolved);
-            else hideTooltip();
+          if (card) {
+            if (!visibleRef.current || trigger !== previousTrigger || isSyntheticInput()) {
+              const resolved = resolve();
+              if (resolved) showTooltip(resolved);
+              else hideTooltip();
+            }
+            return;
           }
+          // No card to keep in place, so the line is re-read on every move: a prayer's
+          // Activate/Deactivate wording or a held Shift changes without a new element.
+          applyText(resolve());
         },
         // A finger's press never claims the tooltip: it shows none (see `touchInputRef`), and
         // must not take over a tap tooltip another surface owns.

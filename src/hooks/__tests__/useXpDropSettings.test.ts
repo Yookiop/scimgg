@@ -47,9 +47,9 @@ describe('useXpDropSettings', () => {
     expect(result.current.grouped).toBe(XP_DROP_DEFAULTS.grouped);
     expect(result.current.showIcons).toBe(XP_DROP_DEFAULTS.showIcons);
     expect(result.current.speed).toBe(XP_DROP_DEFAULTS.speed);
-    expect(result.current.scale).toBe(1.75);
+    expect(result.current.scale).toBe(1.25);
     expect(result.current.anchorToOrbs).toBe(XP_DROP_DEFAULTS.anchorToOrbs);
-    expect(result.current.offsetX).toBe(-58);
+    expect(result.current.offsetX).toBe(28);
     expect(result.current.offsetY).toBe(0);
     expect(result.current.position).toBe(XP_DROP_DEFAULTS.position);
   });

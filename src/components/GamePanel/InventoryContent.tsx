@@ -174,7 +174,7 @@ export const InventoryContent: React.FC<InventoryContentProps> = ({
   onPickInventoryTagColor,
   tooltipsEnabled = true,
 }) => {
-  const { bindTooltip, updateTooltip, hideTooltip } = useTooltip();
+  const { bindTooltip, updateTooltip } = useTooltip();
   const uiScale = usePanelContentScale();
   const { bindContextMenu } = useContextMenu();
   const [dragState, setDragState] = useState<DragState | null>(null);
@@ -218,13 +218,9 @@ export const InventoryContent: React.FC<InventoryContentProps> = ({
   useEffect(() => {
     const hovered = hoveredSlotRef.current;
     if (!hovered || !objTypeLoader) return;
-    if (!tooltipsEnabled) {
-      hideTooltip();
-      return;
-    }
     const content = buildInventoryTooltip(hovered.itemId, objTypeLoader, shiftMeansDrop);
     if (content) updateTooltip(hovered.el, content);
-  }, [shiftMeansDrop, objTypeLoader, updateTooltip, hideTooltip, tooltipsEnabled]);
+  }, [shiftMeansDrop, objTypeLoader, updateTooltip]);
 
   const handleItemClick = useCallback(
     (index: number, mouseDownEvent: Pick<React.MouseEvent, 'clientX' | 'clientY' | 'timeStamp'>, shiftDrop = false) => {
@@ -558,8 +554,10 @@ export const InventoryContent: React.FC<InventoryContentProps> = ({
         const pressed = dragState !== null && !dragState.isDragging && dragState.sourceIndex === index;
 
         const tooltipBinding =
-          slot && objTypeLoader && !dragState?.isDragging && tooltipsEnabled
-            ? bindTooltip(() => buildInventoryTooltip(slot.id, objTypeLoader, shiftMeansDrop))
+          slot && objTypeLoader && !dragState?.isDragging
+            ? bindTooltip(() => buildInventoryTooltip(slot.id, objTypeLoader, shiftMeansDrop), {
+                card: tooltipsEnabled,
+              })
             : ({} as Partial<ReturnType<typeof bindTooltip>>);
 
         const contextMenuHandlers =

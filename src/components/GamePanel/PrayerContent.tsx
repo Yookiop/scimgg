@@ -554,14 +554,17 @@ export const PrayerContent: React.FC<PrayerContentProps> = ({
               }}
               onContextMenu={contextMenuProps.onContextMenu}
               onPointerDownCapture={contextMenuProps.onPointerDownCapture}
-              {...(dragState?.isDragging || !tooltipsEnabled
+              {...(dragState?.isDragging
                 ? {}
-                : bindTooltip(() => {
-                    if (slot.prayer && slot.available) {
-                      return buildPrayerTooltip(slot.label, isActive(slot.prayer));
-                    }
-                    return { lines: [{ spans: [{ text: slot.label, color: OSRS_COLORS.white }] }] };
-                  }))}
+                : bindTooltip(
+                    () => {
+                      if (slot.prayer && slot.available) {
+                        return buildPrayerTooltip(slot.label, isActive(slot.prayer));
+                      }
+                      return { lines: [{ spans: [{ text: slot.label, color: OSRS_COLORS.white }] }] };
+                    },
+                    { card: tooltipsEnabled },
+                  ))}
               style={{
                 position: 'absolute',
                 left: pos.x,

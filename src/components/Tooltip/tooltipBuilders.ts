@@ -2,7 +2,7 @@ import { resolveDefaultInventoryAction, resolveEquipmentItemName } from '../../d
 import type { LocType } from '../../rs/config/loctype/LocType';
 import type { NpcType } from '../../rs/config/npctype/NpcType';
 import type { ObjTypeLoader } from '../../rs/config/objtype/ObjTypeLoader';
-import { TOOLTIP_COLORS, type TooltipContent } from './tooltipTypes';
+import { ACTION_TEXT_COLORS, npcLevelColor, TOOLTIP_COLORS, type TooltipContent } from './tooltipTypes';
 
 export function buildInventoryTooltip(
   itemId: number,
@@ -126,8 +126,14 @@ export function buildEquipmentStatsTooltip(): TooltipContent {
 /**
  * @param targetColor NPC Highlights paints the hover text in the NPC's highlight
  * color, so the left-click target reads as tagged before the menu is ever opened.
+ * @param playerCombatLevel Colours the monster's level in the action line the way the client
+ * does: green below the player's level, yellow level, red above.
  */
-export function buildNpcTooltip(npcType: NpcType, targetColor?: string): TooltipContent | null {
+export function buildNpcTooltip(
+  npcType: NpcType,
+  targetColor?: string,
+  playerCombatLevel?: number,
+): TooltipContent | null {
   const name = npcType.name || 'NPC';
   const action = npcType.actions.find((a): a is string => a !== undefined && a !== null);
   if (!action) return null;
@@ -140,6 +146,11 @@ export function buildNpcTooltip(npcType: NpcType, targetColor?: string): Tooltip
           { text: name + levelSuffix, color: targetColor ?? TOOLTIP_COLORS.npc },
         ],
       },
+    ],
+    actionText: [
+      { text: `${action} `, color: ACTION_TEXT_COLORS.action },
+      { text: name, color: targetColor ?? ACTION_TEXT_COLORS.npcName },
+      ...(levelSuffix ? [{ text: levelSuffix, color: npcLevelColor(npcType.combatLevel, playerCombatLevel) }] : []),
     ],
   };
 }

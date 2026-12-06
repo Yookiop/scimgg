@@ -10,7 +10,7 @@ import {
   buildMenuEntryTooltip,
   buildNpcTooltip,
 } from '../tooltipBuilders';
-import { TOOLTIP_COLORS, tooltipPlainText } from '../tooltipTypes';
+import { ACTION_TEXT_COLORS, TOOLTIP_COLORS } from '../tooltipTypes';
 
 const ITEM_ID = 28991;
 const ITEM_NAME = 'Atlatl dart';
@@ -87,6 +87,34 @@ describe('buildNpcTooltip', () => {
   it('paints the target in the highlight color when NPC Highlights supplies one', () => {
     expect(buildNpcTooltip(YAMA, '#6fb0ae')?.lines[0]?.spans[1]?.color).toBe('#6fb0ae');
   });
+
+  it('names the action and the monster on the action line, in white and yellow', () => {
+    expect(buildNpcTooltip(YAMA, undefined, 126)?.actionText).toEqual([
+      { text: 'Attack ', color: ACTION_TEXT_COLORS.action },
+      { text: 'Yama', color: ACTION_TEXT_COLORS.npcName },
+      { text: '  (level-700)', color: ACTION_TEXT_COLORS.levelHigher },
+    ]);
+  });
+
+  it.each([
+    { playerLevel: 700, expected: ACTION_TEXT_COLORS.levelEqual },
+    { playerLevel: 126, expected: ACTION_TEXT_COLORS.levelHigher },
+    { playerLevel: 1264, expected: ACTION_TEXT_COLORS.levelLower },
+  ])("colours the monster's level against a player at $playerLevel", ({ playerLevel, expected }) => {
+    expect(buildNpcTooltip(YAMA, undefined, playerLevel)?.actionText?.[2]?.color).toBe(expected);
+  });
+
+  it('leaves a level-0 NPC without a level run', () => {
+    const banker = new NpcType(1, CACHE_INFO);
+    banker.name = 'Banker';
+    banker.combatLevel = 0;
+    banker.actions = ['Talk-to'];
+
+    expect(buildNpcTooltip(banker, undefined, 126)?.actionText?.map((span) => span.text)).toEqual([
+      'Talk-to ',
+      'Banker',
+    ]);
+  });
 });
 
 describe('buildMenuEntryTooltip', () => {
@@ -107,23 +135,5 @@ describe('buildMenuEntryTooltip', () => {
 
   it('has nothing to show for a targetless entry', () => {
     expect(buildMenuEntryTooltip({ action: 'Walk here' })).toBeNull();
-  });
-});
-
-describe('tooltipPlainText', () => {
-  it('joins the first line into the action line, without its colors', () => {
-    expect(
-      tooltipPlainText({
-        lines: [
-          {
-            spans: [
-              { text: 'Drink ', color: TOOLTIP_COLORS.action },
-              { text: 'Prayer potion(3)', color: TOOLTIP_COLORS.item },
-            ],
-          },
-        ],
-      }),
-    ).toBe('Drink Prayer potion(3)');
-    expect(tooltipPlainText({ lines: [] })).toBe('');
   });
 });

@@ -34,13 +34,20 @@ describe('useNpcHighlights', () => {
   });
 
   describe('loading and initialization', () => {
-    it('returns defaults when loadSetting returns null', () => {
+    it('returns the authored tags when loadSetting returns null', () => {
       const { result } = renderHook(() => useNpcHighlights());
 
-      expect(result.current.highlights).toEqual([]);
+      expect(result.current.highlights.map(({ npcTypeId, mode }) => `${npcTypeId}:${mode}`)).toEqual([
+        '7702:trueTile',
+        '7703:trueTile',
+        '12821:trueTile',
+        '12821:swTile',
+        '7707:trueTile',
+        '7706:hull',
+      ]);
       expect(result.current.showHighlights).toBe(true);
       expect(result.current.lastColor).toBe(DEFAULT_NPC_HIGHLIGHT_COLOR);
-      expect(result.current.groupedByNpc.size).toBe(0);
+      expect(result.current.groupedByNpc.size).toBe(5);
     });
 
     it('loads valid highlights from storage', () => {
@@ -230,6 +237,7 @@ describe('useNpcHighlights', () => {
     });
 
     it('setHighlightColor adds missing highlight and updates lastColor', () => {
+      storageMocks.loadSetting.mockReturnValue({ highlights: [] });
       const { result } = renderHook(() => useNpcHighlights());
 
       act(() => {
@@ -273,6 +281,7 @@ describe('useNpcHighlights', () => {
     });
 
     it('seedBossDefault adds a true-tile highlight for a boss once', () => {
+      storageMocks.loadSetting.mockReturnValue({ highlights: [], seededBossDefaults: [] });
       const { result } = renderHook(() => useNpcHighlights());
 
       act(() => {
@@ -291,6 +300,7 @@ describe('useNpcHighlights', () => {
     });
 
     it('seedBossDefault does not re-add a boss the user has removed', () => {
+      storageMocks.loadSetting.mockReturnValue({ highlights: [], seededBossDefaults: [] });
       const { result } = renderHook(() => useNpcHighlights());
 
       act(() => {
@@ -342,6 +352,7 @@ describe('useNpcHighlights', () => {
     });
 
     it('saves after state changes', () => {
+      storageMocks.loadSetting.mockReturnValue({ highlights: [] });
       const { result } = renderHook(() => useNpcHighlights());
 
       act(() => {

@@ -1,5 +1,6 @@
+import { PERSISTED_SETTINGS_KEY } from '../../hooks/usePersistedSettings';
 import { presetGpuStatus } from '../../util/gpuDetection';
-import { setStorageNamespace } from '../../util/storage';
+import { loadSetting, saveSetting, setStorageNamespace } from '../../util/storage';
 import { harnessGpuStatus } from './harnessSurfaces';
 
 /**
@@ -19,6 +20,10 @@ export const HARNESS_STORAGE_NAMESPACE = 'ui-harness:';
  */
 export function installHarnessEnvironment(open: readonly string[] = []): void {
   setStorageNamespace(HARNESS_STORAGE_NAMESPACE);
+  // `?open=` drives every surface by pressing its launcher, which the authored default layout
+  // puts away for a clean in-game HUD. The harness shows the whole row, whoever's profile it is.
+  const stored = loadSetting<Record<string, unknown>>(PERSISTED_SETTINGS_KEY);
+  saveSetting(PERSISTED_SETTINGS_KEY, { ...(stored ?? {}), hiddenChrome: [] });
   // The GPU probe allocates a real WebGL2 context and several components call
   // it independently. Seed the answer so the harness never creates one; the
   // GPU surfaces (`?open=hardware-warning`, `?open=webgl2-gate`) seed theirs.
