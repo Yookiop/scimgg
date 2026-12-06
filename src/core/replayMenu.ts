@@ -2,6 +2,8 @@ export interface ReplayMenuLeaf {
   readonly action: string;
   readonly target?: string;
   readonly targetColor?: string;
+  /** A monster's level run, with the colour the client gave it (see ContextMenuEntry.targetLevel). */
+  readonly targetLevel?: { readonly text: string; readonly color: string };
   readonly disabled?: boolean;
   readonly clickType?: 'yellow' | 'red';
 }
@@ -120,6 +122,7 @@ function copyLeaf(leaf: ReplayMenuLeaf): ReplayMenuLeaf {
     action: leaf.action,
     ...(leaf.target === undefined ? {} : { target: leaf.target }),
     ...(leaf.targetColor === undefined ? {} : { targetColor: leaf.targetColor }),
+    ...(leaf.targetLevel === undefined ? {} : { targetLevel: { ...leaf.targetLevel } }),
     ...(leaf.disabled === undefined ? {} : { disabled: leaf.disabled }),
     ...(leaf.clickType === undefined ? {} : { clickType: leaf.clickType }),
   };

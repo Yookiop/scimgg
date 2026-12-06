@@ -3,6 +3,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getActionText, setActionText } from '../../../hooks/useActionText';
 import type { ObjTypeLoader } from '../../../rs/config/objtype/ObjTypeLoader';
 import { ContextMenuOverlay, ContextMenuProvider } from '../../ContextMenu';
 import { TooltipOverlay, TooltipProvider } from '../../Tooltip';
@@ -41,6 +42,8 @@ function spriteSourcesInSlot(testId: string): string[] {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  setActionText('tooltip', null);
+  setActionText('scene', null);
 });
 
 describe('EquipmentContent', () => {
@@ -173,6 +176,22 @@ describe('EquipmentContent', () => {
     // Then: the tooltip continues to advertise the existing removal action.
     expect(screen.getByText('Remove')).toBeInTheDocument();
     expect(screen.getByText('ammunition')).toBeInTheDocument();
+  });
+
+  it('drops the equipped slot label when item tooltips are switched off, leaving the action line', () => {
+    // Given: item tooltips are off, as in the shipped layout.
+    renderEquipmentContent({ equippedAmmo: { id: 28991 }, tooltipsEnabled: false });
+
+    // When: the user hovers the equipped slot.
+    fireEvent.mouseEnter(screen.getByTestId('equipment-slot-ammo'));
+
+    // Then: no card beside the cursor, but the viewport's action line still names the click.
+    expect(screen.queryByText('Remove')).toBeNull();
+    expect(
+      getActionText()
+        ?.map((span) => span.text)
+        .join(''),
+    ).toBe('Remove ammunition');
   });
 
   it('does not fire an ammo unequip when the ammo slot is empty', () => {

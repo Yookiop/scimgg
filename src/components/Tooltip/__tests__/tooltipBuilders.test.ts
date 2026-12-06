@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+﻿import { describe, expect, it } from 'vitest';
+import { NPC_LEVEL_COLORS } from '../../../data/npcLevelColor';
 import type { CacheInfo } from '../../../rs/cache/CacheInfo';
 import { NpcType } from '../../../rs/config/npctype/NpcType';
 import { ObjType } from '../../../rs/config/objtype/ObjType';
@@ -92,14 +93,14 @@ describe('buildNpcTooltip', () => {
     expect(buildNpcTooltip(YAMA, undefined, 126)?.actionText).toEqual([
       { text: 'Attack ', color: ACTION_TEXT_COLORS.action },
       { text: 'Yama', color: ACTION_TEXT_COLORS.npcName },
-      { text: '  (level-700)', color: ACTION_TEXT_COLORS.levelHigher },
+      { text: '  (level-700)', color: NPC_LEVEL_COLORS.higher },
     ]);
   });
 
   it.each([
-    { playerLevel: 700, expected: ACTION_TEXT_COLORS.levelEqual },
-    { playerLevel: 126, expected: ACTION_TEXT_COLORS.levelHigher },
-    { playerLevel: 1264, expected: ACTION_TEXT_COLORS.levelLower },
+    { playerLevel: 700, expected: NPC_LEVEL_COLORS.equal },
+    { playerLevel: 126, expected: NPC_LEVEL_COLORS.higher },
+    { playerLevel: 1264, expected: NPC_LEVEL_COLORS.lower },
   ])("colours the monster's level against a player at $playerLevel", ({ playerLevel, expected }) => {
     expect(buildNpcTooltip(YAMA, undefined, playerLevel)?.actionText?.[2]?.color).toBe(expected);
   });

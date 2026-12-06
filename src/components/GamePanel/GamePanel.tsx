@@ -1197,6 +1197,7 @@ export const GamePanel: React.FC<GamePanelProps> = ({
             onUnequipAmmo={onUnequipAmmo}
             onEquipmentSlotClick={onEquipmentSlotClick}
             objTypeLoader={objTypeLoader}
+            tooltipsEnabled={itemTooltipsEnabled}
           />
         );
       case 'settings':

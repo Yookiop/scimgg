@@ -992,14 +992,10 @@ export const InterfaceControls: React.FC<InterfaceControlsProps & InterfaceSlots
           onReset={() => {
             if (showItemTooltips !== D.itemTooltipsEnabled) onShowItemTooltipsToggle();
           }}
-          searchId={settingsSearchId('Interface', 'Inventory item tooltips')}
-          hint="The item's name and dose, above the slot you hover."
+          searchId={settingsSearchId('Interface', 'Item tooltips')}
+          hint="The item's name and actions, above the slot you hover \u2014 in the inventory and on equipment."
         >
-          <OsrsCheckbox
-            checked={showItemTooltips}
-            onChange={onShowItemTooltipsToggle}
-            label="Inventory item tooltips"
-          />
+          <OsrsCheckbox checked={showItemTooltips} onChange={onShowItemTooltipsToggle} label="Item tooltips" />
         </SettingRow>
       </div>
 

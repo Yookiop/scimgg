@@ -138,10 +138,9 @@ export interface TopChromeProps {
     readonly onOpenedOnce?: () => void;
   };
   /**
-   * Plugins, in the window's top-right corner, toggling its drawer, with the community links beside
-   * it as one corner group. While the drawer is open the button shows pressed and the group moves
-   * left past it (`inset`, its width in window pixels), as the row does past Settings; a drawer that
-   * covers the whole window (inset 0) hides it instead.
+   * Plugins, in the window's top-right corner, toggling its drawer. While the drawer is open the
+   * button shows pressed and the group moves left past it (`inset`, its width in window pixels), as
+   * the row does past Settings; a drawer that covers the whole window (inset 0) hides it instead.
    */
   readonly plugins: { readonly open: boolean; readonly inset: number; readonly onToggle: () => void } | null;
   /**
@@ -620,7 +619,7 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
   // Hidden under a full-window drawer, or giving way to the row where both drawers leave no room.
   const pluginsHidden = rowTucked || (pluginsRect !== null && !pluginsClearOfRow(pluginsRect, row, zoom));
   const shownPlugins = plugins && !pluginsHidden ? pluginsRect : null;
-  // Panels snap against the corner group (the community links and Plugins) while it is shown.
+  // Panels snap against the corner group (Plugins) while it is shown.
   usePassiveSnapTarget('nav-corner', cornerRef, shownPlugins !== null);
   const pluginsKey = shownPlugins ? rectKey(shownPlugins) : '';
   // biome-ignore lint/correctness/useExhaustiveDependencies: pluginsKey stands for shownPlugins' values.
@@ -1164,8 +1163,7 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
           {encounterTool.content}
         </EncounterWorkbench>
       )}
-      {/* The community links and Plugins are one corner group, measured, placed and avoided as one
-          rect. */}
+      {/* Plugins is its own corner group, measured, placed and avoided as one rect. */}
       {plugins && (
         <div
           ref={pluginsProbeRef}

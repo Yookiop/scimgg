@@ -721,7 +721,7 @@ export const ContextMenuOverlay: React.FC = () => {
             return (
               /* biome-ignore lint/a11y/useFocusableInteractive: pointer-only game chrome; rows take no focus (Keyboard and focus policy). */
               <div
-                key={`${entry.action}:${entry.target ?? ''}:${entry.targetColor ?? ''}:${entry.clickType ?? ''}:${entry.disabled ? 'disabled' : 'enabled'}`}
+                key={`${entry.action}:${entry.target ?? ''}:${entry.targetColor ?? ''}:${entry.targetLevel?.text ?? ''}:${entry.clickType ?? ''}:${entry.disabled ? 'disabled' : 'enabled'}`}
                 role="menuitem"
                 style={{
                   padding: entry.submenu && entry.submenu.length > 0 ? '2px 16px 2px 4px' : '2px 4px',
@@ -757,6 +757,18 @@ export const ContextMenuOverlay: React.FC = () => {
                     }}
                   >
                     {entry.target}
+                  </span>
+                )}
+                {entry.targetLevel && (
+                  <span
+                    style={{
+                      fontFamily: '"RuneScape Bold 12", sans-serif',
+                      fontSize: `${Math.round(18 * scale)}px`,
+                      color: isDisabled ? colors.disabled : entry.targetLevel.color,
+                      textShadow: '1px 1px 0 rgba(0, 0, 0, 0.7)',
+                    }}
+                  >
+                    {entry.targetLevel.text}
                   </span>
                 )}
                 {entry.submenu && entry.submenu.length > 0 && (
@@ -912,10 +924,27 @@ export const ContextMenuOverlay: React.FC = () => {
                             color: isDisabled ? colors.disabled : (currentTextEntry.targetColor ?? colors.target),
                             textShadow: '1px 1px 0 rgba(0, 0, 0, 0.7)',
                             marginLeft: `${Math.round(4 * scale)}px`,
-                            marginRight: currentSwatches.length > 0 ? `${Math.round(8 * scale)}px` : 0,
+                            marginRight: currentTextEntry.targetLevel
+                              ? 0
+                              : currentSwatches.length > 0
+                                ? `${Math.round(8 * scale)}px`
+                                : 0,
                           }}
                         >
                           {currentTextEntry.target}
+                        </span>
+                      )}
+                      {currentTextEntry.targetLevel && (
+                        <span
+                          style={{
+                            fontFamily: '"RuneScape Bold 12", sans-serif',
+                            fontSize: `${Math.round(18 * scale)}px`,
+                            color: isDisabled ? colors.disabled : currentTextEntry.targetLevel.color,
+                            textShadow: '1px 1px 0 rgba(0, 0, 0, 0.7)',
+                            marginRight: currentSwatches.length > 0 ? `${Math.round(8 * scale)}px` : 0,
+                          }}
+                        >
+                          {currentTextEntry.targetLevel.text}
                         </span>
                       )}
                     </div>

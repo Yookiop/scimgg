@@ -40,6 +40,8 @@ interface EquipmentContentProps {
    */
   onUnequipAmmo?: (slot: AmmoSlot) => void;
   objTypeLoader?: ObjTypeLoader;
+  /** Interface \u2192 Tooltips \u2192 Item tooltips; off keeps the hover card off every worn slot too. */
+  tooltipsEnabled?: boolean;
 }
 
 const PANEL_WIDTH = 204;
@@ -330,6 +332,7 @@ export const EquipmentContent: React.FC<EquipmentContentProps> = ({
   inventory,
   onUnequipAmmo,
   objTypeLoader,
+  tooltipsEnabled = true,
 }) => {
   const { bindTooltip } = useTooltip();
   const { bindContextMenu } = useContextMenu();
@@ -434,26 +437,29 @@ export const EquipmentContent: React.FC<EquipmentContentProps> = ({
 
   const bindSlotTooltip = (slot: string) => {
     const itemId = playerEquipment?.[slot as keyof PlayerEquipment];
-    return bindTooltip(() => {
-      if (itemId !== undefined)
-        return (
-          buildEquipmentTooltip(itemId, objTypeLoader) ?? {
-            lines: [
-              {
-                spans: [
-                  { text: 'Remove ', color: '#ffffff' },
-                  { text: 'item', color: '#00ffff' },
-                ],
-              },
-            ],
-          }
-        );
-      return {
-        lines: [
-          { spans: [{ text: slot.charAt(0).toUpperCase() + slot.slice(1), color: THEME.colors.native.orangeHover }] },
-        ],
-      };
-    });
+    return bindTooltip(
+      () => {
+        if (itemId !== undefined)
+          return (
+            buildEquipmentTooltip(itemId, objTypeLoader) ?? {
+              lines: [
+                {
+                  spans: [
+                    { text: 'Remove ', color: '#ffffff' },
+                    { text: 'item', color: '#00ffff' },
+                  ],
+                },
+              ],
+            }
+          );
+        return {
+          lines: [
+            { spans: [{ text: slot.charAt(0).toUpperCase() + slot.slice(1), color: THEME.colors.native.orangeHover }] },
+          ],
+        };
+      },
+      { card: tooltipsEnabled },
+    );
   };
 
   const bindSlotMouseDown = (slot: string) => {
@@ -473,28 +479,31 @@ export const EquipmentContent: React.FC<EquipmentContentProps> = ({
   };
 
   const bindAmmoTooltip = (ammo: SupplyItem | null | undefined, removable: boolean) =>
-    bindTooltip(() => {
-      if (ammo) {
-        const content = buildEquipmentTooltip(ammo.id, objTypeLoader, removable) ?? {
-          lines: [
-            {
-              spans: [
-                ...(removable ? [{ text: 'Remove ', color: '#ffffff' }] : []),
-                { text: 'ammunition', color: '#00ffff' },
-              ],
-            },
-          ],
-        };
-        // Ammunition never runs out in the simulator, so the tooltip states it rather
-        // than leaving it to be inferred.
+    bindTooltip(
+      () => {
+        if (ammo) {
+          const content = buildEquipmentTooltip(ammo.id, objTypeLoader, removable) ?? {
+            lines: [
+              {
+                spans: [
+                  ...(removable ? [{ text: 'Remove ', color: '#ffffff' }] : []),
+                  { text: 'ammunition', color: '#00ffff' },
+                ],
+              },
+            ],
+          };
+          // Ammunition never runs out in the simulator, so the tooltip states it rather
+          // than leaving it to be inferred.
+          return {
+            lines: [...content.lines, { spans: [{ text: 'Unlimited', color: THEME.colors.native.label }] }],
+          };
+        }
         return {
-          lines: [...content.lines, { spans: [{ text: 'Unlimited', color: THEME.colors.native.label }] }],
+          lines: [{ spans: [{ text: 'Ammunition', color: THEME.colors.native.orangeHover }] }],
         };
-      }
-      return {
-        lines: [{ spans: [{ text: 'Ammunition', color: THEME.colors.native.orangeHover }] }],
-      };
-    });
+      },
+      { card: tooltipsEnabled },
+    );
 
   /**
    * The worn slot and the quiver share one path: the encounter sees every primary click first,

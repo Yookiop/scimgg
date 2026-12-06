@@ -136,18 +136,11 @@ export const TOOLTIP_COLORS = {
 
 /**
  * The viewport action line's colours, which follow the client rather than the card: the verb in
- * white, a monster's name in yellow, and its level green/yellow/red against the player's own.
+ * white and a monster's name in yellow. Its level takes {@link NPC_LEVEL_COLORS}.
  */
 export const ACTION_TEXT_COLORS = {
   action: '#ffffff',
   npcName: '#ffff00',
-  levelLower: '#00ff00',
-  levelEqual: '#ffff00',
-  levelHigher: '#ff0000',
 } as const;
 
-/** The client's combat-level colour: the player's own level (or an unknown one) is yellow. */
-export function npcLevelColor(npcLevel: number, playerCombatLevel: number | undefined): string {
-  if (playerCombatLevel === undefined || npcLevel === playerCombatLevel) return ACTION_TEXT_COLORS.levelEqual;
-  return npcLevel < playerCombatLevel ? ACTION_TEXT_COLORS.levelLower : ACTION_TEXT_COLORS.levelHigher;
-}
+export { NPC_LEVEL_COLORS, npcLevelColor } from '../../data/npcLevelColor';

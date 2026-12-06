@@ -27,7 +27,11 @@ export interface NpcHighlightEntry {
   color: string;
 }
 
-export const DEFAULT_NPC_HIGHLIGHT_COLOR = '#6fb0ae';
+/**
+ * The colour a new tag gets, and the one every pre-tagged boss arrives in: the player's own pick
+ * (a bright cyan), so a tag they did not recolour still stands off the arena floor.
+ */
+export const DEFAULT_NPC_HIGHLIGHT_COLOR = '#00FFE2';
 
 /**
  * Outline thickness per mode, on the same 0.5-10 UI scale as the Tile Markers' Border width, so one

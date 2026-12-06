@@ -118,6 +118,7 @@ import type { Inventory } from '../types/inventory';
 import type { LineMarker, TileEdgeRef } from '../types/lineMarkers';
 import { DEFAULT_LINE_MARKER_WIDTH } from '../types/lineMarkers';
 import {
+  DEFAULT_NPC_HIGHLIGHT_COLOR,
   DEFAULT_NPC_HIGHLIGHT_WIDTHS,
   getNpcHighlightMenuColor,
   type NpcHighlightEntry,
@@ -2405,6 +2406,9 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     [renderedLocs, hiddenLocIds],
   );
 
+  // The menu and the hover line colour a monster's level against the player's own, as the client does.
+  const playerCombatLevel = useMemo(() => combatLevelFromBaseStats(simulationState.stats), [simulationState.stats]);
+
   const entityContext = useMemo(
     (): ViewportEntityContext => ({
       // The no-ray footprint menu offers the same primary NPC as the coarse ray box, or none.
@@ -2419,6 +2423,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
       pickGroundItems,
       objTypeLoader,
       npcMenuColor,
+      playerCombatLevel,
     }),
     [
       fallbackPrimaryNpc,
@@ -2429,6 +2434,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
       pickGroundItems,
       objTypeLoader,
       npcMenuColor,
+      playerCombatLevel,
     ],
   );
 
@@ -2436,9 +2442,6 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
   const handleHoveredNpcChange = useCallback((actorId: string | null) => {
     hoveredNpcActorIdRef.current = actorId;
   }, []);
-
-  // Hover text colours a monster's level against the player's own, as the client does.
-  const playerCombatLevel = useMemo(() => combatLevelFromBaseStats(simulationState.stats), [simulationState.stats]);
 
   // An encounter interface open over the game view blocks it: the scene takes no click, menu or hover until it closes.
   const sceneInputBlocked = encounterInterfaceBlocksGameView(simulationState.encounter);
@@ -3191,7 +3194,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                     <TileMarkerColorPicker
                       isOpen={npcTagPickerState !== null}
                       anchor={npcTagPickerState?.anchor ?? null}
-                      initialColor={npcTagPickerState?.initialColor ?? '#00ffff'}
+                      initialColor={npcTagPickerState?.initialColor ?? DEFAULT_NPC_HIGHLIGHT_COLOR}
                       initialOpacity={1}
                       onApply={handleApplyNpcTagColor}
                       onCancel={handleCloseNpcTagColorPicker}

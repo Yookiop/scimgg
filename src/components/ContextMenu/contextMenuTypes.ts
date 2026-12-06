@@ -7,6 +7,12 @@ export interface ContextMenuEntry {
   action: string;
   target?: string;
   targetColor?: string;
+  /**
+   * A monster's level, rendered after {@link target} in the client's combat-level colour
+   * (green/yellow/red against the player's own). Kept apart from `target` so one row can carry
+   * two colours; both are recorded together into a replay menu.
+   */
+  targetLevel?: { readonly text: string; readonly color: string };
   onClick?: () => void;
   submenu?: ContextMenuEntry[];
   disabled?: boolean;

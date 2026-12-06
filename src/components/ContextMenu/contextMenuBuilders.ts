@@ -2,6 +2,7 @@ import type { LocWithType } from '../../cache/CacheManager';
 import { isEquipInventoryAction } from '../../data/equipInventoryActions';
 import { resolveEquipmentItemName, resolveInventoryActions } from '../../data/equipmentCatalog';
 import type { ItemActionOption } from '../../data/itemEffects';
+import { npcLevelColor } from '../../data/npcLevelColor';
 import type { PickedNpc, Ray3D } from '../../render/scene/npcPick';
 import type { LocType } from '../../rs/config/loctype/LocType';
 import type { NpcType } from '../../rs/config/npctype/NpcType';
@@ -140,6 +141,11 @@ export interface ViewportEntityContext {
    * HP Tracker by the actor's alive or dead state. `actorId` is the simulation id.
    */
   npcMenuColor?: (npcTypeId: number, actorId?: string) => string | undefined;
+  /**
+   * The player's own combat level, which colours a monster's level in its menu entries and hover
+   * text (green below, yellow level, red above). Absent leaves the level in the row's own colour.
+   */
+  playerCombatLevel?: number;
 }
 
 export interface TileMarkerMenuCallbacks {
@@ -581,9 +587,23 @@ function buildNpcEntriesForRay(
       const isAttackTarget = ctx.attackTargetActorId === picked.actorId;
       const targetColor = ctx.npcMenuColor?.(picked.npcTypeId, picked.actorId) ?? TARGET_COLORS.npc;
       entries.push(
-        ...buildNpcContextEntries(npcType, targetColor, picked.position, onTileClick, clickHandler, isAttackTarget),
+        ...buildNpcContextEntries(
+          npcType,
+          targetColor,
+          ctx.playerCombatLevel,
+          picked.position,
+          onTileClick,
+          clickHandler,
+          isAttackTarget,
+        ),
       );
-      const highlightEntry = buildNpcHighlightEntry(npcType, picked.npcTypeId, targetColor, npcHighlightContext);
+      const highlightEntry = buildNpcHighlightEntry(
+        npcType,
+        picked.npcTypeId,
+        targetColor,
+        npcHighlightContext,
+        ctx.playerCombatLevel,
+      );
       if (highlightEntry) entries.push(highlightEntry);
     }
 
@@ -602,12 +622,19 @@ function buildNpcEntriesForRay(
         const entries = buildNpcContextEntries(
           npcType,
           targetColor,
+          ctx.playerCombatLevel,
           ctx.npcPosition,
           onTileClick,
           onNpcAction,
           isAttackTarget,
         );
-        const highlightEntry = buildNpcHighlightEntry(npcType, ctx.npcId, targetColor, npcHighlightContext);
+        const highlightEntry = buildNpcHighlightEntry(
+          npcType,
+          ctx.npcId,
+          targetColor,
+          npcHighlightContext,
+          ctx.playerCombatLevel,
+        );
         if (highlightEntry) entries.push(highlightEntry);
         return entries;
       } catch (error) {
@@ -628,9 +655,26 @@ function npcMenuName(name: string, defaultColor: string): { name: string; color:
   return { name, color: defaultColor };
 }
 
+/**
+ * The name row a monster's entries share: the `*` marking the current attack target, the name, and
+ * its level as a separate run so the row can paint the level green/yellow/red by combat level.
+ */
+function npcMenuTarget(
+  npcType: NpcType,
+  name: string,
+  playerCombatLevel: number | undefined,
+  isAttackTarget = false,
+): Pick<ContextMenuEntry, 'target' | 'targetLevel'> {
+  const target = `${isAttackTarget ? '*' : ''}${name}`;
+  if (npcType.combatLevel <= 0) return { target };
+  const text = `  (level-${npcType.combatLevel})`;
+  return { target, targetLevel: { text, color: npcLevelColor(npcType.combatLevel, playerCombatLevel) } };
+}
+
 function buildNpcContextEntries(
   npcType: NpcType,
   targetColor: string,
+  playerCombatLevel: number | undefined,
   npcPosition?: Coordinate,
   onTileClick?: (coord: Coordinate) => void,
   onNpcAction?: (coord: Coordinate, action: NpcClickAction) => void,
@@ -639,8 +683,7 @@ function buildNpcContextEntries(
 ): ContextMenuEntry[] {
   const entries: ContextMenuEntry[] = [];
   const { name, color } = npcMenuName(npcType.name || 'NPC', targetColor);
-  const levelSuffix = npcType.combatLevel > 0 ? `  (level-${npcType.combatLevel})` : '';
-  const target = `${isAttackTarget ? '*' : ''}${name}${levelSuffix}`;
+  const targetParts = npcMenuTarget(npcType, name, playerCombatLevel, isAttackTarget);
 
   for (const action of npcType.actions) {
     if (action === undefined || action === null) continue;
@@ -649,12 +692,18 @@ function buildNpcContextEntries(
       if (onNpcAction) onClick = () => onNpcAction(npcPosition, action);
       else if (action === 'Attack' && onTileClick) onClick = () => onTileClick(npcPosition);
     }
-    entries.push({ action, target, targetColor: color, onClick, clickType: onClick ? 'red' : undefined });
+    entries.push({
+      action,
+      ...targetParts,
+      targetColor: color,
+      onClick,
+      clickType: onClick ? 'red' : undefined,
+    });
   }
 
   entries.push({
     action: 'Examine',
-    target,
+    ...targetParts,
     targetColor: color,
   });
 
@@ -666,12 +715,12 @@ function buildNpcHighlightEntry(
   npcTypeId: number,
   targetColor: string,
   npcHighlightContext?: NpcHighlightMenuContext,
+  playerCombatLevel?: number,
 ): ContextMenuEntry | null {
   if (!npcHighlightContext?.shiftKey) return null;
 
   const { name, color } = npcMenuName(npcType.name || 'NPC', targetColor);
-  const levelSuffix = npcType.combatLevel > 0 ? `  (level-${npcType.combatLevel})` : '';
-  const target = name + levelSuffix;
+  const targetParts = npcMenuTarget(npcType, name, playerCombatLevel);
 
   const modes: Array<{ mode: NpcHighlightMode; label: string }> = [
     { mode: 'trueTile', label: 'True Tile' },
@@ -682,7 +731,7 @@ function buildNpcHighlightEntry(
 
   return {
     action: 'Tag',
-    target,
+    ...targetParts,
     targetColor: color,
     submenu: modes.flatMap(({ mode, label }) => {
       const highlighted = npcHighlightContext.isHighlighted(npcTypeId, mode);

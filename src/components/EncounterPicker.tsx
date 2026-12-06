@@ -9,7 +9,6 @@ import type {
 import type { EncounterVariant } from '../core/encounters/types';
 import { ESC_PRIORITY, useEscapeLayer } from '../hooks/useEscapeLayer';
 import { hasTutorialsForEncounter } from '../tutorial/content';
-import { ReportIssues } from './CommunityLinks';
 import { EncounterCredits } from './EncounterCredits';
 import { ExperimentalCombinationsModal } from './ExperimentalCombinationsModal';
 import {
@@ -18,6 +17,7 @@ import {
   VARIANT_REWARD_ICON,
 } from './encounterPickerMeta';
 import { PixelSprite } from './PixelSprite';
+import { ReportIssues } from './ReportIssues';
 import { useBackdropDismiss } from './ui/backdropDismiss';
 import { CloseButton } from './ui/CloseButton';
 import { sheet } from './ui/mobileSheet';

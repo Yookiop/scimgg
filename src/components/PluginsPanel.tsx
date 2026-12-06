@@ -2831,10 +2831,19 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
                               step={0.5}
                               value={editingWidth[tileType] ?? String(style.width)}
                               onMouseDown={blockNonLeftClick}
-                              onChange={(e) => setEditingWidth((prev) => ({ ...prev, [tileType]: e.target.value }))}
+                              onChange={(e) => {
+                                // As Line Markers: commit each in-range value so the outline redraws
+                                // as it changes; the draft holds the incomplete ones ("", "0.", "12").
+                                const raw = e.target.value;
+                                setEditingWidth((prev) => ({ ...prev, [tileType]: raw }));
+                                const v = parseFloat(raw);
+                                if (Number.isFinite(v) && v >= 0.5 && v <= 10) {
+                                  onTileIndicatorStyleChange(tileType, 'width', v);
+                                }
+                              }}
                               onBlur={(e) => {
                                 const v = parseFloat(e.target.value);
-                                if (!Number.isNaN(v) && v >= 0.5 && v <= 10) {
+                                if (Number.isFinite(v) && v >= 0.5 && v <= 10) {
                                   onTileIndicatorStyleChange(tileType, 'width', v);
                                 }
                                 setEditingWidth((prev) => {

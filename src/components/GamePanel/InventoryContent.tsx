@@ -41,7 +41,7 @@ interface InventoryContentProps {
   antiDragCtrlToDrag?: boolean;
   onUntagItem?: (itemId: number) => void;
   onPickInventoryTagColor?: (itemId: number, initialColor?: string) => void;
-  /** Interface → Tooltips → Inventory item tooltips; off hides the hover label on every slot. */
+  /** Interface → Tooltips → Item tooltips; off hides the hover card, the action line stays. */
   tooltipsEnabled?: boolean;
 }
 

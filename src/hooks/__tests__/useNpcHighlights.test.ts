@@ -118,6 +118,36 @@ describe('useNpcHighlights', () => {
         },
       ]);
     });
+
+    it("reads tags and the picker's last colour saved at the old default as today's default", () => {
+      storageMocks.loadSetting.mockReturnValue({
+        highlights: [makeEntry(88, 'trueTile', { color: '#6fb0ae' }), makeEntry(88, 'swTile', { color: '#12ab34' })],
+        lastColor: '#6FB0AE',
+      });
+
+      const { result } = renderHook(() => useNpcHighlights());
+
+      expect(result.current.highlights).toEqual([
+        makeEntry(88, 'trueTile', { color: DEFAULT_NPC_HIGHLIGHT_COLOR }),
+        makeEntry(88, 'swTile', { color: '#12ab34' }),
+      ]);
+      expect(result.current.lastColor).toBe(DEFAULT_NPC_HIGHLIGHT_COLOR);
+    });
+
+    it('tags a new highlight in the default cyan', () => {
+      const { result } = renderHook(() => useNpcHighlights());
+
+      act(() => {
+        result.current.toggleHighlight('New NPC', 99, 'trueTile');
+      });
+
+      expect(result.current.highlights[result.current.highlights.length - 1]).toEqual({
+        npcName: 'New NPC',
+        npcTypeId: 99,
+        mode: 'trueTile',
+        color: '#00FFE2',
+      });
+    });
   });
 
   describe('actions', () => {

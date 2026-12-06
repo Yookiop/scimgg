@@ -33,7 +33,6 @@ import type { PlayerConfig } from '../types/player';
 import type { PlayerStats } from '../types/playerState';
 import type { SetupContextControls } from '../types/setupContext';
 import { BossPortrait } from './BossPortrait';
-import { ReportIssues } from './CommunityLinks';
 import { EncounterCredits } from './EncounterCredits';
 import { EncounterLoadoutSection } from './EncounterLoadoutSection';
 import { selectPlayerToggles, selectSetupToggles } from './EncounterPanel.helpers';
@@ -47,6 +46,7 @@ import {
   sharedSectionNote,
 } from './MechanicsSettings';
 import { ModifierGrid } from './ModifierSelector';
+import { ReportIssues } from './ReportIssues';
 import { ModifierDefaultsReset, ResetToDefaultsControl, useResetToDefaults } from './ResetToDefaults';
 import { StartingHitpointsField } from './StartingHitpointsField';
 import { OsrsButton } from './ui/OsrsButton';

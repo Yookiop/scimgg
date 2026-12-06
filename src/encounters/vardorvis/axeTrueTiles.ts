@@ -4,7 +4,7 @@ import type { MechanicsConfig } from '../../types/simulation';
 import { VARDORVIS_AXE_TRUE_TILES_KEY } from '../../types/vardorvis';
 
 /**
- * A strong yellow, our own choice rather than a plugin default: far in hue from the teal every boss is pre-tagged in (`DEFAULT_NPC_HIGHLIGHT_COLOR`) and bright against the arena's dark floor.
+ * A strong yellow, our own choice rather than a plugin default: far in hue from the colour every boss is pre-tagged in (`DEFAULT_NPC_HIGHLIGHT_COLOR`) and bright against the arena's dark floor.
  */
 export const AXE_TRUE_TILE_COLOR = '#ffd400';
 

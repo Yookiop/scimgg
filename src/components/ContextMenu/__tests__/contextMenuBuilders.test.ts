@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { NPC_LEVEL_COLORS } from '../../../data/npcLevelColor';
 import type { CacheInfo } from '../../../rs/cache/CacheInfo';
 import { NpcType } from '../../../rs/config/npctype/NpcType';
 import type { NpcTypeLoader } from '../../../rs/config/npctype/NpcTypeLoader';
@@ -726,6 +727,7 @@ function buildStackedNpcMenu(
   specs: Record<number, NpcTypeSpec>,
   onNpcActionByTarget?: (actorId: string, position: Coordinate) => void,
   attackTargetActorId?: string | null,
+  playerCombatLevel?: number,
 ) {
   const byId: Record<number, NpcType> = {};
   for (const [id, spec] of Object.entries(specs)) {
@@ -733,7 +735,7 @@ function buildStackedNpcMenu(
   }
   return buildViewportContextMenu({
     tile: STACK_TILE,
-    entityContext: { npcTypeLoader: loaderFor(byId), pickNpcs: () => picked, attackTargetActorId },
+    entityContext: { npcTypeLoader: loaderFor(byId), pickNpcs: () => picked, attackTargetActorId, playerCombatLevel },
     ray: STACK_RAY,
     screenPx: STACK_SCREEN_PX,
     onNpcActionByTarget,
@@ -750,8 +752,9 @@ describe('buildViewportContextMenu NPC stacking', () => {
   it('lists an Attack entry for every NPC under the cursor, pick order preserved', () => {
     const content = buildStackedNpcMenu([ZEK, XIL], SPECS);
 
-    const attacks = content?.entries.filter((entry) => entry.action === 'Attack').map((entry) => entry.target);
-    expect(attacks).toEqual(['Jal-Zek  (level-490)', 'Jal-Xil  (level-370)']);
+    const attacks = content?.entries.filter((entry) => entry.action === 'Attack');
+    expect(attacks?.map((entry) => entry.target)).toEqual(['Jal-Zek', 'Jal-Xil']);
+    expect(attacks?.map((entry) => entry.targetLevel?.text)).toEqual(['  (level-490)', '  (level-370)']);
   });
 
   it('stars the NPC the player is already attacking', () => {
@@ -760,12 +763,18 @@ describe('buildViewportContextMenu NPC stacking', () => {
     const labels = content?.entries
       .filter((entry) => entry.action === 'Attack' || entry.action === 'Examine')
       .map((entry) => entry.target);
-    expect(labels).toEqual([
-      'Jal-Zek  (level-490)',
-      '*Jal-Xil  (level-370)',
-      'Jal-Zek  (level-490)',
-      '*Jal-Xil  (level-370)',
-    ]);
+    expect(labels).toEqual(['Jal-Zek', '*Jal-Xil', 'Jal-Zek', '*Jal-Xil']);
+  });
+
+  it("colours each monster's level against the player's own", () => {
+    const levels = (playerCombatLevel: number) =>
+      buildStackedNpcMenu([ZEK, XIL], SPECS, undefined, null, playerCombatLevel)
+        ?.entries.filter((entry) => entry.action === 'Attack')
+        .map((entry) => entry.targetLevel?.color);
+
+    expect(levels(126)).toEqual([NPC_LEVEL_COLORS.higher, NPC_LEVEL_COLORS.higher]);
+    expect(levels(400)).toEqual([NPC_LEVEL_COLORS.higher, NPC_LEVEL_COLORS.lower]);
+    expect(levels(490)).toEqual([NPC_LEVEL_COLORS.equal, NPC_LEVEL_COLORS.lower]);
   });
 
   it('stars nothing while the player has no target', () => {
@@ -777,7 +786,8 @@ describe('buildViewportContextMenu NPC stacking', () => {
   it('groups every Examine below Walk here, like OSRS', () => {
     const content = buildStackedNpcMenu([ZEK, XIL], SPECS);
 
-    const order = content?.entries.map((entry) => `${entry.action}:${entry.target ?? ''}`) ?? [];
+    const order =
+      content?.entries.map((entry) => `${entry.action}:${entry.target ?? ''}${entry.targetLevel?.text ?? ''}`) ?? [];
     expect(order).toEqual([
       'Attack:Jal-Zek  (level-490)',
       'Attack:Jal-Xil  (level-370)',
@@ -792,9 +802,7 @@ describe('buildViewportContextMenu NPC stacking', () => {
     const onNpcActionByTarget = vi.fn<(actorId: string, position: Coordinate) => void>();
     const content = buildStackedNpcMenu([ZEK, XIL], SPECS, onNpcActionByTarget);
 
-    const xilAttack = content?.entries.find(
-      (entry) => entry.action === 'Attack' && entry.target === 'Jal-Xil  (level-370)',
-    );
+    const xilAttack = content?.entries.find((entry) => entry.action === 'Attack' && entry.target === 'Jal-Xil');
     xilAttack?.onClick?.();
 
     expect(onNpcActionByTarget).toHaveBeenCalledTimes(1);
@@ -805,7 +813,7 @@ describe('buildViewportContextMenu NPC stacking', () => {
     const content = buildStackedNpcMenu([ZEK, XIL], { 7704: XIL_SPEC });
 
     const attacks = content?.entries.filter((entry) => entry.action === 'Attack').map((entry) => entry.target);
-    expect(attacks).toEqual(['Jal-Xil  (level-370)']);
+    expect(attacks).toEqual(['Jal-Xil']);
   });
 
   it('does not route a non-Attack action (Talk-to) through the attack callback', () => {
@@ -864,8 +872,9 @@ describe('buildViewportContextMenu NPC stacking', () => {
     );
 
     expect(content?.entries.find((entry) => entry.action === 'Attack')).toMatchObject({
-      target: '*Example  (level-20)',
+      target: '*Example',
       targetColor: '#00FFFF',
+      targetLevel: { text: '  (level-20)', color: NPC_LEVEL_COLORS.equal },
     });
   });
 });

@@ -1,8 +1,9 @@
 import { resolveDefaultInventoryAction, resolveEquipmentItemName } from '../../data/equipmentCatalog';
+import { npcLevelColor } from '../../data/npcLevelColor';
 import type { LocType } from '../../rs/config/loctype/LocType';
 import type { NpcType } from '../../rs/config/npctype/NpcType';
 import type { ObjTypeLoader } from '../../rs/config/objtype/ObjTypeLoader';
-import { ACTION_TEXT_COLORS, npcLevelColor, TOOLTIP_COLORS, type TooltipContent } from './tooltipTypes';
+import { ACTION_TEXT_COLORS, TOOLTIP_COLORS, type TooltipContent } from './tooltipTypes';
 
 export function buildInventoryTooltip(
   itemId: number,
@@ -164,19 +165,27 @@ export function buildMenuEntryTooltip(entry: {
   action: string;
   target?: string;
   targetColor?: string;
+  /** A monster's level run, kept apart so the action line can colour it by combat level. */
+  targetLevel?: { readonly text: string; readonly color: string };
 }): TooltipContent | null {
   if (!entry.target) return null;
   // The leading marker on the current attack target belongs to the right-click menu; the
   // client's hover text never carries it.
   const target = entry.target.startsWith('*') ? entry.target.slice(1) : entry.target;
+  const level = entry.targetLevel;
   return {
     lines: [
       {
         spans: [
           { text: `${entry.action} `, color: TOOLTIP_COLORS.action },
-          { text: target, color: entry.targetColor ?? TOOLTIP_COLORS.npc },
+          { text: target + (level?.text ?? ''), color: entry.targetColor ?? TOOLTIP_COLORS.npc },
         ],
       },
+    ],
+    actionText: [
+      { text: `${entry.action} `, color: ACTION_TEXT_COLORS.action },
+      { text: target, color: entry.targetColor ?? ACTION_TEXT_COLORS.npcName },
+      ...(level ? [{ text: level.text, color: level.color }] : []),
     ],
   };
 }

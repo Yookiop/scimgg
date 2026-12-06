@@ -1850,6 +1850,36 @@ describe('PluginsPanel settings-search anchors', () => {
   });
 });
 
+describe('PluginsPanel Tile Indicators widths', () => {
+  it('applies the True Tile width as it is typed, without waiting for a blur', () => {
+    const onTileIndicatorStyleChange = vi.fn();
+    const { container } = render(
+      <PluginsPanel {...baseProps} tileIndicatorsEnabled onTileIndicatorStyleChange={onTileIndicatorStyleChange} />,
+    );
+    const row = expandPluginRow(container, 'Tile Indicators');
+    const input = row.querySelector<HTMLInputElement>('.ti-controls input[type="number"]');
+    if (!input) throw new Error('True Tile width input not found');
+
+    fireEvent.change(input, { target: { value: '7.5' } });
+
+    expect(onTileIndicatorStyleChange).toHaveBeenCalledWith('trueTile', 'width', 7.5);
+  });
+
+  it('ignores a width outside the plugin range', () => {
+    const onTileIndicatorStyleChange = vi.fn();
+    const { container } = render(
+      <PluginsPanel {...baseProps} tileIndicatorsEnabled onTileIndicatorStyleChange={onTileIndicatorStyleChange} />,
+    );
+    const row = expandPluginRow(container, 'Tile Indicators');
+    const input = row.querySelector<HTMLInputElement>('.ti-controls input[type="number"]');
+    if (!input) throw new Error('True Tile width input not found');
+
+    fireEvent.change(input, { target: { value: '42' } });
+
+    expect(onTileIndicatorStyleChange).not.toHaveBeenCalled();
+  });
+});
+
 describe('PluginsPanel XP Drops size and position', () => {
   function xpDropRow(container: HTMLElement): HTMLElement {
     return expandPluginRow(container, 'XP Drops');

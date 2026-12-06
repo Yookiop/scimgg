@@ -13,7 +13,7 @@ import {
 } from '../../../npcs/vardorvis/axe';
 import { getVardorvisState, VARDORVIS_ID } from '../../../npcs/vardorvis/vardorvis';
 import { interpolateNpcPosition } from '../../../render/npc/npcRenderPosition';
-import { npcTrueTileBounds, sceneNpcHighlights } from '../../../types/npcHighlight';
+import { DEFAULT_NPC_HIGHLIGHT_COLOR, npcTrueTileBounds, sceneNpcHighlights } from '../../../types/npcHighlight';
 import { BOOLEAN_MECHANICS_KEY_SET, type Coordinate, type NpcSnapshot } from '../../../types/simulation';
 import { VARDORVIS_AXE_TRUE_TILES_KEY } from '../../../types/vardorvis';
 import { VARDORVIS_KIND } from '../../catalog';
@@ -94,7 +94,7 @@ describe('Axe true tiles: the declared highlights', () => {
   });
 
   it('is visibly distinct from the boss tag color', () => {
-    expect(AXE_TRUE_TILE_COLOR.toLowerCase()).not.toBe('#6fb0ae');
+    expect(AXE_TRUE_TILE_COLOR.toLowerCase()).not.toBe(DEFAULT_NPC_HIGHLIGHT_COLOR.toLowerCase());
   });
 });
 

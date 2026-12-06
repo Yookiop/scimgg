@@ -1,4 +1,4 @@
-/* Sits inside a sentence of body copy, so it takes the sentence's face and size and only shifts
+﻿/* Sits inside a sentence of body copy, so it takes the sentence's face and size and only shifts
    color. Same underline vocabulary as `.wiki-link-label`: a real underline at a set offset, in the
    structure tone until hovered. */
 .report-issues-link {

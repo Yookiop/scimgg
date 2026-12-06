@@ -51,6 +51,18 @@ const DEFAULTS: NpcHighlightStorage = {
   widths: DEFAULT_NPC_HIGHLIGHT_WIDTHS,
 };
 
+/**
+ * The colours tags and the picker defaulted to before the default moved to cyan. A stored one means
+ * "never chosen", so it reads as today's default instead of pinning the old value on this profile
+ * forever — the same reading as `LEGACY_SAVED_DEFAULT_MODIFIERS` in usePersistedSettings. A
+ * deliberate pick of that exact value cannot be told apart, which is the one loss it accepts.
+ */
+const LEGACY_DEFAULT_COLORS = new Set(['#6fb0ae']);
+
+function withCurrentDefault(color: string): string {
+  return LEGACY_DEFAULT_COLORS.has(color.toLowerCase()) ? DEFAULT_NPC_HIGHLIGHT_COLOR : color;
+}
+
 function normalizeEntry(raw: Partial<NpcHighlightEntry>): NpcHighlightEntry | null {
   if (typeof raw.npcTypeId !== 'number') return null;
   if (typeof raw.npcName !== 'string') return null;
@@ -62,7 +74,7 @@ function normalizeEntry(raw: Partial<NpcHighlightEntry>): NpcHighlightEntry | nu
     npcName: raw.npcName,
     npcTypeId: raw.npcTypeId,
     mode: raw.mode as NpcHighlightMode,
-    color: typeof raw.color === 'string' ? raw.color : DEFAULT_NPC_HIGHLIGHT_COLOR,
+    color: withCurrentDefault(typeof raw.color === 'string' ? raw.color : DEFAULT_NPC_HIGHLIGHT_COLOR),
   };
 }
 
@@ -90,7 +102,7 @@ function load(): NpcHighlightStorage {
   return {
     highlights,
     showHighlights: typeof stored.showHighlights === 'boolean' ? stored.showHighlights : DEFAULTS.showHighlights,
-    lastColor: typeof stored.lastColor === 'string' ? stored.lastColor : DEFAULTS.lastColor,
+    lastColor: withCurrentDefault(typeof stored.lastColor === 'string' ? stored.lastColor : DEFAULTS.lastColor),
     colorMenuEntries:
       typeof stored.colorMenuEntries === 'boolean' ? stored.colorMenuEntries : DEFAULTS.colorMenuEntries,
     seededBossDefaults: Array.isArray(stored.seededBossDefaults)

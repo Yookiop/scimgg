@@ -1835,7 +1835,7 @@ describe('Plugins and the FPS readout', () => {
   it('keeps the corner to Plugins alone', () => {
     renderChrome({ plugins: closed() });
     const corner = pluginsButton().parentElement as HTMLElement;
-    // The community links live in the Settings header and the Mobile menu, not over the game.
+    // Nothing in the chrome links out to the community.
     expect(corner.querySelectorAll('a')).toHaveLength(0);
     expect(within(corner).queryByRole('link')).toBeNull();
     // The measuring probe holds the same thing, so placement keeps Plugins clear of the corner.
@@ -1843,7 +1843,7 @@ describe('Plugins and the FPS readout', () => {
     expect(probe.children).toHaveLength(1);
   });
 
-  it('offers the whole corner group, links and Plugins, as one snap target while it is shown', () => {
+  it('offers the whole corner group, Plugins, as one snap target while it is shown', () => {
     const left = 765 - 4 - CORNER_WIDTH;
     vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement) {
       if (this.matches('.top-chrome__corner:not(.launcher-row--probe)')) return rect(left, 4, CORNER_WIDTH, 28);
