@@ -1,6 +1,7 @@
 import type React from 'react';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReplayFrameStore } from '../../contexts/ReplayFrameContext';
+import { setActionText } from '../../hooks/useActionText';
 import { isSyntheticInput, runSyntheticInput } from '../../input/inputProvenance';
 import { isTouchPointer } from '../../input/touchHold';
 import { getReplayPointerTarget, getWorkspaceViewportBounds, toElementLocalPoint } from '../../util/viewportBounds';
@@ -11,6 +12,7 @@ import {
   type TooltipInput,
   TooltipScaleContext,
   TooltipScaleLockedContext,
+  tooltipPlainText,
 } from './tooltipTypes';
 
 const CURSOR_OFFSET = 24;
@@ -142,6 +144,7 @@ export const TooltipProvider: React.FC<{
     visibleRef.current = false;
     tapOwnedRef.current = false;
     setContent(null);
+    setActionText('tooltip', null);
     triggerElRef.current = null;
     virtualTriggerRef.current = null;
   }, []);
@@ -275,6 +278,7 @@ export const TooltipProvider: React.FC<{
         return;
     }
     setContent(newContent);
+    setActionText('tooltip', tooltipPlainText(newContent));
     setViewerChrome(Boolean(triggerElRef.current?.closest('[data-replay-viewer-chrome]')));
     setVisible(true);
     visibleRef.current = true;
@@ -309,6 +313,7 @@ export const TooltipProvider: React.FC<{
     // preventing a stale hover flag from resurrecting a dismissed tooltip.
     if (!visibleRef.current || !triggerEl || triggerElRef.current !== triggerEl) return;
     setContent(newContent);
+    setActionText('tooltip', tooltipPlainText(newContent));
     if (showRafRef.current !== null) cancelAnimationFrame(showRafRef.current);
     showRafRef.current = requestAnimationFrame(() => {
       showRafRef.current = null;

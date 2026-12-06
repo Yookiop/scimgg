@@ -526,7 +526,12 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
     const bossBar = hasSession ? frameElement.querySelector('[data-tutorial="boss-health-bar-panel"]') : null;
     const next: Measured = {
       frame,
-      window: { width: window.innerWidth, height: window.innerHeight },
+      // The client box, not `innerWidth`: a window scrollbar is not chrome, and a row or Plugins
+      // anchored to the former would tuck its last launcher under the bar.
+      window: {
+        width: document.documentElement.clientWidth || window.innerWidth,
+        height: document.documentElement.clientHeight || window.innerHeight,
+      },
       chatTop: chat ? chat.y : frame.y + frame.height,
       chrome: chromeElements.map(rectOf).filter((rect): rect is Rect => rect !== null),
       bossBar: rectOf(bossBar),
@@ -573,12 +578,11 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
   const gap = HUD_TOOL_GAP * zoom;
   const icons =
     measured !== null &&
-    chromeFrame !== null &&
     launcherRowUsesIcons({
       labelledWidth: rowLayout(measured.labelledWidths, gap).width,
-      frame: chromeFrame,
+      window: measured.window,
       zoom,
-      leftInset,
+      rightInset,
     });
   // The live row: the shown launchers, a prefix of the probes' (only Replay, last, may be missing).
   const keys = launcherKeys(hasReplay && replaySupported);
@@ -589,7 +593,13 @@ export const TopChrome: React.FC<TopChromeProps> = (props) => {
   const row: Rect | null =
     measured && chromeFrame
       ? {
-          ...launcherRowPosition({ width: layout.width, height: rowHeight }, chromeFrame, zoom, leftInset),
+          ...launcherRowPosition(
+            { width: layout.width, height: rowHeight },
+            chromeFrame,
+            measured.window,
+            zoom,
+            rightInset,
+          ),
           width: layout.width,
           height: rowHeight,
         }

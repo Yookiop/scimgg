@@ -419,9 +419,14 @@ All shared primitives live in `src/components/ui/` and are themed entirely throu
 
 The in-fight chrome is a row along the top, not a stack in the scene. The contract, geometry ownership and verification scenarios are in [Workspace Docking](docs/architecture/workspace-docking.md); the geometry is `src/layout/topChromeLayout.ts`. Read both before changing them.
 
-- **One row, one anchor.** Menu · Practice · Actions · Modifiers · Replay sit at the top left as 28px stone buttons. Items drop off the end, never reorder.
-- **Labels or icons follow the viewport alone.** The row is all labeled or all icons, Menu included. Overlays never choose its form.
-- **One inset.** The row, panes and boss bar's default share `HUD_TOOL_GAP`, 4px scaled with the chrome, from the window's edges or Fixed's inner stone border.
+- **One row, one anchor.** Menu · Practice · Actions · Modifiers · Replay sit at the top right, right-aligned one
+  gap under the Plugins `>>` corner, as 28px stone buttons. Items drop off the end, never reorder.
+- **Labels or icons follow the window alone.** The row is all labeled or all icons, Menu included. Overlays never
+  choose its form.
+- **One inset.** The row, panes and boss bar's default share `HUD_TOOL_GAP`, 4px scaled with the chrome, from the
+  frame's right edge (capped by the window's client box) or Fixed's inner stone border.
+- **The action line owns the top left.** The viewport's top-left corner shows the hover's own wording, plain white;
+  nothing else is anchored there.
 - **Boss bar default.** It places itself around the row and fixed chrome, never the reverse, with a compact form when space is tight. A bar the player placed keeps its place and full form.
 - **Menu pane.** Settings is the first row, plain text, ruled off from the places to go. It toggles the Settings drawer and closes the menu. Training carries a muted "Start here" note until the player has opened it.
 - **One pane at a time:** Menu, Practice or Actions. The lit launcher is the pane's title and toggle; × and Escape also close Practice and Actions. Scene clicks play and never close Practice or Actions; the menu closes on an outside click or an item. An open pane holds its place through the fight. Click-through overlays never move a pane, except that an active practice session keeps clear of the boss bar.

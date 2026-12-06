@@ -1146,6 +1146,21 @@ const PLUGIN_ENTRIES: SearchEntry[] = [
     description: "Colors a highlighted NPC's name in menus and hover text.",
     keywords: ['menu colour', 'menu color', 'name colour', 'name color', 'hover text', 'menu text'],
   }),
+  pluginOption('npcHighlights', 'NPC Highlights', 'Border width True tile', {
+    resultTitle: 'True tile highlight border width',
+    description: 'Outline thickness of an NPC highlight around its whole footprint.',
+    keywords: ['thickness', 'outline width', 'width', 'true tile'],
+  }),
+  pluginOption('npcHighlights', 'NPC Highlights', 'Border width SW tile', {
+    resultTitle: 'SW tile highlight border width',
+    description: 'Outline thickness of an NPC highlight on its south-west corner tile.',
+    keywords: ['thickness', 'outline width', 'width', 'sw tile'],
+  }),
+  pluginOption('npcHighlights', 'NPC Highlights', 'Border width Hull', {
+    resultTitle: 'Hull highlight border width',
+    description: "Outline thickness of an NPC highlight's model silhouette.",
+    keywords: ['thickness', 'outline width', 'width', 'hull', 'silhouette'],
+  }),
 
   plugin('prayer', 'Prayer', {
     description: 'Sweeps a line across the prayer orb once per game tick, as a flicking aid.',

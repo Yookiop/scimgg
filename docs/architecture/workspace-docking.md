@@ -32,8 +32,9 @@ Keep combat controls one press away while covering as little of the fight as pos
 
 | Piece | Owner | Where |
 | --- | --- | --- |
-| Launcher row: Menu · Practice · Actions · Modifiers · Replay | `components/launcher/TopChrome.tsx` | Top-left corner, past the open Settings drawer |
+| Launcher row: Menu · Practice · Actions · Modifiers · Replay | `components/launcher/TopChrome.tsx` | The window's top-right, right-aligned one gap under the Plugins corner, moving left past the open Plugins drawer |
 | Menu, Practice and Actions panes, one at a time | `TopChrome.tsx`, `launcher/PracticePane.tsx` | Under the row, or the right-side column |
+| Action line: the hover's own wording ("Walk here", "Drink Prayer potion(3)") | `components/ActionTextOverlay.tsx`, `hooks/useActionText.ts` | The viewport's top-left corner, plain white |
 | Plugins with the community links beside it, and the FPS readout | `TopChrome.tsx`, `CommunityLinks.tsx` | The window's top-right corner |
 | Boss bar default slot | `BossHealthBarOverlay.tsx` (`defaultSlot`) | Scene's top inset |
 | Chatbox infoboxes | `InfoBox/InfoBoxPanel.tsx` (`chatboxAnchor`) | A band above the chatbox, as wide as it |
@@ -47,10 +48,10 @@ session. Size-driven switches and their lines are listed in `layout/chromeBreakp
 
 ## Geometry
 
-**One inset.** `HUD_TOOL_GAP` (4px, multiplied by the chrome's zoom) from the window's edge, or,
-where the row would otherwise sit over the Fixed frame, from the inner edge of the frame's stone
-border (`launcherRowPosition`). Fixed 1× puts the row at 8,8; fitted 1024×640 at 35,9; Fixed with
-room around it at the window's corner, in the margin.
+**One inset.** `HUD_TOOL_GAP` (4px, multiplied by the chrome's zoom) from the frame's right edge, one
+row under the Plugins corner (`launcherRowPosition`). Fixed 1× puts the row at 505,36; a Fixed frame
+with margins keeps it one gap inside that frame's right edge, capped by the window's client box so a
+scrollbar never clips the last launcher. The viewport's top-left corner is left to the action line.
 
 **The launcher row** is one row of 28px stone buttons, one gap apart, in the order Menu · Practice ·
 Actions · Modifiers · Replay. Actions appears only where the encounter has commands; Modifiers only
@@ -98,9 +99,9 @@ it is the row's one icon that reads as a menu, and the way back to everything el
 becomes a label and never carries a hide chip. The menu's first row is
 Settings (32px, plain text, ruled off from the rest), which toggles the Settings drawer and closes the
 menu; then Encounters, Quick search and Training.
-While the drawer is open the whole row moves right past it (`leftInset`, one gap from its edge) on
-the drawer's own slide, and stays usable; a pane open from it follows, placed again. A drawer that
-covers the whole window (narrow windows) hides the row instead.
+While the Settings drawer is open the row stays where it is: the drawer takes the scene's left, and
+the row's panes are placed against what is left. A drawer that covers the whole window (narrow
+windows) hides the row.
 
 **First run.** A new player's first lobby visit opens the menu once, after the lobby has held for
 800ms (the scene starts as the lobby even on a route to an encounter). Never in an encounter or a
@@ -108,24 +109,20 @@ tour; a persisted flag (`_firstRunMenuShown` in the tutorial progress map) keeps
 again. It closes like any menu. Until the player has opened Training, its row carries a muted
 "Start here" note on the label's baseline, 8px after it.
 
-**Labels or icons** follow the viewport alone (`launcherRowUsesIcons`, with the line in
+**Labels or icons** follow the window alone (`launcherRowUsesIcons`, with the line in
 `layout/chromeBreakpoints.ts`, `LAUNCHER_ROW_MAX_SHARE`). The row has two forms: all labeled, or
 every launcher as its icon; the Menu is its three-bar icon in both, so it never changes with them.
-It is labeled where the labeled row covers at most half the scene from where it starts to the
-scene's right inset, and icons otherwise. The measured examples here use Menu, Practice, Actions and
-Replay: 254px labeled at 1× (the Menu's 28px glyph and three labels) and 124px as icons. Fixed
-1× has 504px of room, so those icons start at 8, 40, 72 and 104 (8..132); with the drawer open 188px,
-at 324, 356, 388 and 420 (324..448). Modern keeps its labels at every desktop size with the drawers
-closed, and below 892px with the Settings drawer open turns to icons; a Fixed frame fitted to the
-window stays labeled down to about the same fit. The form is decided on every launcher the encounter can
+It is labeled where the labeled row covers at most half the window (the open Plugins drawer's inset
+counted), and icons otherwise. The measured examples here use Menu, Practice, Actions and Replay:
+254px labeled at 1× (the Menu's 28px glyph and three labels) and 124px as icons, right-aligned one
+gap inside the frame's right edge. Every desktop window has room for the labels; a narrow window
+(and the Plugins drawer on one) turns to icons. The form is decided on every launcher the encounter can
 show, with Replay counted wherever it can appear (not in a combat tutorial, which hides it) and
 before there is a recording, so the recording that arrives a tick into each fight (and goes on
 reset) only adds Replay at the end in the form already chosen. Overlays never
-decide it: the boss bar, infoboxes and the rest place themselves around the row. The room ends at the
-scene's inset, not at the minimap or Plugins over the scene in Modern and Classic: the Plugins drawer
-moves the minimap left, under a labeled row's end (Modern 800: the row ends at 286, the minimap
-starts at 236), and with both drawers open on a narrow window Plugins gives way to the row and hides
-(`pluginsClearOfRow`).
+decide it: the boss bar, infoboxes and the rest place themselves around the row. Plugins sits above
+the row's corner and never gives way to it; a pane opens in the right-side column under both, clear
+of the minimap.
 
 **Putting chrome away.** Alt turns every hideable launcher — all but the Menu — into a hide chip
 hanging under its right edge, and the session bar into one in its top-right corner; a press stores
@@ -176,7 +173,7 @@ user saved is kept in its normal form, and replays keep their recorded geometry.
 **Pane placement** (`placePane`), decided when a pane opens and kept while it is open (a new layout,
 such as a window resize, a layout mode or zoom change or the chat opening, places it again; the
 launcher row changing width or form does not). Normally the viewport and the fixed chrome decide it: the
-row, the Settings drawer through the row, the minimap with its orbs or the Compact Orbs block,
+row, the Plugins drawer through the row, the minimap with its orbs or the Compact Orbs block,
 Plugins, the side panel and its tab bar, and the chatbox. Click-through overlays normally do not;
 the pane draws over them. Exception: an active practice session treats the boss bar as an obstacle,
 alone or combined with an open pane. Session controls are compact (no "Practice · Ctrl+R" header,
@@ -408,7 +405,8 @@ user's open state. Mobile Tools does not affect desktop launcher geometry or app
 - Lifting the replay transport above the chatbox (the chat would push the control around), or docking
   it to the chatbox's width (it would leave the window's center): it centers in the window and draws over
   the chat.
-- Tucking the launcher row under the open Settings drawer: it moves past it instead.
+- Tucking the launcher row under the open Settings drawer: it stays at the top right, which the drawer
+  does not reach.
 - A separate Settings cog launcher: Settings is the menu's first row.
 - Choosing labels or icons from the overlays beside the row (the boss bar, minimap, Plugins): the
   row's form would change with the fight. It follows the viewport alone.

@@ -21,6 +21,7 @@ import { weaponHasSpecialAttack } from '../data/specialAttacks';
 import { withProfile } from '../debug/renderProfiler';
 import { LOBBY_BOSS_NPCS } from '../encounters/lobby/metadata';
 import { type EncounterCameraConfig, encounterDefaultCamera } from '../encounters/presentationModules';
+import { setActionText } from '../hooks/useActionText';
 import { type CameraKeybindMap, DEFAULT_CAMERA_KEYBINDS } from '../hooks/useCameraKeybinds';
 import type { GamePanelTab } from '../hooks/useGamePanelShortcuts';
 import {
@@ -116,7 +117,13 @@ import { type GroundItem, groundItemsAtTile } from '../types/groundItems';
 import type { Inventory } from '../types/inventory';
 import type { LineMarker, TileEdgeRef } from '../types/lineMarkers';
 import { DEFAULT_LINE_MARKER_WIDTH } from '../types/lineMarkers';
-import { getNpcHighlightMenuColor, type NpcHighlightEntry, type NpcHighlightMode } from '../types/npcHighlight';
+import {
+  DEFAULT_NPC_HIGHLIGHT_WIDTHS,
+  getNpcHighlightMenuColor,
+  type NpcHighlightEntry,
+  type NpcHighlightMode,
+  type NpcHighlightWidths,
+} from '../types/npcHighlight';
 import { hiddenPillarLocIds, type PillarAdditionsPlugins } from '../types/pillarAdditions';
 import type { PlayerConfig } from '../types/player';
 import type { PracticeSessionState } from '../types/practiceSession';
@@ -136,6 +143,7 @@ import { type TzhaarHpTrackerOptions, tzhaarMenuColor } from '../types/tzhaarHpT
 import { readActualZukSetCountdown } from '../types/zukSetTimer';
 import type { TickColorOverrides } from '../util/tickColor';
 import { HUD_TOOL_GAP, uncoveredCentreX } from '../util/viewportLayout';
+import { ActionTextOverlay } from './ActionTextOverlay';
 import { BOSS_HEALTH_BAR_WIDTH, BossHealthBarOverlay } from './BossHealthBarOverlay';
 import { CameraDebugReadout } from './CameraDebugReadout';
 import { Chatbox } from './Chatbox';
@@ -186,6 +194,7 @@ import {
   buildNpcTooltip,
   TooltipOverlay,
   TooltipProvider,
+  tooltipPlainText,
   useTooltip,
 } from './Tooltip';
 import { useLayoutMeasure } from './useLayoutMeasure';
@@ -696,6 +705,8 @@ export interface GridProps {
   showTileMarkers?: boolean;
   npcHighlights?: NpcHighlightEntry[];
   showNpcHighlights?: boolean;
+  /** NPC Highlights' border widths: true tile, SW tile and hull. */
+  npcHighlightWidths?: NpcHighlightWidths;
   /** The highlights the scene draws (`sceneNpcHighlights`): the player's while their plugin is on, plus the encounter's declared ones. Absent, the scene draws the player's while `showNpcHighlights`. The menu and panel read only `npcHighlights`. */
   sceneNpcHighlights?: NpcHighlightEntry[];
   /** NPC Highlights plugin: paint a highlighted NPC's menu entries in its color. */
@@ -1021,7 +1032,11 @@ const ViewportEntityBridge: React.FC<{
         tooltip: ReturnType<typeof buildNpcTooltip> | null,
         clickType: 'red' | 'yellow',
         npcId: string | null,
+        actionText: string | null,
       ) => {
+        // Before the key check: the line is part of what a hover says, and Target tooltips
+        // being switched off must not empty it.
+        setActionText('scene', actionText);
         if (lastHoverKeyRef.current === key) return;
         lastHoverKeyRef.current = key;
         if (tooltip) {
@@ -1034,18 +1049,18 @@ const ViewportEntityBridge: React.FC<{
       };
 
       if (screenPx.x < 0) {
-        applyHoverResult('none', null, 'yellow', null);
+        applyHoverResult('none', null, 'yellow', null, null);
         return;
       }
 
       if (getModifiers().shift) {
-        applyHoverResult('shift', null, 'yellow', null);
+        applyHoverResult('shift', null, 'yellow', null, 'Walk here');
         return;
       }
 
       const ray = projection3D.screenToRay(screenPx);
       if (!ray) {
-        applyHoverResult('none', null, 'yellow', null);
+        applyHoverResult('none', null, 'yellow', null, null);
         return;
       }
 
@@ -1073,18 +1088,20 @@ const ViewportEntityBridge: React.FC<{
           customMenuSwaps,
         });
         if (swapped?.kind === 'walk') {
-          applyHoverResult('swap:walk', null, 'yellow', null);
+          applyHoverResult('swap:walk', null, 'yellow', null, 'Walk here');
           return;
         }
         if (swapped) {
           const { action, target, targetColor } = swapped.entry;
+          const content = buildMenuEntryTooltip(swapped.entry);
           applyHoverResult(
             // The label is part of the hover's content: toggling Target tooltips has to
             // re-apply it for the entity already under the cursor.
             `swap:${targetTooltips ? 'label' : 'nolabel'}:${action}:${target ?? ''}:${targetColor ?? ''}`,
-            targetTooltips ? buildMenuEntryTooltip(swapped.entry) : null,
+            targetTooltips ? content : null,
             'red',
             null,
+            content ? tooltipPlainText(content) : null,
           );
           return;
         }
@@ -1097,35 +1114,39 @@ const ViewportEntityBridge: React.FC<{
         const { picked, npcType } = resolved;
         if (!npcType) {
           // NPC hit but its type failed to load - still mark it as the hovered target.
-          applyHoverResult(`npc-no-tooltip:${picked.actorId}`, null, 'yellow', picked.actorId);
+          applyHoverResult(`npc-no-tooltip:${picked.actorId}`, null, 'yellow', picked.actorId, null);
           return;
         }
         if (hasNpcClickAction(npcType)) {
           // In the memo key because it is part of the tooltip's content: recoloring a tag
           // while its NPC is hovered would otherwise leave the old color on screen.
           const highlightColor = entityContext.npcMenuColor?.(picked.npcTypeId, picked.actorId);
+          const content = buildNpcTooltip(npcType, highlightColor);
           applyHoverResult(
             `npc:${targetTooltips ? 'label' : 'nolabel'}:${picked.actorId}:${picked.npcTypeId}:${highlightColor ?? ''}`,
-            targetTooltips ? buildNpcTooltip(npcType, highlightColor) : null,
+            targetTooltips ? content : null,
             'red',
             picked.actorId,
+            content ? tooltipPlainText(content) : null,
           );
           return;
         }
         // Owns ops but no supported action (e.g. a Talk-to NPC): it still heads the menu, so it
         // is not a red-X target and nothing behind it can be one either.
-        applyHoverResult(`npc-no-action:${picked.actorId}`, null, 'yellow', null);
+        applyHoverResult(`npc-no-action:${picked.actorId}`, null, 'yellow', null, null);
         return;
       }
 
       const groundItemHits = entityContext.pickGroundItems?.(screenPx) ?? [];
       const nearestGroundItem = groundItemHits[0];
       if (nearestGroundItem) {
+        const content = buildGroundItemTooltip(nearestGroundItem.itemId, entityContext.objTypeLoader ?? undefined);
         applyHoverResult(
           `item:${nearestGroundItem.groundItemId}`,
-          buildGroundItemTooltip(nearestGroundItem.itemId, entityContext.objTypeLoader ?? undefined),
+          content,
           'red',
           null,
+          content ? tooltipPlainText(content) : null,
         );
         return;
       }
@@ -1137,14 +1158,14 @@ const ViewportEntityBridge: React.FC<{
           if (locType) {
             const tooltip = buildLocTooltip(locType);
             if (tooltip) {
-              applyHoverResult(`loc:${locType.id}`, tooltip, 'red', null);
+              applyHoverResult(`loc:${locType.id}`, tooltip, 'red', null, tooltipPlainText(tooltip));
               return;
             }
           }
         }
       }
 
-      applyHoverResult('none', null, 'yellow', null);
+      applyHoverResult('none', null, 'yellow', null, 'Walk here');
     },
     [
       entityContext,
@@ -1397,6 +1418,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
     showTileMarkers = true,
     npcHighlights = [],
     showNpcHighlights = true,
+    npcHighlightWidths = DEFAULT_NPC_HIGHLIGHT_WIDTHS,
     sceneNpcHighlights,
     npcHighlightColorMenuEntries = true,
     targetTooltipsEnabled = true,
@@ -2936,6 +2958,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                         tileIndicatorConfig={tileIndicatorConfig}
                         showNpcHighlights={drawnNpcHighlights.length > 0}
                         npcHighlights={drawnNpcHighlights}
+                        npcHighlightWidths={npcHighlightWidths}
                         showTileMarkerLabels={showTileMarkerLabels}
                         tileMarkerWidth={tileMarkerWidth}
                         showLineMarkers={showLineMarkers}
@@ -3026,6 +3049,7 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                         tileIndicatorConfig={tileIndicatorConfig}
                         showNpcHighlights={drawnNpcHighlights.length > 0}
                         npcHighlights={drawnNpcHighlights}
+                        npcHighlightWidths={npcHighlightWidths}
                         showTileMarkerLabels={showTileMarkerLabels}
                         tileMarkerWidth={tileMarkerWidth}
                         showLineMarkers={showLineMarkers}
@@ -3062,6 +3086,8 @@ export const Grid: React.FC<Partial<GridProps>> = (props) => {
                       />
                     )}
                   </div>
+
+                  <ActionTextOverlay />
 
                   {is3D && (
                     <ViewportStatusOverlay

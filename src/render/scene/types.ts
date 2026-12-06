@@ -9,7 +9,7 @@ import type { PlayerAppearance, PlayerEquipment, PlayerModelLoader } from '../..
 import type { SpotAnimModelLoader } from '../../rs/model/SpotAnimModelLoader';
 import type { EntityHiderOptions } from '../../types/entityHider';
 import type { LineMarker } from '../../types/lineMarkers';
-import type { NpcHighlightEntry } from '../../types/npcHighlight';
+import type { NpcHighlightEntry, NpcHighlightWidths } from '../../types/npcHighlight';
 import type { PillarAdditionsPlugins } from '../../types/pillarAdditions';
 import type { RestoredPresentation } from '../../types/restoredPresentation';
 import type { SceneDisplayEdits } from '../../types/sceneDisplayEdits';
@@ -96,6 +96,8 @@ export interface RenderContext {
   tileMarkers?: TileMarker[];
   lineMarkers?: LineMarker[];
   npcHighlights?: NpcHighlightEntry[];
+  /** Outline thickness per highlight mode; defaults to the plugin's. */
+  npcHighlightWidths?: NpcHighlightWidths;
   /**
    * Encounter-agnostic replay-timeline descriptor (see ReplayTimeline). Optional:
    * surfaces that don't supply it (lobby / 2D) still get tick-based rewind /

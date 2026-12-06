@@ -43,27 +43,16 @@ export function isNarrowWindow(width: number): boolean {
 }
 
 /**
- * The launcher row's labels or icons: the most of the scene's width, from where the row starts to
- * the scene's right inset, the labeled row may cover. It has two forms: all labeled, or every
- * launcher, Menu too, as its icon. It is labeled where the labeled row of every launcher that can
- * show (Replay counted before there is a recording, except in a combat tutorial, which hides it) is
- * within this share, and icons otherwise.
+ * The launcher row's labels or icons: the most of the window the labeled row may cover. It has two
+ * forms: all labeled, or every launcher, Menu too, as its icon. It is labeled where the labeled row
+ * of every launcher that can show (Replay counted before there is a recording, except in a combat
+ * tutorial, which hides it) is within this share, and icons otherwise.
  *
- * Half, so the other half stays the game's. Labeled 282px (Menu 56, Practice 76, Actions 72,
- * Replay 66, 4px gaps), icons 124px (four 28px icons):
- * - Fixed 1x (504px of room): icons, 8..132; with the Settings drawer open (188px), icons at 324.
- * - Fixed fitted to the window: labeled down to a fit of about 1.12x (855x562); 1280x720 with the
- *   Settings drawer open (503px of room): icons.
- * - Modern: labeled at every desktop size with the drawers closed; with the Settings drawer open
- *   (the row starts at 324), icons below 892px wide.
- * - A narrow Modern window (Modern 480 portrait): icons below 572px wide.
- * Sizes in window pixels, so the chrome's zoom and Fixed's scale change nothing.
- *
- * The room ends at the scene's inset, not at the minimap or Plugins over the scene in Modern and
- * Classic, so a labeled row can reach them: the Plugins drawer moves the minimap left under the
- * row's end (Modern 800 with it open: the row ends at 286, the minimap starts at 236), and with both
- * drawers open on a narrow window Plugins gives way to the row and hides (topChromeLayout.ts
- * `pluginsClearOfRow`).
+ * Half, so the other half of the window stays the game's. The labeled row is 282px on a desktop
+ * (Menu 56, Practice 76, Actions 72, Replay 66, 4px gaps) and always fits one; a narrow window —
+ * phones, and desktop windows a fine pointer cannot shrink to — falls back to the 124px icon row.
+ * The decision is a pure function of the window and the drawers' insets: chrome over the scene (the
+ * minimap, Plugins, the boss bar) places itself around whatever form the row takes.
  */
 export const LAUNCHER_ROW_MAX_SHARE = 0.5;
 

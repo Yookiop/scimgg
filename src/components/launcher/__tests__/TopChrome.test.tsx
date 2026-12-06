@@ -418,7 +418,7 @@ describe('the active practice session', () => {
     expect(Number.parseFloat(moved.style.top)).toBe(startTop - 8);
   });
 
-  it('places persistent session controls below boss HP on a narrow window', () => {
+  it('places persistent session controls in the right column, clear of boss HP on a narrow window', () => {
     vi.stubGlobal('innerWidth', 480);
     vi.stubGlobal('innerHeight', 800);
     frame.getBoundingClientRect = () => rect(0, 0, 480, 800);
@@ -428,10 +428,11 @@ describe('the active practice session', () => {
     frame.append(boss);
     renderChrome({ fixed: false, layoutKey: 'narrow', replayPractice: makeReplayPractice({ startTick: 4 }) });
     const session = screen.getByRole('group', { name: 'Practice session' });
+    // The tool window starts at the window's left, below the boss bar rather than beside it.
     expect(Number.parseFloat((session.parentElement as HTMLElement).style.top)).toBeGreaterThanOrEqual(82);
   });
 
-  it.each(['Menu', 'Practice', 'Actions'])('keeps a session combined with %s below boss HP', (name) => {
+  it.each(['Menu', 'Practice', 'Actions'])('keeps a session combined with %s clear of boss HP', (name) => {
     const boss = document.createElement('div');
     boss.setAttribute('data-tutorial', 'boss-health-bar-panel');
     boss.getBoundingClientRect = () => rect(4, 36, 208, 42);
@@ -441,7 +442,7 @@ describe('the active practice session', () => {
     fireEvent.click(launcher(name));
     const openPane = pane() as HTMLElement;
     expect(openPane.style.width).toBe('240px');
-    expect(Number.parseFloat(openPane.style.top)).toBeGreaterThanOrEqual(82);
+    expect(Number.parseFloat(openPane.style.left)).toBeGreaterThanOrEqual(212);
     expect(screen.getAllByRole('group', { name: 'Practice session' })).toHaveLength(1);
     expect(screen.getByRole('group', { name: 'Practice session' }).closest('.launcher-pane')).toBe(openPane);
     expect(screen.getByRole('group', { name: 'Practice session' })).toHaveClass('practice-retry-bar--labelled');
@@ -520,7 +521,7 @@ describe('putting chrome away with Alt', () => {
       onHiddenChromeChange: vi.fn(),
       replay: { hasRecording: true, isReplaying: true, onEnter: vi.fn(), onExit: vi.fn(), notice: null },
     });
-    expect(launcher('Exit Replay')).toHaveAttribute('aria-pressed', 'true');
+    expect(launcher('Replay')).toHaveAttribute('aria-pressed', 'true');
     // No chip on it either: hiding the only way out of a replay is not an offer.
     holdAlt();
     expect(within(row() as HTMLElement).queryByRole('button', { name: 'Hide Replay' })).toBeNull();
@@ -565,13 +566,12 @@ describe('the launcher row', () => {
       b.classList.contains('launcher-btn--icon') ? 'icon' : 'text',
     );
 
-  it('is labeled where the row takes at most half the scene beside it, in Menu · Practice · Actions · Replay order', () => {
-    // A resizable 765 frame: the whole window is the scene, 757 of room for a 256 row (the Menu is
-    // its 28px icon in either form, then three 72px labels).
+  it('is labeled and right-aligned in Menu · Practice · Actions · Replay order', () => {
+    // The Menu is its 28px icon in either form, then three 72px labels: a 256 row that starts at
+    // 765 - 4 - 256, one gap under the Plugins corner.
     renderChrome({ fixed: false, layoutKey: 'modern' });
-    // Each launcher is its own item, one gap after the last.
-    expect(lefts()).toEqual(['4px', '36px', '112px', '188px']);
-    expect((row()?.firstElementChild as HTMLElement).style.top).toBe('4px');
+    expect(lefts()).toEqual(['505px', '537px', '613px', '689px']);
+    expect((row()?.firstElementChild as HTMLElement).style.top).toBe('36px');
     expect(
       Array.from(row()?.querySelectorAll('button') ?? []).map((b) => b.getAttribute('aria-label') ?? b.textContent),
     ).toEqual(['Menu', 'Practice', 'Actions', 'Replay']);
@@ -580,47 +580,56 @@ describe('the launcher row', () => {
     for (const button of row()?.querySelectorAll('button') ?? []) expect(button.hasAttribute('title')).toBe(false);
   });
 
-  it('turns every launcher, Menu too, to its icon together where the labeled row would take more than half (Fixed 1x)', () => {
-    // 504 of room from 8 to the scene's right inset: 256 labeled is over half. No form between.
+  it('is labeled in Fixed 1x too: the window, not the frame, decides the room', () => {
     renderChrome();
-    expect(forms()).toEqual(['icon', 'icon', 'icon', 'icon']);
-    expect(lefts()).toEqual(['8px', '40px', '72px', '104px']);
-    expect(launcher('Menu').querySelector('svg')?.dataset.glyph).toBe('menu');
+    expect(forms()).toEqual(['icon', 'text', 'text', 'text']);
+    expect(lefts()).toEqual(['505px', '537px', '613px', '689px']);
     expect(launcher('Menu')).toHaveAttribute('data-tutorial', 'menu-launcher');
+  });
+
+  it('turns every launcher, Menu too, to its icon together on a window too narrow for the labels', () => {
+    // 480 wide: 472 of room, half of it 236. The 256 labeled row is over it, the 124 icon row is not.
+    vi.stubGlobal('innerWidth', 480);
+    frame.getBoundingClientRect = () => rect(0, 0, 480, 503);
+    renderChrome({ fixed: false, layoutKey: 'modern' });
+    expect(forms()).toEqual(['icon', 'icon', 'icon', 'icon']);
+    expect(lefts()).toEqual(['352px', '384px', '416px', '448px']);
+    expect(launcher('Menu').querySelector('svg')?.dataset.glyph).toBe('menu');
     expect(launcher('Replay').querySelector('svg')?.dataset.glyph).toBe('replay');
   });
 
   it('counts Replay before there is a recording, so its arrival changes nothing else', () => {
-    // A 408-wide Modern frame: 400 of room, half of it 200. Without Replay 180 labeled fits; counted
-    // with its 72 (256) it does not, and the row is decided with it.
+    // A 408-wide window: 400 of room, half of it 200. The 256 labeled row is decided with Replay
+    // counted before it records, so a recording arriving changes only the launcher.
     vi.stubGlobal('innerWidth', 408);
     frame.getBoundingClientRect = () => rect(0, 0, 408, 503);
     const noRecording = { hasRecording: false, isReplaying: false, onEnter: vi.fn(), onExit: vi.fn(), notice: null };
     const { rerender } = renderChrome({ fixed: false, layoutKey: 'modern', replay: noRecording });
     expect(forms()).toEqual(['icon', 'icon', 'icon']);
-    expect(lefts()).toEqual(['4px', '36px', '68px']);
+    expect(lefts()).toEqual(['312px', '344px', '376px']);
     // The recording arrives a tick into the fight: Replay joins the end in the same form.
     rerender({ fixed: false, layoutKey: 'modern', replay: { ...noRecording, hasRecording: true } });
     expect(forms()).toEqual(['icon', 'icon', 'icon', 'icon']);
-    expect(lefts()).toEqual(['4px', '36px', '68px', '100px']);
-    // An encounter that cannot record has no Replay to count.
+    expect(lefts()).toEqual(['280px', '312px', '344px', '376px']);
+    // An encounter that cannot record has no Replay to count, and the labels fit again.
     rerender({ fixed: false, layoutKey: 'modern', replay: null });
     expect(forms()).toEqual(['icon', 'text', 'text']);
-    expect(lefts()).toEqual(['4px', '36px', '112px']);
+    expect(lefts()).toEqual(['224px', '256px', '332px']);
   });
 
   it('decides without Replay in a combat tutorial, which never shows it', () => {
-    // The tutorial keeps the replay controls but never a recording: 180 labeled fits half of 504.
+    // The tutorial keeps the replay controls but never a recording: the 180 labeled row fits.
     const hidden = { hasRecording: false, isReplaying: false, onEnter: vi.fn(), onExit: vi.fn(), notice: null };
     renderChrome({ replay: hidden, replaySuppressed: true });
     expect(forms()).toEqual(['icon', 'text', 'text']);
-    expect(lefts()).toEqual(['8px', '40px', '116px']);
+    expect(lefts()).toEqual(['581px', '613px', '689px']);
   });
 
-  it('turns every launcher to its icon where the Settings drawer leaves less room', () => {
-    renderChrome({ settings: { open: true, inset: 320 } });
+  it('turns every launcher to its icon where the Plugins drawer leaves less room', () => {
+    // 765 - 320 leaves 437 of room, half of it 218: under the labeled row's 256.
+    renderChrome({ plugins: { open: true, inset: 320, onToggle: vi.fn() } });
     expect(forms()).toEqual(['icon', 'icon', 'icon', 'icon']);
-    expect(lefts()).toEqual(['324px', '356px', '388px', '420px']);
+    expect(lefts()).toEqual(['317px', '349px', '381px', '413px']);
   });
 
   it('takes its form from the viewport alone: no boss bar, wherever it is, changes it', () => {
@@ -634,13 +643,13 @@ describe('the launcher row', () => {
   });
 
   it('draws its icons monochrome in the label color, so hover, open, disabled and packs recolor them', () => {
-    const { rerender } = renderChrome({ settings: { open: true, inset: 320 } });
+    const { rerender } = renderChrome({ plugins: { open: true, inset: 320, onToggle: vi.fn() } });
     for (const name of ['Menu', 'Practice', 'Actions', 'Replay']) {
       const ink = launcher(name).querySelector('svg > g:last-child');
       expect(ink?.getAttribute('fill'), name).toBe('currentColor');
     }
     rerender({
-      settings: { open: true, inset: 320 },
+      plugins: { open: true, inset: 320, onToggle: vi.fn() },
       replay: { hasRecording: true, isReplaying: true, onEnter: vi.fn(), onExit: vi.fn(), notice: null },
     });
     expect(launcher('Actions')).toHaveAttribute('aria-disabled', 'true');
@@ -648,8 +657,8 @@ describe('the launcher row', () => {
   });
 
   it('names an icon launcher in the hover card on hover, and closes the card on a press', async () => {
-    // The Settings drawer leaves the row its icon form, where a launcher carries no label of its own.
-    renderChrome({ settings: { open: true, inset: 320 } });
+    // The Plugins drawer leaves the row its icon form, where a launcher carries no label of its own.
+    renderChrome({ plugins: { open: true, inset: 320, onToggle: vi.fn() } });
     fireEvent.pointerEnter(launcher('Replay'), { pointerType: 'mouse' });
     const card = await waitFor(() => screen.getByRole('tooltip'));
     expect(card.textContent).toBe('Replay');
@@ -689,31 +698,33 @@ describe('the launcher row', () => {
     expect(pane()).toBeNull();
   });
 
-  it('moves right past the open Settings drawer and stays usable, its pane with it', () => {
-    const { rerender } = renderChrome({ settings: { open: true, inset: 320 } });
-    expect(lefts()[0]).toBe('324px');
+  it('moves left past the open Plugins drawer and stays usable, its pane with it', () => {
+    const { rerender } = renderChrome({ plugins: { open: true, inset: 320, onToggle: vi.fn() } });
+    expect(lefts()[0]).toBe('317px');
     for (const item of row()?.children ?? []) expect(item).not.toHaveAttribute('data-tucked', 'true');
-    // Practice opens under the moved row, past the play area's edge, as wide as the scene leaves.
     fireEvent.click(launcher('Practice'));
     expect(pane()?.dataset.column).toBe('launcher');
-    expect(pane()?.style.left).toBe('324px');
-    expect(pane()?.style.width).toBe(`${516 - 4 - 324}px`);
-    // Closing the drawer brings the row (and the open pane, placed again) back to the corner.
-    rerender({ settings: { open: false, inset: 320 } });
-    expect(lefts()[0]).toBe('8px');
-    expect(pane()?.style.left).toBe('8px');
+    expect(pane()?.style.left).toBe('317px');
+    // Clamped to the scene's right inset in Fixed 1x: 516 - 4 - 317.
+    expect(pane()?.style.width).toBe('195px');
+    // Closing the drawer brings the row back to the corner; the open pane is placed again, and in
+    // Fixed 1x follows it to the right column.
+    rerender({ plugins: { open: false, inset: 320, onToggle: vi.fn() } });
+    expect(lefts()[0]).toBe('505px');
+    expect(pane()?.style.left).toBe('359.2px');
   });
 
-  it('stops a pane under the pushed row one gap short of the Modern minimap', () => {
+  it('opens below the minimap over its column, one gap short of the scene’s right inset', () => {
     const minimap = document.createElement('div');
     minimap.setAttribute('data-tutorial', 'minimap');
     minimap.getBoundingClientRect = () => rect(521, 0, 244, 166);
     frame.append(minimap);
-    renderChrome({ fixed: false, layoutKey: 'modern', settings: { open: true, inset: 320 } });
+    renderChrome({ fixed: false, layoutKey: 'modern' });
     fireEvent.click(launcher('Practice'));
-    expect(pane()?.dataset.column).toBe('launcher');
-    expect(pane()?.style.left).toBe('324px');
-    expect(pane()?.style.width).toBe(`${521 - 4 - 324}px`);
+    expect(pane()?.dataset.column).toBe('right');
+    expect(pane()?.style.left).toBe('487.1px');
+    expect(pane()?.style.top).toBe('170px');
+    expect(pane()?.style.width).toBe('240px');
   });
 
   it('hides under a drawer that covers the whole window', () => {
@@ -783,12 +794,15 @@ describe('the launcher row', () => {
       expect(
         Array.from(row()?.querySelectorAll('button') ?? []).map((b) => b.getAttribute('aria-label') ?? b.textContent),
       ).toEqual(['Menu', 'Practice', 'Actions', 'Modifiers', 'Replay']);
-      expect(lefts()).toEqual(['4px', '36px', '112px', '188px', '264px']);
+      expect(lefts()).toEqual(['429px', '461px', '537px', '613px', '689px']);
       expect(forms()).toEqual(['icon', 'text', 'text', 'text', 'text']);
     });
 
     it('turns to its sliders icon with the rest, named in the hover card', async () => {
-      renderChrome({ modifiers: { open: false, onOpen: vi.fn() } });
+      renderChrome({
+        plugins: { open: true, inset: 320, onToggle: vi.fn() },
+        modifiers: { open: false, onOpen: vi.fn() },
+      });
       expect(forms()).toEqual(['icon', 'icon', 'icon', 'icon', 'icon']);
       expect(launcher('Modifiers').querySelector('svg')?.dataset.glyph).toBe('modifiers');
       fireEvent.pointerEnter(launcher('Modifiers'), { pointerType: 'mouse' });
@@ -827,18 +841,20 @@ describe('the launcher row', () => {
 });
 
 describe('the panes', () => {
-  it('opens Practice 4px under the row, 152 wide in Fixed 1x, and tells the tutorial', () => {
+  it('opens Practice under the launcher, in Fixed 1x the right column, and tells the tutorial', () => {
     const opened = vi.fn();
     window.addEventListener(TUTORIAL_HUD_OPENED_EVENT, opened);
     try {
       renderChrome();
       fireEvent.click(launcher('Practice'));
       expect(pane()?.dataset.pane).toBe('practice');
-      expect(pane()?.style.left).toBe('8px');
-      expect(pane()?.style.top).toBe('40px');
+      // Right of the play area's band, under the row, one gap short of the scene's right inset.
+      expect(pane()?.dataset.column).toBe('right');
+      expect(pane()?.style.left).toBe('359.2px');
+      expect(pane()?.style.top).toBe('68px');
       expect(pane()?.style.width).toBe('152px');
-      // Down to one gap above the chat: 338 - 4 - 40.
-      expect(pane()?.style.maxHeight).toBe('294px');
+      // Down to one gap above the chat: 338 - 4 - 68.
+      expect(pane()?.style.maxHeight).toBe('266px');
       expect(launcher('Practice')).toHaveAttribute('aria-expanded', 'true');
       expect(opened).toHaveBeenCalledOnce();
     } finally {
@@ -927,7 +943,7 @@ describe('the panes', () => {
     const { rerender } = renderChrome();
     fireEvent.click(launcher('Practice'));
     const before = pane()?.getAttribute('style');
-    expect(pane()?.style.top).toBe('40px');
+    expect(pane()?.style.top).toBe('68px');
     // A boss bar arriving under the pane mid-fight does not move it; it is drawn over.
     const bar = document.createElement('div');
     bar.setAttribute('data-tutorial', 'boss-health-bar-panel');
@@ -944,11 +960,12 @@ describe('the panes', () => {
     rerender({ replay: null });
     expect(within(row() as HTMLElement).queryByRole('button', { name: 'Replay' })).toBeNull();
     expect(pane()?.getAttribute('style')).toBe(before);
-    // Reopened, it is placed afresh: in the same place, over the bar and the infoboxes.
+    // Reopened, it is placed afresh. Without Replay the row no longer reaches over the right
+    // column, so the pane takes the column's own top.
     fireEvent.click(launcher('Practice'));
     fireEvent.click(launcher('Practice'));
-    expect(pane()?.style.top).toBe('40px');
-    expect(pane()?.dataset.column).toBe('launcher');
+    expect(pane()?.style.top).toBe('8px');
+    expect(pane()?.dataset.column).toBe('right');
   });
 
   describe('moves with the fixed chrome it keeps clear of', () => {
@@ -1031,37 +1048,29 @@ describe('the panes', () => {
       return { settle };
     }
 
-    it('when it moves on its own (a dragged panel), with nothing else changing', async () => {
-      const { settle } = renderWithPanels([{ id: 'minimap', x: 521 }]);
-      await settle([{ id: 'minimap', x: 521 }]);
+    it('clears chrome that appears over its column, and returns when it goes', async () => {
+      const { settle } = renderWithPanels([]);
+      await settle([]);
       fireEvent.click(launcher('Practice'));
-      expect(pane()?.style.width).toBe(`${521 - 4 - 324}px`);
-      // The chrome's own inputs are the same: the panel's solve is what tells it.
-      await settle([{ id: 'minimap', x: 561 }]);
-      expect(pane()?.style.width).toBe(`${561 - 4 - 324}px`);
+      expect(pane()?.style.top).toBe('68px');
+      // The minimap covers the column's top: the pane opens below it.
+      await settle([{ id: 'minimap', x: 521 }]);
+      expect(pane()?.style.top).toBe('170px');
+      // And back up when it goes.
+      await settle([]);
+      expect(pane()?.style.top).toBe('68px');
     });
 
-    it('against where it is now, when the layout key changes with it', () => {
-      // Grid's key changes in the same render the minimap moves, before TopChrome has measured the
+    it('against where the chrome is now, when the layout key changes with it', () => {
+      // Grid's key changes in the same render the minimap resizes, before TopChrome has measured the
       // new place: the pane must not stay solved against the old one.
       const minimap = minimapAt(521);
       const { rerender } = renderChrome(pushed);
       fireEvent.click(launcher('Practice'));
-      minimap.getBoundingClientRect = () => rect(561, 0, 244, 166);
+      expect(pane()?.style.top).toBe('170px');
+      minimap.getBoundingClientRect = () => rect(521, 0, 244, 100);
       rerender({ ...pushed, layoutKey: 'modern|moved' });
-      expect(pane()?.style.width).toBe(`${561 - 4 - 324}px`);
-    });
-
-    it('and when chrome it keeps clear of appears beside it (the game panel dragged up)', async () => {
-      const { settle } = renderWithPanels([]);
-      await settle([]);
-      fireEvent.click(launcher('Practice'));
-      expect(pane()?.style.width).toBe('240px');
-      await settle([{ id: 'game-panel', x: 540 }]);
-      expect(pane()?.style.width).toBe(`${540 - 4 - 324}px`);
-      // And again when it goes.
-      await settle([]);
-      expect(pane()?.style.width).toBe('240px');
+      expect(pane()?.style.top).toBe('104px');
     });
   });
 
@@ -1073,7 +1082,7 @@ describe('the panes', () => {
   });
 
   it('titles a pane opened from an icon launcher, with one close, Setup and Stats beneath', () => {
-    renderChrome({ settings: { open: true, inset: 320 } });
+    renderChrome({ plugins: { open: true, inset: 320, onToggle: vi.fn() } });
     for (const name of ['Menu', 'Practice', 'Actions']) {
       fireEvent.click(launcher(name));
       const title = pane()?.querySelector('.launcher-pane__title');
@@ -1089,7 +1098,7 @@ describe('the panes', () => {
   });
 
   it('names the menu opened from its icon, with Settings still the first menu action', () => {
-    renderChrome({ settings: { open: true, inset: 320 } });
+    renderChrome({ plugins: { open: true, inset: 320, onToggle: vi.fn() } });
     expect(launcher('Menu')).toHaveClass('launcher-btn--icon');
     fireEvent.click(launcher('Menu'));
     expect(pane()?.dataset.pane).toBe('menu');
@@ -1100,8 +1109,11 @@ describe('the panes', () => {
   });
 
   it('places the session bar above the title of every pane opened from the icon row', () => {
-    // The Settings drawer leaves the row its icon form: every pane is named, with one close.
-    renderChrome({ settings: { open: true, inset: 320 }, replayPractice: makeReplayPractice({ startTick: 124 }) });
+    // The Plugins drawer leaves the row its icon form: every pane is named, with one close.
+    renderChrome({
+      plugins: { open: true, inset: 320, onToggle: vi.fn() },
+      replayPractice: makeReplayPractice({ startTick: 124 }),
+    });
     for (const name of ['Menu', 'Practice', 'Actions']) {
       fireEvent.click(launcher(name));
       const openPane = pane() as HTMLElement;
@@ -1153,7 +1165,7 @@ describe('the panes', () => {
         fireEvent.click(launcher(name));
         expect(pane()?.dataset.column, name).toBe('window');
         expect(pane()?.style.left).toBe('4px');
-        expect(pane()?.style.top).toBe('36px');
+        expect(pane()?.style.top).toBe('68px');
         expect(pane()?.style.maxHeight).toBe('400px');
         expect(pane()?.querySelector('.launcher-pane__title')?.textContent).toBe(name);
         expect(within(pane() as HTMLElement).getAllByRole('button', { name: `Close ${name}` })).toHaveLength(1);
@@ -1237,15 +1249,14 @@ describe('measuring', () => {
       rerender({ engine, simulationState: { ...state, currentTick: state.currentTick + tick } });
     for (const read of reads) expect(read).not.toHaveBeenCalled();
     expect(iconRenders.count).toBe(0);
-    expect(lefts()).toEqual(['8px', '40px', '72px', '104px']);
+    expect(lefts()).toEqual(['505px', '537px', '613px', '689px']);
     // What a launcher shows still reaches it.
     rerender({
       engine,
       simulationState: state,
       replay: { hasRecording: true, isReplaying: true, onEnter: vi.fn(), onExit: vi.fn(), notice: null },
     });
-    expect(iconRenders.count).toBeGreaterThan(0);
-    expect(launcher('Exit Replay')).toHaveAttribute('aria-pressed', 'true');
+    expect(launcher('Replay')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('follows the window resizing', () => {
@@ -1265,33 +1276,40 @@ describe('measuring', () => {
     expect(plugins()?.style.left).toBe(`${1000 - 4 - CORNER_WIDTH}px`);
   });
 
-  it('follows the frame wherever the app places it, with nothing in it resizing', async () => {
+  it('follows the frame’s right edge, never past the window’s', async () => {
     renderChrome();
     const first = () => row()?.firstElementChild as HTMLElement;
-    expect([first().style.left, first().style.top]).toEqual(['8px', '8px']);
-    // The app centers (or fits) the frame through its own style: one gap inside its border, still.
+    expect([first().style.left, first().style.top]).toEqual(['505px', '36px']);
+    // Moving the frame moves the row with it, one gap inside its right edge.
+    frame.getBoundingClientRect = () => rect(-40, 3, 765, 503);
+    await act(async () => {
+      frame.style.left = '-40px';
+    });
+    expect([first().style.left, first().style.top]).toEqual(['465px', '36px']);
+    // A frame reaching past the window's client box (a scrollbar over its last pixels) is capped:
+    // the last launcher never hides under that bar.
     frame.getBoundingClientRect = () => rect(2, 3, 765, 503);
     await act(async () => {
       frame.style.left = '2px';
     });
-    expect([first().style.left, first().style.top]).toEqual(['10px', '11px']);
+    expect([first().style.left, first().style.top]).toEqual(['505px', '36px']);
   });
 
   it('places an open pane again when the chat resizes, with nothing else changing', () => {
     const resize = resizeObservers();
     renderChrome();
     fireEvent.click(launcher('Practice'));
-    expect(pane()?.style.maxHeight).toBe(`${338 - 4 - 40}px`);
+    expect(pane()?.style.maxHeight).toBe(`${338 - 4 - 68}px`);
     const chat = frame.querySelector('.chatbox') as HTMLElement;
     chat.getBoundingClientRect = () => rect(0, 300, 519, 203);
     resize(chat);
-    expect(pane()?.style.maxHeight).toBe(`${300 - 4 - 40}px`);
+    expect(pane()?.style.maxHeight).toBe(`${300 - 4 - 68}px`);
   });
 
   it("lays the row out again when a launcher's label changes width (its font loading)", () => {
     const resize = resizeObservers();
     renderChrome({ fixed: false, layoutKey: 'modern' });
-    expect(lefts()).toEqual(['4px', '36px', '112px', '188px']);
+    expect(lefts()).toEqual(['505px', '537px', '613px', '689px']);
     vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement) {
       if (this.classList.contains('launcher-btn--icon')) return rect(0, 0, 28, 28);
       if (this.classList.contains('launcher-btn')) return rect(0, 0, 80, 28);
@@ -1299,7 +1317,7 @@ describe('measuring', () => {
     });
     const labelled = document.querySelector('.launcher-row--probe') as HTMLElement;
     resize(labelled.firstElementChild as Element);
-    expect(lefts()).toEqual(['4px', '36px', '120px', '204px']);
+    expect(lefts()).toEqual(['481px', '513px', '597px', '681px']);
   });
 
   it('keeps an open pane titled as it was placed when the row changes form under it', () => {
@@ -1326,13 +1344,13 @@ describe('measuring', () => {
 
   it('lays out a launcher that appears (a recording to replay)', () => {
     const { rerender } = renderChrome({ fixed: false, layoutKey: 'modern', replay: null });
-    expect(lefts()).toEqual(['4px', '36px', '112px']);
+    expect(lefts()).toEqual(['581px', '613px', '689px']);
     rerender({
       fixed: false,
       layoutKey: 'modern',
       replay: { hasRecording: true, isReplaying: false, onEnter: vi.fn(), onExit: vi.fn(), notice: null },
     });
-    expect(lefts()).toEqual(['4px', '36px', '112px', '188px']);
+    expect(lefts()).toEqual(['505px', '537px', '613px', '689px']);
   });
 });
 
@@ -1922,14 +1940,17 @@ describe('Plugins and the FPS readout', () => {
     expect(screen.queryByTestId('fps-overlay')).toBeNull();
   });
 
-  it('gives way to the row where both drawers leave no room for the two, the FPS readout with it', () => {
+  it('keeps Plugins over the row, which no longer competes with it for the corner', () => {
     const onPluginsChange = vi.fn();
-    // 765 wide: the row starts at 324 past Settings, Plugins would start at 375 left of its drawer.
     renderChrome({ settings: { open: true, inset: 320 }, plugins: open(320), showFps: true, onPluginsChange });
-    expect(pluginsButton().parentElement).toHaveAttribute('data-tucked', 'true');
+    expect(pluginsButton().parentElement).not.toHaveAttribute('data-tucked', 'true');
     for (const item of row()?.children ?? []) expect(item).not.toHaveAttribute('data-tucked', 'true');
-    expect(onPluginsChange).toHaveBeenLastCalledWith(null);
-    expect(screen.queryByTestId('fps-overlay')).toBeNull();
+    expect(onPluginsChange).toHaveBeenLastCalledWith({
+      x: 765 - 320 - 4 - CORNER_WIDTH,
+      y: 4,
+      width: CORNER_WIDTH,
+      height: 28,
+    });
   });
 
   it("reports where Plugins is for the boss bar's default to keep clear of, moved or not, and nothing while it is hidden", () => {

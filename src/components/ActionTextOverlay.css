@@ -1,0 +1,18 @@
+/* RuneScape's hover line, in the viewport's top-left corner: the click under the cursor, in plain
+   white over the scene. It never takes a click meant for the tile below it. */
+.action-text {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  z-index: 4;
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  color: #ffffff;
+  font:
+    16px / 20px "RuneScape Plain 11",
+    sans-serif;
+  text-shadow: 1px 1px 0 #000000;
+}

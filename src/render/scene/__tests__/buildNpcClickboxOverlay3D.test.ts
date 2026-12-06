@@ -64,6 +64,38 @@ describe('SceneCompositor.buildNpcClickboxOverlay3D', () => {
     });
   });
 
+  it('draws the true tile, SW tile and hull outlines at their configured widths', () => {
+    const compositor = new SceneCompositor();
+    const queue = createQueue();
+    const projection: Projection2D = {
+      tileToScreen: () => ({ x: 0, y: 0 }),
+      tileDeltaToScreen: () => ({ x: 0, y: 0 }),
+      screenToTile: () => ({ x: 0, y: 0 }),
+      tilePolygonScreen: () => [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 1, y: 1 },
+        { x: 0, y: 1 },
+      ],
+    };
+
+    compositor['buildNpcHighlights'](
+      queue,
+      projection,
+      [
+        { npcTypeId: 7708, npcName: 'Jal-MejJak', mode: 'trueTile', color: '#00ffff' },
+        { npcTypeId: 7708, npcName: 'Jal-MejJak', mode: 'swTile', color: '#00ffff' },
+        { npcTypeId: 7708, npcName: 'Jal-MejJak', mode: 'hull', color: '#00ffff' },
+      ],
+      [makeSnapshot({ id: 'boss', npcTypeId: 7708, size: 1, position: [10, 10] })],
+      true,
+      { trueTile: 6, swTile: 3, hull: 1.5 },
+    );
+
+    const widths = queue.commands.map((command) => (command.kind === 'poly2d' ? command.stroke?.widthPx : undefined));
+    expect(widths).toEqual([6, 3, 1.5]);
+  });
+
   it('builds one animated mesh3d command with triangle geometry', () => {
     const compositor = new SceneCompositor();
     const modelMatrix = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 4, 5, 1]);

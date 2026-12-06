@@ -32,7 +32,12 @@ import { subscribeWatchInputGate, WATCH_INPUT_GATED_ATTR } from '../../tutorial/
 import type { EntityHiderOptions } from '../../types/entityHider';
 import type { LineMarker } from '../../types/lineMarkers';
 import { DEFAULT_LINE_MARKER_WIDTH } from '../../types/lineMarkers';
-import type { NpcHighlightEntry } from '../../types/npcHighlight';
+import {
+  DEFAULT_NPC_HIGHLIGHT_WIDTHS,
+  type NpcHighlightEntry,
+  type NpcHighlightWidths,
+  npcHighlightWidth,
+} from '../../types/npcHighlight';
 import type { PillarAdditionsPlugins } from '../../types/pillarAdditions';
 import type { PlayerConfig } from '../../types/player';
 import type { SceneDisplayEdits } from '../../types/sceneDisplayEdits';
@@ -212,6 +217,7 @@ function drawNpcHullOverlays(
   ctx: CanvasRenderingContext2D,
   hulls: readonly NpcHullOverlayData[],
   highlights: readonly NpcHighlightEntry[],
+  widths: NpcHighlightWidths,
   viewMatrix: Float32Array,
   projectionMatrix: Float32Array,
   layoutWidth: number,
@@ -224,7 +230,7 @@ function drawNpcHullOverlays(
   if (hullEntries.length === 0 || layoutWidth <= 0 || layoutHeight <= 0) return;
   // The projection frames the layout raster; the canvas backing store may be larger.
   ctx.setTransform(canvas.width / layoutWidth, 0, 0, canvas.height / layoutHeight, 0, 0);
-  ctx.lineWidth = 2;
+  ctx.lineWidth = npcHighlightWidth(widths, 'hull');
   ctx.lineJoin = 'round';
   for (const hull of hulls) {
     const entry = hullEntries.find((candidate) => candidate.npcTypeId === hull.npcTypeId);
@@ -274,6 +280,7 @@ interface RenderViewport3DProps {
   tileIndicatorConfig?: TileIndicatorConfig;
   showNpcHighlights?: boolean;
   npcHighlights?: NpcHighlightEntry[];
+  npcHighlightWidths?: NpcHighlightWidths;
   showTileMarkerLabels?: boolean;
   tileMarkerWidth?: number;
   showLineMarkers?: boolean;
@@ -387,6 +394,7 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
   tileIndicatorConfig,
   showNpcHighlights = true,
   npcHighlights = [],
+  npcHighlightWidths = DEFAULT_NPC_HIGHLIGHT_WIDTHS,
   showTileMarkerLabels = true,
   tileMarkerWidth = DEFAULT_TILE_MARKER_WIDTH,
   showLineMarkers = true,
@@ -568,6 +576,7 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
   const tileMarkersRef = useRef(tileMarkers);
   const showNpcHighlightsRef = useRef(showNpcHighlights);
   const npcHighlightsRef = useRef(npcHighlights);
+  const npcHighlightWidthsRef = useRef(npcHighlightWidths);
   const showTileMarkerLabelsRef = useRef(showTileMarkerLabels);
   const tileMarkerWidthRef = useRef(tileMarkerWidth);
   const showLineMarkersRef = useRef(showLineMarkers);
@@ -690,6 +699,9 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
   useEffect(() => {
     npcHighlightsRef.current = npcHighlights;
   }, [npcHighlights]);
+  useEffect(() => {
+    npcHighlightWidthsRef.current = npcHighlightWidths;
+  }, [npcHighlightWidths]);
   useEffect(() => {
     showTileMarkerLabelsRef.current = showTileMarkerLabels;
   }, [showTileMarkerLabels]);
@@ -2126,6 +2138,7 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
         tileMarkers: tileMarkersRef.current,
         lineMarkers: lineMarkersRef.current,
         npcHighlights: npcHighlightsRef.current,
+        npcHighlightWidths: npcHighlightWidthsRef.current,
         replayPaused: paused,
         timeline: {
           timelineKey: replayTimelineKeyRef.current ?? 'live',
@@ -2167,6 +2180,7 @@ export const RenderViewport3D: React.FC<RenderViewport3DProps> = ({
           hullOverlayContext,
           hullTagged ? (sceneBuilderRef.current.getAllNpcHullData?.() ?? []) : [],
           npcHighlightsRef.current,
+          npcHighlightWidthsRef.current,
           projection3D.viewMatrix(),
           projection3D.projectionMatrix(),
           width,

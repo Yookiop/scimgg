@@ -2,9 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_HIGHLIGHT_MENU_ENTRIES,
   DEFAULT_NPC_HIGHLIGHT_COLOR,
+  DEFAULT_NPC_HIGHLIGHT_WIDTHS,
   type NpcHighlightEntry,
   type NpcHighlightMode,
+  type NpcHighlightWidths,
   npcHighlightKey,
+  parseNpcHighlightWidths,
 } from '../types/npcHighlight';
 import { loadSetting, saveSetting } from '../util/storage';
 
@@ -26,6 +29,8 @@ interface NpcHighlightStorage {
    * every stored untag choice is lost.
    */
   seededBossDefaults: number[];
+  /** Outline thickness per mode: true tile, SW tile, hull. */
+  widths: NpcHighlightWidths;
 }
 
 const DEFAULTS: NpcHighlightStorage = {
@@ -34,6 +39,7 @@ const DEFAULTS: NpcHighlightStorage = {
   lastColor: DEFAULT_NPC_HIGHLIGHT_COLOR,
   colorMenuEntries: DEFAULT_HIGHLIGHT_MENU_ENTRIES,
   seededBossDefaults: [],
+  widths: DEFAULT_NPC_HIGHLIGHT_WIDTHS,
 };
 
 function normalizeEntry(raw: Partial<NpcHighlightEntry>): NpcHighlightEntry | null {
@@ -81,6 +87,7 @@ function load(): NpcHighlightStorage {
     seededBossDefaults: Array.isArray(stored.seededBossDefaults)
       ? (stored.seededBossDefaults as unknown[]).filter((id): id is number => typeof id === 'number')
       : DEFAULTS.seededBossDefaults,
+    widths: parseNpcHighlightWidths(stored.widths),
   };
 }
 
@@ -100,6 +107,7 @@ export function useNpcHighlights() {
   const showHighlights = state.showHighlights;
   const lastColor = state.lastColor;
   const colorMenuEntries = state.colorMenuEntries;
+  const widths = state.widths;
 
   const toggleHighlight = useCallback((npcName: string, npcTypeId: number, mode: NpcHighlightMode): void => {
     setState((prev) => {
@@ -168,6 +176,10 @@ export function useNpcHighlights() {
     setState((prev) => ({ ...prev, colorMenuEntries: enabled }));
   }, []);
 
+  const setWidth = useCallback((mode: keyof NpcHighlightWidths, width: number) => {
+    setState((prev) => (prev.widths[mode] === width ? prev : { ...prev, widths: { ...prev.widths, [mode]: width } }));
+  }, []);
+
   /**
    * Seed the default true-tile highlight for an encounter combat NPC (boss or
    * minion) the first time it is seen, so it arrives pre-tagged. Idempotent: seeds
@@ -214,6 +226,7 @@ export function useNpcHighlights() {
     colorMenuEntries,
     lastColor,
     groupedByNpc,
+    widths,
     toggleHighlight,
     removeHighlight,
     removeAllForNpc,
@@ -221,6 +234,7 @@ export function useNpcHighlights() {
     setHighlightColor,
     setShowHighlights,
     setColorMenuEntries,
+    setWidth,
     seedBossDefault,
     clearAll,
   } as const;

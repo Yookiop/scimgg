@@ -7,6 +7,8 @@
  *   - hull:     Outline around the clicked model's silhouette
  */
 
+import { clampTileWidth, DEFAULT_TILE_MARKER_WIDTH } from './tileMarkers';
+
 export type NpcHighlightMode = 'trueTile' | 'swTile' | 'clickbox' | 'hull';
 
 export const NPC_HIGHLIGHT_MODES: { value: NpcHighlightMode; label: string }[] = [
@@ -26,6 +28,44 @@ export interface NpcHighlightEntry {
 }
 
 export const DEFAULT_NPC_HIGHLIGHT_COLOR = '#6fb0ae';
+
+/**
+ * Outline thickness per mode, on the same 0.5-10 UI scale as the Tile Markers' Border width, so one
+ * number means the same weight in all of them: the renderer converts it to world units for the 3D
+ * tile outlines and to CSS pixels for the hull outline and the Canvas2D fallback.
+ */
+export interface NpcHighlightWidths {
+  readonly trueTile: number;
+  readonly swTile: number;
+  readonly hull: number;
+}
+
+export const DEFAULT_NPC_HIGHLIGHT_WIDTHS: NpcHighlightWidths = {
+  trueTile: DEFAULT_TILE_MARKER_WIDTH,
+  swTile: DEFAULT_TILE_MARKER_WIDTH,
+  hull: DEFAULT_TILE_MARKER_WIDTH,
+};
+
+export const NPC_HIGHLIGHT_WIDTH_MODES = [
+  { value: 'trueTile', label: 'True tile' },
+  { value: 'swTile', label: 'SW tile' },
+  { value: 'hull', label: 'Hull' },
+] as const satisfies ReadonlyArray<{ readonly value: keyof NpcHighlightWidths; readonly label: string }>;
+
+/** Accepts anything a stored blob or another window may hold, falling back per mode. */
+export function parseNpcHighlightWidths(raw: unknown): NpcHighlightWidths {
+  const record = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
+  const read = (mode: keyof NpcHighlightWidths): number => {
+    const width = record[mode];
+    return typeof width === 'number' ? clampTileWidth(width) : DEFAULT_NPC_HIGHLIGHT_WIDTHS[mode];
+  };
+  return { trueTile: read('trueTile'), swTile: read('swTile'), hull: read('hull') };
+}
+
+/** The border width for a mode; a clickbox is a filled surface, so it has none. */
+export function npcHighlightWidth(widths: NpcHighlightWidths, mode: NpcHighlightMode): number {
+  return mode === 'clickbox' ? 0 : widths[mode];
+}
 
 /**
  * Whether a highlighted NPC's right-click entries and hover text are painted in its

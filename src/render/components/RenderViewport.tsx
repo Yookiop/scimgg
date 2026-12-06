@@ -17,7 +17,11 @@ import { WATCH_INPUT_GATED_ATTR } from '../../tutorial/runtime/tutorialInputBoun
 import type { EntityHiderOptions } from '../../types/entityHider';
 import type { LineMarker } from '../../types/lineMarkers';
 import { DEFAULT_LINE_MARKER_WIDTH } from '../../types/lineMarkers';
-import type { NpcHighlightEntry } from '../../types/npcHighlight';
+import {
+  DEFAULT_NPC_HIGHLIGHT_WIDTHS,
+  type NpcHighlightEntry,
+  type NpcHighlightWidths,
+} from '../../types/npcHighlight';
 import type { PillarAdditionsPlugins } from '../../types/pillarAdditions';
 import type { SceneDisplayEdits } from '../../types/sceneDisplayEdits';
 import type { Coordinate, SimulationState } from '../../types/simulation';
@@ -82,6 +86,7 @@ interface RenderViewportProps {
   tileIndicatorConfig?: TileIndicatorConfig;
   showNpcHighlights?: boolean;
   npcHighlights?: NpcHighlightEntry[];
+  npcHighlightWidths?: NpcHighlightWidths;
   showTileMarkerLabels?: boolean;
   tileMarkerWidth?: number;
   showLineMarkers?: boolean;
@@ -144,6 +149,7 @@ export const RenderViewport: React.FC<RenderViewportProps> = ({
   tileIndicatorConfig,
   showNpcHighlights = true,
   npcHighlights = [],
+  npcHighlightWidths = DEFAULT_NPC_HIGHLIGHT_WIDTHS,
   showTileMarkerLabels = true,
   tileMarkerWidth = DEFAULT_TILE_MARKER_WIDTH,
   showLineMarkers = true,
@@ -792,6 +798,8 @@ export const RenderViewport: React.FC<RenderViewportProps> = ({
   tileIndicatorConfigRef.current = tileIndicatorConfig;
   const npcHighlightsRef = useRef(npcHighlights);
   npcHighlightsRef.current = npcHighlights;
+  const npcHighlightWidthsRef = useRef(npcHighlightWidths);
+  npcHighlightWidthsRef.current = npcHighlightWidths;
   // Not React state: the hover highlight must reach the frame being drawn now,
   // not the one after a re-render of this whole viewport.
   const hoveredTileRef = useRef<Coordinate | null>(null);
@@ -1007,6 +1015,7 @@ export const RenderViewport: React.FC<RenderViewportProps> = ({
         tileMarkers: tileMarkersRef.current,
         lineMarkers: lineMarkersRef.current,
         npcHighlights: npcHighlightsRef.current,
+        npcHighlightWidths: npcHighlightWidthsRef.current,
         replayPaused: paused,
         replayHistory: replayPresentation?.replayHistory,
         timeline: {

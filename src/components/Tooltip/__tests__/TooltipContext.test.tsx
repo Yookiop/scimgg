@@ -4,6 +4,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReplayFrameProvider } from '../../../contexts/ReplayFrameContext';
 import { ReplayFrameStore } from '../../../core/replayFrameStore';
+import { getActionText, setActionText } from '../../../hooks/useActionText';
 import { isSyntheticInput, runSyntheticInput } from '../../../input/inputProvenance';
 import { lobbySnapshot } from '../../../test/helpers/encounterSnapshot';
 import { stubMaxTouchPoints } from '../../../test/helpers/maxTouchPoints';
@@ -117,6 +118,25 @@ describe('TooltipProvider', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    setActionText('tooltip', null);
+  });
+
+  it("publishes the card's line to the viewport's action line, and clears it on hide", () => {
+    render(
+      <TooltipProvider>
+        <TooltipTrigger text="Drink Prayer potion(3)" />
+        <TooltipOverlay />
+      </TooltipProvider>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Hover target' });
+    vi.mocked(document.elementFromPoint).mockReturnValue(trigger);
+    fireEvent.mouseMove(trigger, { clientX: 10, clientY: 10 });
+    flushRaf();
+
+    expect(getActionText()).toBe('Drink Prayer potion(3)');
+
+    fireEvent.mouseLeave(trigger);
+    expect(getActionText()).toBeNull();
   });
 
   it.each([

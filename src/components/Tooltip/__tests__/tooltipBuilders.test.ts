@@ -10,7 +10,7 @@ import {
   buildMenuEntryTooltip,
   buildNpcTooltip,
 } from '../tooltipBuilders';
-import { TOOLTIP_COLORS } from '../tooltipTypes';
+import { TOOLTIP_COLORS, tooltipPlainText } from '../tooltipTypes';
 
 const ITEM_ID = 28991;
 const ITEM_NAME = 'Atlatl dart';
@@ -107,5 +107,23 @@ describe('buildMenuEntryTooltip', () => {
 
   it('has nothing to show for a targetless entry', () => {
     expect(buildMenuEntryTooltip({ action: 'Walk here' })).toBeNull();
+  });
+});
+
+describe('tooltipPlainText', () => {
+  it('joins the first line into the action line, without its colors', () => {
+    expect(
+      tooltipPlainText({
+        lines: [
+          {
+            spans: [
+              { text: 'Drink ', color: TOOLTIP_COLORS.action },
+              { text: 'Prayer potion(3)', color: TOOLTIP_COLORS.item },
+            ],
+          },
+        ],
+      }),
+    ).toBe('Drink Prayer potion(3)');
+    expect(tooltipPlainText({ lines: [] })).toBe('');
   });
 });

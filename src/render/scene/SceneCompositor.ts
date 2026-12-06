@@ -48,7 +48,14 @@ import type { SpotAnimModelLoader } from '../../rs/model/SpotAnimModelLoader';
 import { packHsl } from '../../rs/util/ColorUtil';
 import type { LineMarker } from '../../types/lineMarkers';
 import { clampLineWidth, DEFAULT_LINE_MARKER_WIDTH, lineMarkerEndpoints } from '../../types/lineMarkers';
-import { type NpcHighlightEntry, type NpcHighlightMode, npcTrueTileBounds } from '../../types/npcHighlight';
+import {
+  DEFAULT_NPC_HIGHLIGHT_WIDTHS,
+  type NpcHighlightEntry,
+  type NpcHighlightMode,
+  type NpcHighlightWidths,
+  npcHighlightWidth,
+  npcTrueTileBounds,
+} from '../../types/npcHighlight';
 import {
   DEFAULT_PILLAR_ADDITIONS_OPTIONS,
   enabledPillarAdditions,
@@ -2397,10 +2404,24 @@ export class SceneCompositor {
       ? simulationState.npcs.filter((npc) => !isNpcOverlayHidden(npc, hidingPlugins, PLAYER_ACTOR_ID))
       : simulationState.npcs;
     if (ctx.options.showNpcHighlights && ctx.npcHighlights && ctx.npcHighlights.length > 0) {
-      this.buildNpcHighlights(queue, projection, ctx.npcHighlights, markableNpcs, is2D);
+      this.buildNpcHighlights(
+        queue,
+        projection,
+        ctx.npcHighlights,
+        markableNpcs,
+        is2D,
+        ctx.npcHighlightWidths ?? DEFAULT_NPC_HIGHLIGHT_WIDTHS,
+      );
     }
     if (hidingPlugins.tzhaarHpTracker && hidingPlugins.tzhaarHpTracker.highlightStyle !== 'none') {
-      this.buildTzhaarHighlights(queue, projection, hidingPlugins.tzhaarHpTracker, markableNpcs, is2D);
+      this.buildTzhaarHighlights(
+        queue,
+        projection,
+        hidingPlugins.tzhaarHpTracker,
+        markableNpcs,
+        is2D,
+        ctx.npcHighlightWidths ?? DEFAULT_NPC_HIGHLIGHT_WIDTHS,
+      );
     }
     if (!is2D) {
       this.cues.update(
@@ -4114,6 +4135,7 @@ export class SceneCompositor {
     highlights: NpcHighlightEntry[],
     npcs: NpcSnapshot[],
     is2D: boolean,
+    widths: NpcHighlightWidths = DEFAULT_NPC_HIGHLIGHT_WIDTHS,
   ): void {
     const highlightsByNpcType = new Map<number, NpcHighlightEntry[]>();
     for (const highlight of highlights) {
@@ -4132,7 +4154,7 @@ export class SceneCompositor {
         draws.push({ npc, mode: highlight.mode, color: highlight.color });
       }
     }
-    this.drawNpcHighlights(queue, projection, draws, is2D);
+    this.drawNpcHighlights(queue, projection, draws, is2D, widths);
   }
 
   /**
@@ -4145,6 +4167,7 @@ export class SceneCompositor {
     options: TzhaarHpTrackerOptions,
     npcs: NpcSnapshot[],
     is2D: boolean,
+    widths: NpcHighlightWidths = DEFAULT_NPC_HIGHLIGHT_WIDTHS,
   ): void {
     const style = options.highlightStyle;
     if (style === 'none') return;
@@ -4154,7 +4177,7 @@ export class SceneCompositor {
         draws.push({ npc, mode: style, color: tzhaarHighlightColor(npc, options) });
       }
     }
-    this.drawNpcHighlights(queue, projection, draws, is2D);
+    this.drawNpcHighlights(queue, projection, draws, is2D, widths);
   }
 
   /** The NPC highlight renderer every highlighting plugin draws through. */
@@ -4163,6 +4186,7 @@ export class SceneCompositor {
     projection: Projection2D,
     draws: readonly NpcHighlightDraw[],
     is2D: boolean,
+    widths: NpcHighlightWidths = DEFAULT_NPC_HIGHLIGHT_WIDTHS,
   ): void {
     if (draws.length === 0 || (!is2D && !this.terrainHeights)) return;
 
@@ -4174,6 +4198,8 @@ export class SceneCompositor {
       const endX = Math.min(npc.position[0] + npc.size, bounds.maxX + 1);
       const startY = Math.max(npc.position[1], bounds.minY);
       const endY = Math.min(npc.position[1] + npc.size, bounds.maxY + 1);
+      const widthPx = npcHighlightWidth(widths, mode);
+      const outlineWidth = markerWidthWorld(widthPx);
 
       if (mode === 'trueTile') {
         if (is2D) {
@@ -4184,7 +4210,7 @@ export class SceneCompositor {
                   projection,
                   [tx, ty],
                   undefined,
-                  { color: rgbaFromHex(color), widthPx: 2 },
+                  { color: rgbaFromHex(color), widthPx },
                   Z_LAYERS.TILE_MARKERS + 1,
                 ),
               );
@@ -4194,7 +4220,7 @@ export class SceneCompositor {
           const packedHsl = this.hexToPackedHsl(color);
           const { minX, minY, maxX, maxY } = npcTrueTileBounds(npc);
           queue.commands.push(
-            this.createOutlineMesh3D(minX, minY, maxX, maxY, packedHsl, 0.04, Z_LAYERS.TILE_MARKERS + 1),
+            this.createOutlineMesh3D(minX, minY, maxX, maxY, packedHsl, outlineWidth, Z_LAYERS.TILE_MARKERS + 1),
           );
         }
         continue;
@@ -4207,7 +4233,7 @@ export class SceneCompositor {
               projection,
               [npc.position[0], npc.position[1]],
               undefined,
-              { color: rgbaFromHex(color), widthPx: 2 },
+              { color: rgbaFromHex(color), widthPx },
               Z_LAYERS.TILE_MARKERS + 1,
             ),
           );
@@ -4220,7 +4246,7 @@ export class SceneCompositor {
               npc.position[0],
               npc.position[1],
               packedHsl,
-              0.04,
+              outlineWidth,
               Z_LAYERS.TILE_MARKERS + 1,
             ),
           );
@@ -4239,7 +4265,7 @@ export class SceneCompositor {
                   projection,
                   [tx, ty],
                   undefined,
-                  { color: rgbaFromHex(color), widthPx: 2 },
+                  { color: rgbaFromHex(color), widthPx },
                   Z_LAYERS.TILE_MARKERS + 1,
                 ),
               );

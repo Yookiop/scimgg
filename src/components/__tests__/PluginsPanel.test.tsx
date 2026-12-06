@@ -15,7 +15,7 @@ import { isCapturingKeybind } from '../../input/keybindCapture';
 import { SETTINGS_SEARCH_ENTRIES } from '../../settingsSearch/entries';
 import { pluginSearchId } from '../../settingsSearch/ids';
 import { DEFAULT_COMPACT_ORBS_ORDER } from '../../types/compactOrbs';
-import { DEFAULT_HIGHLIGHT_MENU_ENTRIES } from '../../types/npcHighlight';
+import { DEFAULT_HIGHLIGHT_MENU_ENTRIES, DEFAULT_NPC_HIGHLIGHT_WIDTHS } from '../../types/npcHighlight';
 import { DEFAULT_TILE_INDICATOR_CONFIG } from '../../types/tileIndicators';
 import { DEFAULT_TILE_MARKER_WIDTH } from '../../types/tileMarkers';
 import { deleteSetting } from '../../util/storage';
@@ -102,6 +102,8 @@ const baseProps: React.ComponentProps<typeof PluginsPanel> = {
   npcHighlights: [],
   showNpcHighlights: true,
   onToggleShowNpcHighlights: noop,
+  npcHighlightWidths: DEFAULT_NPC_HIGHLIGHT_WIDTHS,
+  onNpcHighlightWidthChange: noop,
   onRemoveNpcHighlight: noop,
   onRemoveAllNpcHighlightsForNpc: noop,
   onClearAllNpcHighlights: noop,

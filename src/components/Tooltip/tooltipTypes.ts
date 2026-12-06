@@ -14,6 +14,19 @@ export interface TooltipContent {
 export type TooltipInput = TooltipContent | null;
 
 /**
+ * The tooltip's text with no styling: the action line, "Drink Prayer potion(3)". The rendering
+ * lives on the card; the color is per-kind and belongs to it alone.
+ */
+export function tooltipPlainText(content: TooltipContent): string {
+  const line = content.lines[0];
+  if (!line) return '';
+  return line.spans
+    .map((span) => span.text)
+    .join('')
+    .trim();
+}
+
+/**
  * API context — stable references only, so the value NEVER changes after
  * mount. All non-overlay consumers subscribe to this (InventoryContent,
  * EquipmentContent, etc.) and are never re-rendered by tooltip or scale

@@ -3,15 +3,16 @@ import { type Box, launcherRowFits, protectedPlayArea, sceneInFrame } from './ch
 import { FIXED_FRAME, FIXED_FRAME_EDGE_LEFT } from './osrsClientLayout';
 
 /**
- * Where the chrome around the game sits: the launcher row (Menu, Practice, Actions, Replay)
- * at the top left, Plugins at the window's top-right corner, the FPS readout, the boss bar's default slot, the pane a
- * launcher opens, and the Chatbox infobox rows. Pure geometry in window CSS pixels unless a function
- * says otherwise; the components measure the live rectangles and pass them in.
+ * Where the chrome around the game sits: the launcher row (Menu, Practice, Actions, Replay) at the
+ * window's top right, right-aligned one gap under the Plugins corner, Plugins at that corner itself,
+ * the FPS readout, the boss bar's default slot, the pane a launcher opens, and the Chatbox infobox
+ * rows. The viewport's top-left corner is left to the action line (ActionTextOverlay). Pure geometry
+ * in window CSS pixels unless a function says otherwise; the components measure the live rectangles
+ * and pass them in.
  *
- * One inset everywhere: HUD_TOOL_GAP, scaled with the chrome. The launcher row measures it from the
- * window's edge (or the open Settings drawer's), or, where it would otherwise sit over the Fixed
- * frame, from the inner edge of that frame's stone border, as the left and bottom insets inside the
- * frame are. Plugins always measures it from the window's corner.
+ * One inset everywhere: HUD_TOOL_GAP, scaled with the chrome. Plugins measures it from the window's
+ * corner; the launcher row measures it from the same corner, one row lower, and moves left with the
+ * open Plugins drawer.
  */
 
 export type Rect = Box;
@@ -60,22 +61,24 @@ export function frameBorder(frame: ChromeFrame): number {
 }
 
 /**
- * The launcher row's top-left corner for a row of `size`: one gap in from the window's corner, or,
- * where that would put it over the Fixed frame, one gap in from the frame's border. `leftInset` is
- * the room the open Settings drawer takes from the window (0 when it is closed): the row moves right
- * past it, so it stays on screen and usable while the drawer is open.
+ * Where the launcher row sits: right-aligned one gap in from the frame's right edge, one gap under
+ * the Plugins button (the `>>` corner), so the viewport's top-left corner is free for the action
+ * line. The frame, not `window.innerWidth`, is the bound: a window scrollbar is not chrome and must
+ * not clip the last launcher. `rightInset` is the room the open Plugins drawer takes (0 when it is
+ * closed): the row moves left past it, exactly as Plugins does, so the drawer never covers it.
  */
 export function launcherRowPosition(
   size: Size,
   frame: ChromeFrame,
+  window: Size,
   zoom: number,
-  leftInset = 0,
+  rightInset = 0,
 ): { x: number; y: number } {
   const gap = HUD_TOOL_GAP * zoom;
-  const atWindow = { x: leftInset + gap, y: gap };
-  if (!frame.fixed || !intersects({ ...atWindow, ...size }, frame.rect)) return atWindow;
-  const border = frameBorder(frame);
-  return { x: Math.max(frame.rect.x + border + gap, atWindow.x), y: frame.rect.y + border + gap };
+  // The frame's edge is inside Fixed's margins; the window's client edge is the bound when a
+  // scrollbar sits over the frame's last pixels.
+  const right = Math.min(frame.rect.x + frame.rect.width, window.width);
+  return { x: right - rightInset - gap - size.width, y: gap + LAUNCHER_BUTTON_HEIGHT * zoom + gap };
 }
 
 /**
@@ -228,23 +231,20 @@ export function bossBarDefault(input: BossBarDefaultInput): BossBarSlot {
 
 /**
  * Whether the launcher row takes its icon form (every launcher, Menu too, as its icon) rather than
- * its labeled one: where the labeled row, `labelledWidth` in window pixels,
- * would cover more than its share of the room from where it starts to the scene's right inset, with
- * the chat open (chromeBreakpoints.ts `LAUNCHER_ROW_MAX_SHARE`). Decided from the viewport alone,
+ * its labeled one: where the labeled row, `labelledWidth` in window pixels, would cover more than
+ * half the window (chromeBreakpoints.ts `LAUNCHER_ROW_MAX_SHARE`). Decided from the viewport alone,
  * never from an overlay, so the boss bar or the infoboxes cannot change it; they place themselves
- * around the row.
+ * around the row. On a desktop window the labeled row always fits; a narrow one falls back to icons.
  */
 export function launcherRowUsesIcons(input: {
   readonly labelledWidth: number;
-  readonly frame: ChromeFrame;
+  readonly window: Size;
   readonly zoom: number;
-  readonly leftInset: number;
+  readonly rightInset: number;
 }): boolean {
-  const { labelledWidth: width, frame, zoom, leftInset } = input;
-  const scene = sceneInFrame(frame.rect, frame.fixed, true);
-  const sceneRight = scene.x + scene.width - HUD_TOOL_GAP * zoom;
-  const { x } = launcherRowPosition({ width, height: LAUNCHER_BUTTON_HEIGHT * zoom }, frame, zoom, leftInset);
-  return !launcherRowFits(width, sceneRight - x);
+  const { labelledWidth: width, window, zoom, rightInset } = input;
+  const room = window.width - rightInset - 2 * HUD_TOOL_GAP * zoom;
+  return !launcherRowFits(width, room);
 }
 
 export interface PanePlacement {
@@ -377,11 +377,12 @@ export function placePane(input: PanePlacementInput): PanePlacement {
     };
   }
 
-  // The narrow-window tool window: at the row's left, one gap inside the window. Where chrome beside
-  // it on its band (the minimap's panel) leaves it at least PANE_MIN_WIDTH, it stops one gap short
-  // of that chrome; otherwise it is PANE_WIDTH and starts below the chrome over it.
+  // The narrow-window tool window: one gap inside the window's left edge (the row sits at the right,
+  // so its left is no anchor for a pane). Where chrome beside it on its band (the minimap's panel)
+  // leaves it at least PANE_MIN_WIDTH, it stops one gap short of that chrome; otherwise it is
+  // PANE_WIDTH and starts below the chrome over it.
   const fullWidth = Math.min(PANE_WIDTH, Math.floor((window.width - 2 * gap) / zoom));
-  const toolX = Math.max(gap, Math.min(row.x, window.width - gap - fullWidth * zoom));
+  const toolX = gap;
   const toolBottom = chatTop - gap;
   const besideRight = Math.min(
     window.width - gap,

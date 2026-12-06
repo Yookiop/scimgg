@@ -44,10 +44,13 @@ import {
 } from '../types/lineMarkers';
 import {
   DEFAULT_HIGHLIGHT_MENU_ENTRIES,
+  DEFAULT_NPC_HIGHLIGHT_WIDTHS,
   getNpcHighlightMenuColor,
   NPC_HIGHLIGHT_MODES,
+  NPC_HIGHLIGHT_WIDTH_MODES,
   type NpcHighlightEntry,
   type NpcHighlightMode,
+  type NpcHighlightWidths,
 } from '../types/npcHighlight';
 import {
   DEFAULT_PILLAR_ADDITIONS_OPTIONS,
@@ -236,6 +239,8 @@ interface PluginsPanelProps {
   npcHighlights: NpcHighlightEntry[];
   showNpcHighlights: boolean;
   onToggleShowNpcHighlights: () => void;
+  npcHighlightWidths: NpcHighlightWidths;
+  onNpcHighlightWidthChange: (mode: keyof NpcHighlightWidths, width: number) => void;
   npcHighlightColorMenuEntries: boolean;
   onToggleNpcHighlightColorMenuEntries: () => void;
   onRemoveNpcHighlight: (npcTypeId: number, mode: NpcHighlightMode) => void;
@@ -929,6 +934,8 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
   npcHighlights,
   showNpcHighlights,
   onToggleShowNpcHighlights,
+  npcHighlightWidths,
+  onNpcHighlightWidthChange,
   npcHighlightColorMenuEntries,
   onToggleNpcHighlightColorMenuEntries,
   onRemoveNpcHighlight,
@@ -1108,6 +1115,7 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
   const [editingWidth, setEditingWidth] = useState<Record<string, string>>({});
   const [editingLineWidth, setEditingLineWidth] = useState<string | null>(null);
   const [editingTileWidth, setEditingTileWidth] = useState<string | null>(null);
+  const [editingNpcWidths, setEditingNpcWidths] = useState<Partial<Record<keyof NpcHighlightWidths, string>>>({});
   const [editingGridWidth, setEditingGridWidth] = useState<string | null>(null);
   // The orb awaiting a swap partner, or null when nothing is picked. Keyed by
   // orb id rather than slot index so a layout switch or a cross-tab order
@@ -2391,6 +2399,37 @@ const PluginsPanelContent: React.FC<PluginsPanelProps> = ({
                       onChange={() => onToggleNpcHighlightColorMenuEntries()}
                     />
                   </SettingRow>
+                  {NPC_HIGHLIGHT_WIDTH_MODES.map(({ value, label }) => (
+                    <SettingRow
+                      key={value}
+                      isModified={Math.abs(npcHighlightWidths[value] - DEFAULT_NPC_HIGHLIGHT_WIDTHS[value]) > 0.01}
+                      onReset={() => {
+                        onNpcHighlightWidthChange(value, DEFAULT_NPC_HIGHLIGHT_WIDTHS[value]);
+                        setEditingNpcWidths((prev) => ({ ...prev, [value]: undefined }));
+                      }}
+                      searchId={pluginSearchId('npcHighlights', `Border width ${label}`)}
+                    >
+                      <div className="plugin-setting-row">
+                        <span className="plugin-setting-label">{label} border width:</span>
+                        <OsrsNumberInput
+                          min={TILE_MARKER_WIDTH_MIN}
+                          max={TILE_MARKER_WIDTH_MAX}
+                          step={TILE_MARKER_WIDTH_STEP}
+                          value={editingNpcWidths[value] ?? String(npcHighlightWidths[value])}
+                          onMouseDown={blockNonLeftClick}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setEditingNpcWidths((prev) => ({ ...prev, [value]: raw }));
+                            const v = parseFloat(raw);
+                            if (Number.isFinite(v) && v >= TILE_MARKER_WIDTH_MIN && v <= TILE_MARKER_WIDTH_MAX) {
+                              onNpcHighlightWidthChange(value, v);
+                            }
+                          }}
+                          onBlur={() => setEditingNpcWidths((prev) => ({ ...prev, [value]: undefined }))}
+                        />
+                      </div>
+                    </SettingRow>
+                  ))}
                 </div>
               </div>
             </PluginRow>

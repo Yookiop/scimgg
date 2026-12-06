@@ -3582,6 +3582,8 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
             markersReadOnly={markersReadOnly}
             npcHighlights={npcHighlightState.highlights}
             showNpcHighlights={npcHighlightState.showHighlights}
+            npcHighlightWidths={npcHighlightState.widths}
+            onNpcHighlightWidthChange={npcHighlightState.setWidth}
             npcHighlightColorMenuEntries={npcHighlightState.colorMenuEntries}
             onToggleNpcHighlightColorMenuEntries={() =>
               npcHighlightState.setColorMenuEntries(!npcHighlightState.colorMenuEntries)

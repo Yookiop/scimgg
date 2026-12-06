@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_NPC_HIGHLIGHT_COLOR, type NpcHighlightEntry } from '../../types/npcHighlight';
+import {
+  DEFAULT_NPC_HIGHLIGHT_COLOR,
+  DEFAULT_NPC_HIGHLIGHT_WIDTHS,
+  type NpcHighlightEntry,
+} from '../../types/npcHighlight';
 import { useNpcHighlights } from '../useNpcHighlights';
 
 const storageMocks = vi.hoisted(() => ({
@@ -110,6 +114,29 @@ describe('useNpcHighlights', () => {
   });
 
   describe('actions', () => {
+    it('starts at the default border widths and stores one mode at a time', () => {
+      const { result } = renderHook(() => useNpcHighlights());
+      expect(result.current.widths).toEqual(DEFAULT_NPC_HIGHLIGHT_WIDTHS);
+
+      act(() => {
+        result.current.setWidth('hull', 5);
+      });
+
+      expect(result.current.widths).toEqual({ ...DEFAULT_NPC_HIGHLIGHT_WIDTHS, hull: 5 });
+      expect(storageMocks.saveSetting).toHaveBeenLastCalledWith(
+        'osrs-npc-highlights',
+        expect.objectContaining({ widths: { ...DEFAULT_NPC_HIGHLIGHT_WIDTHS, hull: 5 } }),
+      );
+    });
+
+    it('clamps stored border widths to the marker scale', () => {
+      storageMocks.loadSetting.mockReturnValue({ widths: { trueTile: 0, swTile: 6, hull: 40 } });
+
+      const { result } = renderHook(() => useNpcHighlights());
+
+      expect(result.current.widths).toEqual({ trueTile: 0.5, swTile: 6, hull: 10 });
+    });
+
     it('toggleHighlight adds highlight with lastColor when missing', () => {
       storageMocks.loadSetting.mockReturnValue({
         highlights: [],

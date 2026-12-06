@@ -370,6 +370,7 @@ export function GridProviders({
     showHighlights,
     seedBossDefault,
     toggleHighlight,
+    widths: npcHighlightWidths,
   } = npcHighlightState;
   const { config: tileIndicatorConfig } = tileIndicatorState;
   const {
@@ -488,6 +489,7 @@ export function GridProviders({
       mechanicsToggles: encounterMechanicsToggles,
       minimapNpcDotUrl: minimapNpcDotUrl ?? undefined,
       npcHighlights,
+      npcHighlightWidths,
       sceneNpcHighlights: drawnNpcHighlights,
       npcModelLoader: npcModelLoader ?? undefined,
       npcTypeLoader: npcTypeLoader ?? undefined,
@@ -657,6 +659,7 @@ export function GridProviders({
       mapLocs,
       minimapNpcDotUrl,
       npcHighlights,
+      npcHighlightWidths,
       drawnNpcHighlights,
       npcModelLoader,
       npcTypeLoader,

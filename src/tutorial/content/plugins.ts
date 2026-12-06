@@ -220,11 +220,18 @@ const STEPS: SpotlightStep[] = [
     'Hides the minimap and packs the hitpoints, prayer, run and special attack orbs into a compact block. Pick a vertical, horizontal or wide layout, and reorder the orbs. The Fixed and Mobile layouts keep their own orbs.',
     'compactOrbs',
   ),
-  pluginStep(
-    'Custom Menu Swaps',
-    'Changes the default option, the one a left click or tap takes. Write one rule per line as <b>option,target</b>, with <b>*</b> as a wildcard: <b>attack,*</b> makes Attack the default, <b>walk here,,attack,*</b> makes it walk instead. The shift-click rules use the same syntax for inventory items: <b>use,*potion*</b> makes shift + left-click use a potion, and <b>cancel,*potion*</b> makes it do nothing. Later lines win.',
-    'customMenuSwaps',
-  ),
+  {
+    ...pluginStep(
+      'Custom Menu Swaps',
+      'Changes the default option, the one a left click or tap takes. Write one rule per line as <b>option,target</b>, with <b>*</b> as a wildcard: <b>attack,*</b> makes Attack the default, <b>walk here,,attack,*</b> makes it walk instead. The shift-click rules use the same syntax for inventory items: <b>use,*potion*</b> makes shift + left-click use a potion, and <b>cancel,*potion*</b> makes it do nothing. Later lines win.',
+      'customMenuSwaps',
+    ),
+    // A finger has no shift-click: the touch copy stops at the name swaps.
+    touch: {
+      description:
+        'Changes the default option, the one a tap takes. Write one rule per line as <b>option,target</b>, with <b>*</b> as a wildcard: <b>attack,*</b> makes Attack the default, <b>walk here,,attack,*</b> makes it walk instead. Later lines win.',
+    },
+  },
   {
     ...pluginStep(
       'DPS Overlay',

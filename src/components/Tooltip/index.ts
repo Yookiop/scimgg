@@ -17,5 +17,6 @@ export {
   type TooltipInput,
   type TooltipLine,
   type TooltipSpan,
+  tooltipPlainText,
 } from './tooltipTypes';
 export { useTooltip, useTooltipScale, useTooltipScaleLocked } from './useTooltip';

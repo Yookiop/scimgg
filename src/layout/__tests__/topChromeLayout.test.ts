@@ -24,6 +24,8 @@ import {
 const FIXED_1X: ChromeFrame = { rect: { x: 0, y: 0, width: 765, height: 503 }, fixed: true };
 const MODERN_1270: ChromeFrame = { rect: { x: 0, y: 0, width: 1270, height: 747 }, fixed: false };
 const ROW = { width: 254, height: 28 };
+// The window's client box: wide enough that the frame's own edge is the bound in these cases.
+const WINDOW = { width: 1270, height: 747 };
 const BAR = { width: 239, height: 42 };
 
 /**
@@ -55,28 +57,20 @@ describe('the Chatbox infobox rows in Fixed 1x', () => {
 });
 
 describe('the launcher row', () => {
-  it('sits one gap from the window, or from the Fixed border over the frame', () => {
-    expect(launcherRowPosition(ROW, MODERN_1270, 1)).toEqual({ x: 4, y: 4 });
-    expect(launcherRowPosition(ROW, FIXED_1X, 1)).toEqual({ x: 8, y: 8 });
-    // Fixed fitted to 1024x640: the border scales with the frame (round(4 * 973/765) = 5).
-    const fitted: ChromeFrame = { rect: { x: 26, y: 0, width: 973, height: 640 }, fixed: true };
-    expect(launcherRowPosition(ROW, fitted, 1)).toEqual({ x: 35, y: 9 });
-    // Fixed 1x with room around it: the row stays in the margin, at the window's corner.
+  it('sits right-aligned one gap in from the frame, one gap under the Plugins corner', () => {
+    expect(launcherRowPosition(ROW, MODERN_1270, WINDOW, 1)).toEqual({ x: 1270 - 4 - 254, y: 36 });
+    // The frame's edge, not the window's: a scrollbar outside it never clips the last launcher.
+    expect(launcherRowPosition(ROW, FIXED_1X, WINDOW, 1)).toEqual({ x: 765 - 4 - 254, y: 36 });
     const margins: ChromeFrame = { rect: { x: 258, y: 149, width: 765, height: 503 }, fixed: true };
-    expect(launcherRowPosition(ROW, margins, 1)).toEqual({ x: 4, y: 4 });
+    expect(launcherRowPosition(ROW, margins, WINDOW, 1)).toEqual({ x: 258 + 765 - 4 - 254, y: 36 });
   });
 
-  it('scales the gap with the chrome', () => {
-    expect(launcherRowPosition(ROW, MODERN_1270, 1.5)).toEqual({ x: 6, y: 6 });
+  it('scales the gap and the Plugins row above it with the chrome', () => {
+    expect(launcherRowPosition(ROW, MODERN_1270, WINDOW, 1.5)).toEqual({ x: 1270 - 6 - 254, y: 6 + 42 + 6 });
   });
 
-  it('moves right past the open Settings drawer, one gap from its edge', () => {
-    expect(launcherRowPosition(ROW, MODERN_1270, 1, 320)).toEqual({ x: 324, y: 4 });
-    // Over the Fixed frame it keeps the frame's top inset, past the drawer rather than the border.
-    expect(launcherRowPosition(ROW, FIXED_1X, 1, 320)).toEqual({ x: 324, y: 8 });
-    // In the margin above a Fixed frame it stays at the window's top.
-    const margins: ChromeFrame = { rect: { x: 258, y: 149, width: 765, height: 503 }, fixed: true };
-    expect(launcherRowPosition(ROW, margins, 1, 320)).toEqual({ x: 324, y: 4 });
+  it('moves left past the open Plugins drawer, one gap from its edge', () => {
+    expect(launcherRowPosition(ROW, MODERN_1270, WINDOW, 1, 320)).toEqual({ x: 1270 - 320 - 4 - 254, y: 36 });
   });
 });
 
@@ -241,37 +235,40 @@ describe("the boss bar's default slot", () => {
 describe("the launcher row's form", () => {
   // Labeled widths Menu 56, Practice 76, Actions 72, Replay 66, 4px gaps: 282.
   const LABELLED = 56 + 76 + 72 + 66 + 12;
-  const icons = (frame: ChromeFrame, leftInset = 0, zoom = 1, labelledWidth = LABELLED) =>
-    launcherRowUsesIcons({ labelledWidth: labelledWidth * zoom, frame, zoom, leftInset });
-  const modern = (width: number): ChromeFrame => ({ rect: { x: 0, y: 0, width, height: 503 }, fixed: false });
+  const icons = (windowWidth: number, rightInset = 0, zoom = 1, labelledWidth = LABELLED) =>
+    launcherRowUsesIcons({
+      labelledWidth: labelledWidth * zoom,
+      window: { width: windowWidth, height: 503 },
+      zoom,
+      rightInset,
+    });
 
-  it('is labeled where the labeled row takes at most half the scene beside it (Modern)', () => {
-    expect(icons(MODERN_1270)).toBe(false);
-    expect(icons(MODERN_1270, 320)).toBe(false);
-    // The desktop minimum with the drawers closed: 757 of room.
-    expect(icons(modern(765))).toBe(false);
+  it('is labeled on every desktop window, which has the room for it', () => {
+    expect(icons(1270)).toBe(false);
+    expect(icons(1270, 320)).toBe(false);
+    // The desktop minimum with the drawers closed.
+    expect(icons(765)).toBe(false);
   });
 
-  it('turns to icons wherever the labeled row would take more than half, with no in-between form', () => {
-    // Fixed 1x: 282 is over half of 504.
-    expect(icons(FIXED_1X)).toBe(true);
-    // Fixed 1x with the Settings drawer open: 188 of room.
-    expect(icons(FIXED_1X, 320)).toBe(true);
-    // Modern with the Settings drawer open: labeled from 892 wide (564 of room), icons below.
-    expect(icons(modern(892), 320)).toBe(false);
-    expect(icons(modern(891), 320)).toBe(true);
-    expect(icons(modern(765), 320)).toBe(true);
+  it('turns to icons on a narrow window, where the labeled row takes more than half of it', () => {
+    // 564 of room is the line: 282 takes exactly half.
+    expect(icons(572)).toBe(false);
+    expect(icons(571)).toBe(true);
+    expect(icons(480)).toBe(true);
+    // The Plugins drawer takes its room from the same window.
+    expect(icons(892, 320)).toBe(false);
+    expect(icons(891, 320)).toBe(true);
   });
 
   it('is decided on the row with Replay, so a recording appearing never changes it', () => {
-    // Fixed 1x without Replay would be 212, inside half of 504; TopChrome passes the row with it.
-    expect(icons(FIXED_1X, 0, 1, LABELLED - 66 - 4)).toBe(false);
-    expect(icons(FIXED_1X)).toBe(true);
+    // 212 still fits half of a 480 window; the row TopChrome passes carries Replay.
+    expect(icons(572, 0, 1, LABELLED - 66 - 4)).toBe(false);
+    expect(icons(480)).toBe(true);
   });
 
-  it("is the same at any zoom or Fixed scale: the share is of the viewport's pixels", () => {
-    expect(icons({ rect: { x: 0, y: 0, width: 1530, height: 1006 }, fixed: true }, 0, 2)).toBe(true);
-    expect(icons({ rect: { x: 0, y: 0, width: 2540, height: 1494 }, fixed: false }, 0, 2)).toBe(false);
+  it("is the same at any zoom: the share is of the viewport's pixels", () => {
+    expect(icons(1530, 0, 2)).toBe(false);
+    expect(icons(2540, 0, 2)).toBe(false);
   });
 
   it('is decided at the half-share line', () => {
